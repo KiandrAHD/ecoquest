@@ -1,213 +1,477 @@
 import Phaser from "phaser";
 import { SCENE_KEYS } from "@/game/config/sceneKeys";
-import { GAME_PALETTE as C } from "@/game/config/palette";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import type { InteractablePayload } from "@/game/bridge/events";
 import type { InteractableType } from "@/types";
+import { ISO, ISO_COLORS, isoCharacter, isoLabelChip } from "@/game/art/iso";
+import {
+  VILLAGE_GRID,
+  VILLAGE_ORIGIN,
+  VILLAGE_SIZE,
+  buildVillage,
+  buildVillageMap,
+  keyOf,
+  paintVillageTerrain,
+  type Hotspot,
+  type VillageBuild,
+  type VillageMap,
+} from "@/game/art/riverVillage";
 
-interface InteractableSpec {
-  id: string;
-  type: InteractableType;
-  label: string;
-  x: number;
-  y: number;
-  color: number;
-}
+const PLAYER_SPEED = 208; // world px per second
+const PLAYER_ELEVATION = ISO.elevationStep;
+const PLAYER_RADIUS = 9;
+const INTERACT_RADIUS = 96;
 
-interface InteractableView {
-  spec: InteractableSpec;
-  body: Phaser.GameObjects.Arc | Phaser.GameObjects.Rectangle;
-  caption: Phaser.GameObjects.Text;
-  visited: boolean;
-}
-
-const DESIGN_WIDTH = 960;
-const DESIGN_HEIGHT = 540;
-const INTERACT_RADIUS = 68;
-const PLAYER_SPEED = 0.24; // px per millisecond
+const MISSION_ID = "save-our-river" as const;
 
 /**
- * Placeholder explorable world. Proves the React <-> Phaser loop:
- * the player moves with WASD/arrows, inspects interactables with E or a click,
- * and the scene emits events that React turns into UI.
+ * River District — playable Mission 01 world.
  *
- * Phaser owns only transient render state (positions, highlights, pause flag).
- * No domain state (budget, indicators, progress) lives here.
+ * Renders the same isometric art language as the world map. The scene owns
+ * transient runtime state only (position, animation phase, camera, hovered
+ * hotspot). Mission progress, panels and pause state are owned by React and
+ * exchanged through the typed bridge.
  */
 export class WorldScene extends Phaser.Scene {
-  private player: Phaser.GameObjects.Rectangle | null = null;
+  private map: VillageMap | null = null;
+  private village: VillageBuild | null = null;
+  private player: Phaser.GameObjects.Container | null = null;
+  private playerGraphics: Phaser.GameObjects.Graphics | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> | null = null;
-  private interactables: InteractableView[] = [];
-  private nearbyId: string | null = null;
-  private prompt: Phaser.GameObjects.Text | null = null;
+  private touchInput = { up: false, down: false, left: false, right: false };
+  private facing: "up" | "down" | "left" | "right" = "down";
+  private walkPhase = 0;
+  private moving = false;
+  private targetPoint: { x: number; y: number; hotspotId: string | null } | null = null;
+
+  private waterShine: Phaser.GameObjects.Graphics | null = null;
+  private highlightRing: Phaser.GameObjects.Graphics | null = null;
+  private promptChip: Phaser.GameObjects.Graphics | null = null;
+  private promptText: Phaser.GameObjects.Text | null = null;
   private pauseOverlay: Phaser.GameObjects.Container | null = null;
+  private hintText: Phaser.GameObjects.Text | null = null;
+  private particles: Phaser.GameObjects.Graphics[] = [];
+  private hovered: Hotspot | null = null;
+  private visited = new Set<string>();
   private paused = false;
   private cleanupFns: Array<() => void> = [];
+  private reducedMotion = false;
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD });
   }
 
   create(): void {
-    this.drawEnvironment();
-    this.createInteractables();
+    this.reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+    this.map = buildVillageMap();
+    const terrain = this.add.graphics().setDepth(0);
+    paintVillageTerrain(terrain, this.map);
+
+    this.waterShine = this.add.graphics().setDepth(3);
+    this.village = buildVillage(this, this.map);
+
+    this.highlightRing = this.add.graphics().setDepth(4);
+    this.createHotspotZones();
+    this.createParticles();
     this.createPlayer();
-    this.createInput();
+    this.createPrompt();
     this.createHud();
+    this.createInput();
+    this.setupCamera();
     this.bindBridge();
+
+    gameBridge.emit(GAME_EVENTS.MISSION_SCENE_READY, {
+      missionId: MISSION_ID,
+      districtId: "river",
+    });
+    gameBridge.emit(GAME_EVENTS.GAME_READY, { sceneKey: SCENE_KEYS.WORLD });
+
+    this.cameras.main.fadeIn(this.reducedMotion ? 0 : 420, 24, 74, 50);
   }
 
-  update(_time: number, delta: number): void {
-    if (!this.player || !this.cursors || !this.keys || this.paused) {
-      return;
+  update(time: number, delta: number): void {
+    if (!this.map || !this.village || !this.player || !this.playerGraphics) return;
+
+    this.drawWaterShine(time);
+    this.village.update(time, delta);
+
+    if (!this.paused) {
+      this.updateMovement(delta);
+      this.updateProximity();
+      if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
+        this.interact(this.hovered);
+      }
     }
 
-    const left = this.cursors.left.isDown || this.keys.A.isDown;
-    const right = this.cursors.right.isDown || this.keys.D.isDown;
-    const up = this.cursors.up.isDown || this.keys.W.isDown;
-    const down = this.cursors.down.isDown || this.keys.S.isDown;
-
-    let vx = (right ? 1 : 0) - (left ? 1 : 0);
-    let vy = (down ? 1 : 0) - (up ? 1 : 0);
-
-    if (vx !== 0 || vy !== 0) {
-      const length = Math.hypot(vx, vy);
-      vx /= length;
-      vy /= length;
-      this.player.x = Phaser.Math.Clamp(
-        this.player.x + vx * PLAYER_SPEED * delta,
-        36,
-        DESIGN_WIDTH - 36,
-      );
-      this.player.y = Phaser.Math.Clamp(
-        this.player.y + vy * PLAYER_SPEED * delta,
-        96,
-        DESIGN_HEIGHT - 32,
-      );
-    }
-
-    this.updateProximity();
-
-    if (Phaser.Input.Keyboard.JustDown(this.keys.E)) {
-      this.interact(this.nearbyId);
-    }
+    this.updatePrompt();
+    this.drawPlayer();
+    this.player.setDepth(this.player.y + 1);
+    this.highlightRing?.setAlpha(0.55 + Math.sin(time / 380) * 0.3);
+    this.animateParticles(time);
   }
 
   // --- setup -------------------------------------------------------------
 
-  private drawEnvironment(): void {
-    this.add.rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, C.grass).setOrigin(0);
-    this.add.rectangle(0, 0, DESIGN_WIDTH, 150, C.sky).setOrigin(0);
-    // River band
-    this.add.rectangle(0, 150, DESIGN_WIDTH, 70, C.river).setOrigin(0);
-    // Paths
-    this.add.rectangle(120, 260, 40, 260, C.path).setOrigin(0.5);
-    this.add.rectangle(760, 300, 40, 220, C.path).setOrigin(0.5);
-    // Buildings
-    this.addBuilding(180, 380, C.building, C.buildingRoof);
-    this.addBuilding(300, 430, C.building, C.buildingRoof);
-    this.addBuilding(700, 420, C.building, C.buildingRoof);
-    this.addBuilding(840, 360, C.building, C.buildingRoof);
-    // Trees
-    this.addTree(480, 400);
-    this.addTree(560, 470);
-    this.addTree(60, 300);
-
-    this.add
-      .text(DESIGN_WIDTH / 2, 20, "Nusantara Valley — Distrik Sungai (prototipe)", {
-        fontFamily: "Baloo 2, sans-serif",
-        fontSize: "22px",
-        color: "#253f31",
-      })
-      .setOrigin(0.5, 0);
-  }
-
-  private addBuilding(x: number, y: number, wall: number, roof: number): void {
-    this.add.rectangle(x, y, 96, 76, wall).setStrokeStyle(2, C.ink, 0.4);
-    this.add.triangle(x, y - 54, 0, 24, 48, 0, 96, 24, roof).setStrokeStyle(2, C.ink, 0.4);
-  }
-
-  private addTree(x: number, y: number): void {
-    this.add.rectangle(x, y + 14, 10, 26, 0x8a5a2b);
-    this.add.circle(x, y - 12, 26, C.grassDark);
-    this.add.circle(x - 16, y + 2, 18, C.leaf);
-    this.add.circle(x + 16, y + 2, 18, C.leaf);
-  }
-
-  private createInteractables(): void {
-    const specs: InteractableSpec[] = [
-      { id: "npc-bu-sari", type: "npc", label: "Bu Sari (warga sungai)", x: 300, y: 210, color: C.forest },
-      { id: "clue-drain", type: "clue", label: "Saluran air", x: 620, y: 200, color: C.water },
-      { id: "knowledge-eco", type: "knowledge", label: "Papan pengetahuan ECO", x: 470, y: 480, color: C.yellow },
-    ];
-
-    this.interactables = specs.map((spec) => {
-      const body =
-        spec.type === "npc"
-          ? this.add.circle(spec.x, spec.y, 24, spec.color).setStrokeStyle(2, C.ink, 0.5)
-          : this.add
-              .rectangle(spec.x, spec.y, spec.type === "clue" ? 64 : 52, spec.type === "clue" ? 34 : 40, spec.color)
-              .setStrokeStyle(2, C.ink, 0.5);
-
-      const caption = this.add
-        .text(spec.x, spec.y + 38, spec.label, {
-          fontFamily: "Nunito, sans-serif",
-          fontSize: "13px",
-          color: "#253f31",
-          backgroundColor: "rgba(255,255,251,0.86)",
-          padding: { x: 6, y: 3 },
-        })
-        .setOrigin(0.5, 0);
-
-      body.setInteractive({ useHandCursor: true });
-      const view: InteractableView = { spec, body, caption, visited: false };
-      body.on("pointerdown", () => this.moveToAndInteract(view));
-      return view;
-    });
-  }
-
   private createPlayer(): void {
-    this.player = this.add.rectangle(140, 320, 30, 40, C.forest).setStrokeStyle(3, C.ink, 0.7);
-    this.add.circle(140, 296, 12, 0xf2c9a0).setStrokeStyle(2, C.ink, 0.6);
-    this.tweens.add({
-      targets: this.player,
-      scaleY: 0.96,
-      duration: 700,
-      yoyo: true,
-      repeat: -1,
-      ease: "Sine.easeInOut",
+    if (!this.village) return;
+    this.playerGraphics = this.add.graphics();
+    this.player = this.add.container(this.village.spawn.x, this.village.spawn.y, [this.playerGraphics]);
+    this.player.setDepth(this.village.spawn.y + 1);
+  }
+
+  private drawPlayer(): void {
+    if (!this.playerGraphics) return;
+    const g = this.playerGraphics;
+    g.clear();
+    isoCharacter(g, 0, 0, {
+      direction: this.facing,
+      phase: this.walkPhase,
+      moving: this.moving,
+      scale: 1.12,
+      shirt: ISO_COLORS.playerShirt,
+      shirtDark: ISO_COLORS.playerShirtDark,
+      pants: ISO_COLORS.playerPants,
+      backpack: ISO_COLORS.gold,
+      hat: null,
     });
   }
 
-  private createInput(): void {
-    const keyboard = this.input.keyboard;
-    if (!keyboard) {
-      return;
+  private createHotspotZones(): void {
+    if (!this.village) return;
+    for (const hotspot of this.village.hotspots) {
+      const zone = this.add
+        .zone(hotspot.x, hotspot.y - 22, 116, 116)
+        .setOrigin(0.5)
+        .setDepth(hotspot.y + 30)
+        .setInteractive({ useHandCursor: true });
+      zone.on("pointerup", () => {
+        if (this.paused) return;
+        this.walkToHotspot(hotspot);
+      });
     }
-    this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys("W,A,S,D,E") as Record<string, Phaser.Input.Keyboard.Key>;
+  }
+
+  private createParticles(): void {
+    for (let i = 0; i < 14; i += 1) {
+      const g = this.add.graphics().setDepth(7000);
+      g.fillStyle(i % 3 === 0 ? ISO_COLORS.gold : ISO_COLORS.leafLight, 0.8);
+      g.fillEllipse(0, 0, 3 + (i % 3), 2 + (i % 2));
+      const x = 200 + ((i * 197) % 1200);
+      const y = 260 + ((i * 131) % 620);
+      g.setPosition(x, y);
+      g.setData("baseX", x);
+      g.setData("baseY", y);
+      g.setData("phase", i * 0.8);
+      this.particles.push(g);
+    }
+  }
+
+  private createPrompt(): void {
+    this.promptChip = this.add.graphics().setDepth(9000).setVisible(false);
+    this.promptText = this.add
+      .text(0, 0, "", {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: "#20302b",
+      })
+      .setOrigin(0.5)
+      .setDepth(9001)
+      .setVisible(false);
   }
 
   private createHud(): void {
-    this.prompt = this.add
-      .text(DESIGN_WIDTH / 2, DESIGN_HEIGHT - 26, "", {
+    this.hintText = this.add
+      .text(14, this.scale.height - 26, "WASD / panah · E interaksi", {
         fontFamily: "Nunito, sans-serif",
-        fontSize: "14px",
-        color: "#253f31",
+        fontSize: "13px",
+        color: "#164a32",
+        backgroundColor: "rgba(255,255,251,0.86)",
+        padding: { x: 10, y: 6 },
       })
-      .setOrigin(0.5);
+      .setScrollFactor(0)
+      .setDepth(10000);
 
-    const overlay = this.add.rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 0x164a32, 0.45).setOrigin(0);
+    const overlay = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x164a32, 0.42).setOrigin(0);
     const label = this.add
-      .text(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2, "Jeda — dunia dihentikan", {
+      .text(this.scale.width / 2, this.scale.height / 2, "Jeda — dunia dihentikan", {
         fontFamily: "Baloo 2, sans-serif",
         fontSize: "26px",
         color: "#fffffb",
       })
       .setOrigin(0.5);
-    this.pauseOverlay = this.add.container(0, 0, [overlay, label]).setVisible(false).setDepth(10);
+    this.pauseOverlay = this.add
+      .container(0, 0, [overlay, label])
+      .setScrollFactor(0)
+      .setDepth(10001)
+      .setVisible(false);
+
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
+    this.cleanupFns.push(() => this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this));
+  }
+
+  private createInput(): void {
+    const keyboard = this.input.keyboard;
+    if (!keyboard) return;
+    this.cursors = keyboard.createCursorKeys();
+    this.keys = keyboard.addKeys("W,A,S,D,E,SPACE") as Record<string, Phaser.Input.Keyboard.Key>;
+    this.input.keyboard?.on("keydown-ESC", () => {
+      gameBridge.emit(this.paused ? GAME_EVENTS.RESUME_GAME : GAME_EVENTS.PAUSE_GAME, {
+        reason: "escape",
+      });
+    });
+  }
+
+  private setupCamera(): void {
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, VILLAGE_SIZE.width, VILLAGE_SIZE.height);
+    cam.setZoom(this.computeZoom());
+    if (this.player) {
+      cam.startFollow(this.player, true, 0.1, 0.1);
+      cam.setFollowOffset(0, 46);
+    }
+  }
+
+  private computeZoom(): number {
+    const zoom = Math.min(this.scale.width / 940, this.scale.height / 640);
+    return Phaser.Math.Clamp(zoom, 0.62, 1.45);
+  }
+
+  private handleResize(): void {
+    this.cameras.main.setZoom(this.computeZoom());
+    if (this.hintText) this.hintText.setY(this.scale.height - 26);
+    const overlay = this.pauseOverlay?.list[0] as Phaser.GameObjects.Rectangle | undefined;
+    if (overlay) overlay.setSize(this.scale.width, this.scale.height);
+    const label = this.pauseOverlay?.list[1] as Phaser.GameObjects.Text | undefined;
+    label?.setPosition(this.scale.width / 2, this.scale.height / 2);
+  }
+
+  // --- movement ----------------------------------------------------------
+
+  private updateMovement(delta: number): void {
+    if (!this.map || !this.player) return;
+    const seconds = Math.min(delta, 50) / 1000;
+
+    const left = Boolean(this.cursors?.left.isDown) || Boolean(this.keys?.A.isDown) || this.touchInput.left;
+    const right = Boolean(this.cursors?.right.isDown) || Boolean(this.keys?.D.isDown) || this.touchInput.right;
+    const up = Boolean(this.cursors?.up.isDown) || Boolean(this.keys?.W.isDown) || this.touchInput.up;
+    const down = Boolean(this.cursors?.down.isDown) || Boolean(this.keys?.S.isDown) || this.touchInput.down;
+
+    let vx = (right ? 1 : 0) - (left ? 1 : 0);
+    let vy = (down ? 1 : 0) - (up ? 1 : 0);
+
+    if (vx !== 0 || vy !== 0) {
+      this.targetPoint = null;
+    } else if (this.targetPoint) {
+      const dx = this.targetPoint.x - this.player.x;
+      const dy = this.targetPoint.y - this.player.y;
+      const distance = Math.hypot(dx, dy);
+      const hotspot = this.village?.hotspots.find((item) => item.id === this.targetPoint?.hotspotId);
+      const hotspotDistance = hotspot
+        ? Phaser.Math.Distance.Between(this.player.x, this.player.y - 10, hotspot.x, hotspot.y)
+        : Number.POSITIVE_INFINITY;
+      if (distance < 8 || hotspotDistance < INTERACT_RADIUS * 0.72) {
+        this.targetPoint = null;
+        if (hotspot) this.interact(hotspot);
+        return;
+      }
+      vx = dx / distance;
+      vy = dy / distance;
+    }
+
+    this.moving = vx !== 0 || vy !== 0;
+    if (!this.moving) return;
+
+    const length = Math.hypot(vx, vy);
+    vx /= length;
+    vy /= length;
+
+    if (Math.abs(vx) > Math.abs(vy)) {
+      this.facing = vx > 0 ? "right" : "left";
+    } else {
+      this.facing = vy > 0 ? "down" : "up";
+    }
+    this.walkPhase += seconds * 9;
+
+    const stepX = vx * PLAYER_SPEED * seconds;
+    const stepY = vy * PLAYER_SPEED * seconds;
+    const nextX = this.player.x + stepX;
+    const nextY = this.player.y + stepY;
+
+    if (this.canStand(nextX, this.player.y)) this.player.x = nextX;
+    if (this.canStand(this.player.x, nextY)) this.player.y = nextY;
+  }
+
+  private canStand(x: number, y: number): boolean {
+    if (!this.map) return false;
+    const candidates: Array<[number, number]> = [
+      [x, y - 4],
+      [x - PLAYER_RADIUS, y - 10],
+      [x + PLAYER_RADIUS, y - 10],
+      [x, y - 18],
+    ];
+    for (const [px, py] of candidates) {
+      const grid = this.screenToGrid(px, py);
+      if (grid.gx < 1 || grid.gy < 1 || grid.gx > VILLAGE_GRID.cols - 2 || grid.gy > VILLAGE_GRID.rows - 2) {
+        return false;
+      }
+      if (this.map.blocked.has(keyOf(grid.gx, grid.gy))) return false;
+      const tile = this.map.tileAt(grid.gx, grid.gy);
+      if (!tile || tile.kind === "water") return false;
+    }
+    return true;
+  }
+
+  private screenToGrid(x: number, y: number): { gx: number; gy: number } {
+    const a = (x - VILLAGE_ORIGIN.x) / (ISO.tileW / 2);
+    const b = (y - VILLAGE_ORIGIN.y + PLAYER_ELEVATION) / (ISO.tileH / 2);
+    return { gx: (a + b) / 2, gy: (b - a) / 2 };
+  }
+
+  // --- interaction -------------------------------------------------------
+
+  private updateProximity(): void {
+    if (!this.player || !this.village) return;
+    let nearest: Hotspot | null = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const hotspot of this.village.hotspots) {
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y - 10, hotspot.x, hotspot.y);
+      if (distance < INTERACT_RADIUS && distance < nearestDistance) {
+        nearest = hotspot;
+        nearestDistance = distance;
+      }
+    }
+    this.hovered = nearest;
+    this.drawHighlight();
+  }
+
+  private drawHighlight(): void {
+    if (!this.highlightRing) return;
+    const g = this.highlightRing;
+    g.clear();
+    if (!this.hovered) return;
+    g.lineStyle(3, 0xffe8a3, 0.95);
+    g.strokeEllipse(this.hovered.x, this.hovered.y + 12, 74, 30);
+    g.lineStyle(2, 0xffffff, 0.6);
+    g.strokeEllipse(this.hovered.x, this.hovered.y + 12, 94, 38);
+    g.setDepth(this.hovered.y - 2);
+  }
+
+  private updatePrompt(): void {
+    if (!this.promptChip || !this.promptText) return;
+    if (!this.hovered || this.paused) {
+      this.promptChip.setVisible(false);
+      this.promptText.setVisible(false);
+      return;
+    }
+    const label = `E · ${this.hovered.prompt}`;
+    this.promptText.setText(label).setVisible(true);
+    const width = this.promptText.width + 30;
+    const chipY = this.hovered.y - 74;
+    this.promptChip.clear();
+    isoLabelChip(this.promptChip, this.hovered.x, chipY, width, 30, 0xfff7d6, 0xe5bc50, 0.97);
+    this.promptChip.setVisible(true);
+    this.promptChip.setDepth(this.hovered.y + 20);
+    this.promptText.setPosition(this.hovered.x, chipY).setDepth(this.hovered.y + 21);
+  }
+
+  private interact(hotspot: Hotspot | null): void {
+    if (!hotspot || !this.village || this.paused) return;
+    const firstVisit = !this.visited.has(hotspot.id);
+    this.visited.add(hotspot.id);
+
+    const payload: InteractablePayload = {
+      objectId: hotspot.id,
+      objectType: hotspot.type as InteractableType,
+      label: hotspot.label,
+      missionId: MISSION_ID,
+      progress: { visited: this.visited.size, total: this.village.hotspots.length },
+    };
+
+    gameBridge.emit(GAME_EVENTS.PLAYER_INTERACTED, payload);
+    gameBridge.emit(GAME_EVENTS.MISSION_OBJECTIVE_UPDATED, payload);
+
+    if (firstVisit) {
+      // A short spark burst confirms the discovery in the world itself.
+      this.spawnSpark(hotspot.x, hotspot.y - 24);
+    }
+
+    if (hotspot.type === "clue" || hotspot.type === "knowledge" || hotspot.type === "eco") {
+      gameBridge.emit(GAME_EVENTS.REQUEST_OPEN_LEARNING_PANEL, payload);
+    } else if (hotspot.type === "npc" || hotspot.type === "community") {
+      gameBridge.emit(GAME_EVENTS.REQUEST_OPEN_DIALOGUE, {
+        objectId: hotspot.id,
+        npcId: hotspot.type === "npc" ? "bu-sari" : "warga",
+        label: hotspot.label,
+        missionId: MISSION_ID,
+      });
+    }
+  }
+
+  private spawnSpark(x: number, y: number): void {
+    if (this.reducedMotion) return;
+    for (let i = 0; i < 8; i += 1) {
+      const spark = this.add.graphics().setDepth(8000);
+      spark.fillStyle(i % 2 === 0 ? ISO_COLORS.gold : ISO_COLORS.leafLight, 1);
+      spark.fillCircle(0, 0, 2.4);
+      spark.setPosition(x, y);
+      const angle = (Math.PI * 2 * i) / 8;
+      this.tweens.add({
+        targets: spark,
+        x: x + Math.cos(angle) * 34,
+        y: y + Math.sin(angle) * 22 - 18,
+        alpha: 0,
+        duration: 520,
+        ease: "Cubic.easeOut",
+        onComplete: () => spark.destroy(),
+      });
+    }
+  }
+
+  /** Clicking a hotspot walks there first instead of teleporting. */
+  private walkToHotspot(hotspot: Hotspot): void {
+    if (!this.player) return;
+    this.targetPoint = { x: hotspot.x, y: hotspot.y + 34, hotspotId: hotspot.id };
+  }
+
+  // --- misc --------------------------------------------------------------
+
+  private drawWaterShine(time: number): void {
+    if (!this.waterShine || !this.village) return;
+    const g = this.waterShine;
+    g.clear();
+    const t = this.reducedMotion ? 0 : time;
+    for (const cell of this.village.waterCells) {
+      const wave = Math.sin(t / 850 + cell.phase);
+      if (wave < 0.2) continue;
+      g.fillStyle(ISO_COLORS.waterFoam, 0.16 + wave * 0.3);
+      g.fillEllipse(cell.x - 4 + wave * 7, cell.y - 1, 18 + wave * 6, 3);
+    }
+  }
+
+  private animateParticles(time: number): void {
+    if (this.reducedMotion) return;
+    for (const particle of this.particles) {
+      const baseX = particle.getData("baseX") as number;
+      const baseY = particle.getData("baseY") as number;
+      const phase = particle.getData("phase") as number;
+      particle.x = baseX + Math.sin(time / 2200 + phase) * 26;
+      particle.y = baseY + Math.cos(time / 1700 + phase) * 16;
+      particle.setAlpha(0.35 + Math.sin(time / 900 + phase) * 0.25);
+    }
+  }
+
+  private setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.pauseOverlay?.setVisible(paused);
+    this.hintText?.setVisible(!paused);
+    if (paused) this.targetPoint = null;
+    this.moving = false;
   }
 
   private bindBridge(): void {
@@ -215,105 +479,29 @@ export class WorldScene extends Phaser.Scene {
       gameBridge.on(GAME_EVENTS.PAUSE_GAME, () => this.setPaused(true)),
       gameBridge.on(GAME_EVENTS.RESUME_GAME, () => this.setPaused(false)),
       gameBridge.on(GAME_EVENTS.SET_GAME_STATE, (payload) => {
-        if (typeof payload.paused === "boolean") {
-          this.setPaused(payload.paused);
-        }
+        if (typeof payload.paused === "boolean") this.setPaused(payload.paused);
+      }),
+      gameBridge.on(GAME_EVENTS.PLAYER_INPUT, (payload) => {
+        this.touchInput = {
+          up: Boolean(payload.up),
+          down: Boolean(payload.down),
+          left: Boolean(payload.left),
+          right: Boolean(payload.right),
+        };
+      }),
+      gameBridge.on(GAME_EVENTS.REQUEST_INTERACT, () => this.interact(this.hovered)),
+      gameBridge.on(GAME_EVENTS.FOCUS_HOTSPOT, (payload) => {
+        const hotspot = this.village?.hotspots.find((item) => item.id === payload.objectId);
+        if (hotspot) this.walkToHotspot(hotspot);
       }),
     );
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
-    this.events.once(Phaser.Scenes.Events.DESTROY, this.handleShutdown, this);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.dispose());
   }
 
-  // --- behavior ----------------------------------------------------------
-
-  private handleShutdown(): void {
-    this.cleanupFns.forEach((fn) => fn());
+  private dispose(): void {
+    for (const fn of this.cleanupFns) fn();
     this.cleanupFns = [];
-  }
-
-  private setPaused(paused: boolean): void {
-    this.paused = paused;
-    this.pauseOverlay?.setVisible(paused);
-    if (this.prompt) {
-      this.prompt.setVisible(!paused);
-    }
-  }
-
-  private updateProximity(): void {
-    if (!this.player || !this.prompt) {
-      return;
-    }
-
-    let nearest: InteractableView | null = null;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-
-    for (const view of this.interactables) {
-      const distance = Phaser.Math.Distance.Between(
-        this.player.x,
-        this.player.y,
-        view.spec.x,
-        view.spec.y,
-      );
-      const isNear = distance <= INTERACT_RADIUS;
-      view.body.setScale(isNear ? 1.12 : 1);
-      view.body.setStrokeStyle(isNear ? 3 : 2, isNear ? C.forest : C.ink, isNear ? 1 : 0.5);
-      if (isNear && distance < nearestDistance) {
-        nearest = view;
-        nearestDistance = distance;
-      }
-    }
-
-    this.nearbyId = nearest ? nearest.spec.id : null;
-    this.prompt.setText(
-      nearest ? `Tekan E untuk memeriksa: ${nearest.spec.label}` : "Gunakan WASD / panah untuk menjelajah.",
-    );
-  }
-
-  private moveToAndInteract(view: InteractableView): void {
-    if (!this.player || this.paused) {
-      return;
-    }
-    const targetX = view.spec.x - 46;
-    const targetY = view.spec.y + 8;
-    this.tweens.add({
-      targets: this.player,
-      x: Phaser.Math.Clamp(targetX, 36, DESIGN_WIDTH - 36),
-      y: Phaser.Math.Clamp(targetY, 96, DESIGN_HEIGHT - 32),
-      duration: 260,
-      ease: "Sine.easeOut",
-      onComplete: () => {
-        this.updateProximity();
-        this.interact(view.spec.id);
-      },
-    });
-  }
-
-  private interact(id: string | null): void {
-    if (!id) {
-      return;
-    }
-    const view = this.interactables.find((item) => item.spec.id === id);
-    if (!view) {
-      return;
-    }
-
-    const firstVisit = !view.visited;
-    view.visited = true;
-    view.caption.setText(`${firstVisit ? "✓" : "↻"} ${view.spec.label}`);
-
-    const visited = this.interactables.filter((item) => item.visited).length;
-    const payload: InteractablePayload = {
-      objectId: view.spec.id,
-      objectType: view.spec.type,
-      label: view.spec.label,
-      missionId: null,
-      progress: { visited, total: this.interactables.length },
-    };
-
-    gameBridge.emit(GAME_EVENTS.PLAYER_INTERACTED, payload);
-
-    if (view.spec.type === "knowledge" || view.spec.type === "clue") {
-      gameBridge.emit(GAME_EVENTS.REQUEST_OPEN_LEARNING_PANEL, payload);
-    }
   }
 }

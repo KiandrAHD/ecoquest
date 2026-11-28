@@ -11,7 +11,7 @@ export type ScreenId =
   | "mission-select"
   | "game-prototype";
 
-export type PanelId = "learning";
+export type PanelId = "learning" | "dialogue";
 
 export type MissionId =
   | "save-our-river"
@@ -34,4 +34,4 @@ export type MissionStatus =
 
 export type GameStatus = "idle" | "loading" | "ready" | "error";
 
-export type InteractableType = "npc" | "clue" | "knowledge";
+export type InteractableType = "npc" | "clue" | "knowledge" | "community" | "eco";

@@ -1,4 +1,4 @@
-import type { DistrictId, MissionId } from "@/types";
+import type { DistrictId, InteractableType, MissionId } from "@/types";
 
 /**
  * Canonical event names that cross the React <-> Phaser boundary.
@@ -35,13 +35,19 @@ export const GAME_EVENTS = {
   SET_GAME_STATE: "SET_GAME_STATE",
   /** Phaser -> React: an objective progress marker updated. */
   MISSION_OBJECTIVE_UPDATED: "MISSION_OBJECTIVE_UPDATED",
+  /** React -> Phaser: on-screen d-pad / touch movement state. */
+  PLAYER_INPUT: "PLAYER_INPUT",
+  /** React -> Phaser: the player pressed the interact control. */
+  REQUEST_INTERACT: "REQUEST_INTERACT",
+  /** React -> Phaser: walk to a specific hotspot (mission list shortcut). */
+  FOCUS_HOTSPOT: "FOCUS_HOTSPOT",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
 
 export interface InteractablePayload {
   objectId: string;
-  objectType: "npc" | "clue" | "knowledge";
+  objectType: InteractableType;
   label: string;
   missionId: MissionId | null;
   progress: { visited: number; total: number };
@@ -96,6 +102,21 @@ export interface MissionSceneReadyPayload {
   districtId: DistrictId;
 }
 
+export interface PlayerInputPayload {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+}
+
+export interface FocusHotspotPayload {
+  objectId: string;
+}
+
+export interface EmptyPayload {
+  reason?: string;
+}
+
 /**
  * Typed mapping of every event to its payload. Used to make the bridge fully typed.
  */
@@ -115,4 +136,7 @@ export interface GameEventMap {
   RESUME_GAME: ResumeGamePayload;
   SET_GAME_STATE: SetGameStatePayload;
   MISSION_OBJECTIVE_UPDATED: InteractablePayload;
+  PLAYER_INPUT: PlayerInputPayload;
+  REQUEST_INTERACT: EmptyPayload;
+  FOCUS_HOTSPOT: FocusHotspotPayload;
 }

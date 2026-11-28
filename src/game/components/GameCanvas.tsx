@@ -63,9 +63,16 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
       selectDistrict(payload.districtId);
       recordGameEvent(`DISTRICT_SELECTED — ${payload.districtId}`);
     });
+    const offDialogue = gameBridge.on(GAME_EVENTS.REQUEST_OPEN_DIALOGUE, (payload) => {
+      recordGameEvent(`REQUEST_OPEN_DIALOGUE — ${payload.label}`);
+      openPanel("dialogue");
+    });
 
     try {
       gameRef.current = createGame(container, { kind });
+      if (import.meta.env.DEV || import.meta.env.PREVIEW) {
+        window.__ECOQUEST_GAME__ = gameRef.current;
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Gagal memulai Phaser";
       queueMicrotask(() => {
@@ -80,10 +87,12 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
       offInteracted();
       offLearning();
       offDistrict();
+      offDialogue();
       const game = gameRef.current;
       if (game) {
         game.destroy(true);
         gameRef.current = null;
+        if (window.__ECOQUEST_GAME__ === game) window.__ECOQUEST_GAME__ = undefined;
       }
     };
   }, [kind, openPanel, recordGameEvent, recordVisit, selectDistrict, setGameStatus]);
