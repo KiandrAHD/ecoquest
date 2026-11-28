@@ -77,6 +77,7 @@ export function WorldMap() {
     navigate("mission-select");
   };
 
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -99,6 +100,11 @@ export function WorldMap() {
             <p className="pointer-events-none absolute left-4 top-4 rounded-badge bg-paper/92 px-3 py-1.5 font-body text-xs font-bold text-forest shadow-sm">
               Klik penanda distrik pada peta
             </p>
+            <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-control border border-border bg-paper/95 p-1 shadow-lg" aria-label="Kontrol zoom peta">
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-control text-lg font-bold text-forest hover:bg-mint focus-visible:outline-3 focus-visible:outline-forest" onClick={() => gameBridge.emit(GAME_EVENTS.MAP_ZOOM, { direction: "out" })} aria-label="Perkecil peta">−</button>
+              <button type="button" className="grid h-10 min-w-14 place-items-center rounded-control px-2 text-xs font-bold text-muted hover:bg-mint focus-visible:outline-3 focus-visible:outline-forest" onClick={() => gameBridge.emit(GAME_EVENTS.RESET_MAP_VIEW, {})} aria-label="Reset tampilan peta">Reset</button>
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-control text-lg font-bold text-forest hover:bg-mint focus-visible:outline-3 focus-visible:outline-forest" onClick={() => gameBridge.emit(GAME_EVENTS.MAP_ZOOM, { direction: "in" })} aria-label="Perbesar peta">+</button>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-body text-xs font-semibold text-muted">

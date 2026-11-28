@@ -9,10 +9,12 @@ import {
   collectWaterTiles,
   createValleyDecorations,
   getDistrictAnchors,
+  getValleyContentBounds,
   paintDistrictLandmark,
   paintValleyTerrain,
   VALLEY_SIZE,
   type DistrictAnchor,
+  type MapBounds,
   type ValleyMap,
 } from "@/game/art/valleyMap";
 import { isoLabelChip } from "@/game/art/iso";
@@ -68,6 +70,12 @@ export class WorldMapScene extends Phaser.Scene {
   private dragStart = { x: 0, y: 0, scrollX: 0, scrollY: 0 };
   private zoomFactor = 1;
   private baseZoom = 1;
+  private contentBounds: MapBounds | null = null;
+  private cameraBounds: Phaser.Geom.Rectangle | null = null;
+  private zoomAnchorScreen: { x: number; y: number } | null = null;
+  private zoomAnchorWorld: { x: number; y: number } | null = null;
+  private fitCenter: { x: number; y: number } | null = null;
+  private isFittedView = true;
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD_MAP });
@@ -81,6 +89,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.drawBackdrop();
 
     this.map = buildValleyMap();
+    this.contentBounds = getValleyContentBounds(this.map);
 
     const terrain = this.add.graphics().setDepth(0);
     paintValleyTerrain(terrain, this.map);
@@ -127,6 +136,38 @@ export class WorldMapScene extends Phaser.Scene {
       district.labelChip.y = district.label.y;
       district.statusDot.y = district.label.y;
     }
+
+    this.stepZoom(delta);
+  }
+
+  /**
+   * Smooth zoom: ease the camera zoom toward its target while keeping the
+   * current pointer anchor fixed in world space. Panning stays clamped inside
+   * the island bounds so the map never scrolls into empty space.
+   */
+  private stepZoom(delta: number): void {
+    const cam = this.cameras.main;
+    const target = this.baseZoom * this.zoomFactor;
+    if (Math.abs(cam.zoom - target) < 0.0004) return;
+
+    const anchorWorld =
+      this.zoomAnchorScreen && this.zoomAnchorWorld
+        ? this.zoomAnchorWorld
+        : cam.getWorldPoint(cam.width / 2, cam.height / 2);
+
+    const next =
+      cam.zoom < target
+        ? Math.min(target, cam.zoom * (1 + Math.min(1, delta * 0.006)))
+        : Math.max(target, cam.zoom * (1 - Math.min(1, delta * 0.006)));
+    cam.setZoom(next);
+
+    const after = cam.getWorldPoint(
+      this.zoomAnchorScreen?.x ?? cam.width / 2,
+      this.zoomAnchorScreen?.y ?? cam.height / 2,
+    );
+    cam.setScroll(cam.scrollX + (anchorWorld.x - after.x), cam.scrollY + (anchorWorld.y - after.y));
+    this.clampCamera();
+    void delta;
   }
 
   // --- world -------------------------------------------------------------
@@ -332,17 +373,51 @@ export class WorldMapScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBounds(-90, -70, VALLEY_SIZE.width + 180, VALLEY_SIZE.height + 140);
+    const content = this.contentBounds ?? {
+      x: 0,
+      y: 0,
+      width: VALLEY_SIZE.width,
+      height: VALLEY_SIZE.height,
+      centerX: VALLEY_SIZE.width / 2,
+      centerY: VALLEY_SIZE.height / 2,
+      right: VALLEY_SIZE.width,
+      bottom: VALLEY_SIZE.height,
+    };
+    const padding = 44;
+    this.cameraBounds = new Phaser.Geom.Rectangle(
+      content.x - padding,
+      content.y - padding,
+      content.width + padding * 2,
+      content.height + padding * 2,
+    );
+    cam.setBounds(
+      this.cameraBounds.x,
+      this.cameraBounds.y,
+      this.cameraBounds.width,
+      this.cameraBounds.height,
+    );
     this.baseZoom = this.computeBaseZoom();
-    cam.setZoom(this.baseZoom * this.zoomFactor);
-    this.focusCamera(this.getFocusedPoint(this.selectedId), false);
+    this.fitCenter = { x: content.centerX, y: content.centerY };
+    this.setCameraZoom(this.zoomFactor, false);
+    this.focusCamera(this.fitCenter, false);
   }
 
   private computeBaseZoom(): number {
     const width = this.scale.width;
     const height = this.scale.height;
-    const fit = Math.min(width / (VALLEY_SIZE.width * 0.92), height / (VALLEY_SIZE.height * 0.92));
-    return Phaser.Math.Clamp(fit, 0.32, 1.2);
+    const content = this.contentBounds;
+    if (!content || width <= 0 || height <= 0) return 0.5;
+    // Fit 86% of viewport with actual island content. This targets the
+    // requested 80–90% composition without a fixed zoom guess.
+    const fitWidth = (width * 0.86) / content.width;
+    const fitHeight = (height * 0.86) / content.height;
+    return Phaser.Math.Clamp(Math.min(fitWidth, fitHeight), 0.42, 1.25);
+  }
+
+  private setCameraZoom(factor: number, smooth = true): void {
+    this.zoomFactor = Phaser.Math.Clamp(factor, 0.72, 2.4);
+    this.isFittedView = Math.abs(this.zoomFactor - 1) < 0.001;
+    if (!smooth) this.cameras.main.setZoom(this.baseZoom * this.zoomFactor);
   }
 
   private getFocusedPoint(districtId: DistrictId): { x: number; y: number } {
@@ -353,17 +428,19 @@ export class WorldMapScene extends Phaser.Scene {
 
   private focusCamera(point: { x: number; y: number }, animate: boolean): void {
     const cam = this.cameras.main;
+    const bounds = this.cameraBounds;
+    if (!bounds) return;
     const halfW = cam.width / cam.zoom / 2;
     const halfH = cam.height / cam.zoom / 2;
     const targetX = Phaser.Math.Clamp(
       point.x - halfW,
-      -80,
-      Math.max(-80, VALLEY_SIZE.width - halfW * 2 + 80),
+      bounds.left,
+      Math.max(bounds.left, bounds.right - halfW * 2),
     );
     const targetY = Phaser.Math.Clamp(
       point.y - halfH,
-      -60,
-      Math.max(-60, VALLEY_SIZE.height - halfH * 2 + 60),
+      bounds.top,
+      Math.max(bounds.top, bounds.bottom - halfH * 2),
     );
 
     if (animate && !this.reducedMotion) {
@@ -377,6 +454,18 @@ export class WorldMapScene extends Phaser.Scene {
     } else {
       cam.setScroll(targetX, targetY);
     }
+  }
+
+  private clampCamera(): void {
+    const bounds = this.cameraBounds;
+    const cam = this.cameras.main;
+    if (!bounds) return;
+    const halfW = cam.width / cam.zoom / 2;
+    const halfH = cam.height / cam.zoom / 2;
+    cam.setScroll(
+      Phaser.Math.Clamp(cam.scrollX, bounds.left, Math.max(bounds.left, bounds.right - halfW * 2)),
+      Phaser.Math.Clamp(cam.scrollY, bounds.top, Math.max(bounds.top, bounds.bottom - halfH * 2)),
+    );
   }
 
   private setupPointerControls(): void {
@@ -398,6 +487,7 @@ export class WorldMapScene extends Phaser.Scene {
       if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
       const cam = this.cameras.main;
       cam.setScroll(this.dragStart.scrollX - dx / cam.zoom, this.dragStart.scrollY - dy / cam.zoom);
+      this.clampCamera();
     });
 
     this.input.on("pointerup", () => {
@@ -411,13 +501,10 @@ export class WorldMapScene extends Phaser.Scene {
       "wheel",
       (pointer: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
         const cam = this.cameras.main;
-        const before = cam.getWorldPoint(pointer.x, pointer.y);
-        const next = Phaser.Math.Clamp(this.zoomFactor * (dy > 0 ? 0.9 : 1.1), 0.7, 2.1);
-        if (next === this.zoomFactor) return;
-        this.zoomFactor = next;
-        cam.setZoom(this.baseZoom * this.zoomFactor);
-        const after = cam.getWorldPoint(pointer.x, pointer.y);
-        cam.setScroll(cam.scrollX + (before.x - after.x), cam.scrollY + (before.y - after.y));
+        this.zoomAnchorScreen = { x: pointer.x, y: pointer.y };
+        this.zoomAnchorWorld = cam.getWorldPoint(pointer.x, pointer.y);
+        this.setCameraZoom(this.zoomFactor * (dy > 0 ? 0.9 : 1.1));
+        this.isFittedView = false;
       },
     );
 
@@ -429,7 +516,8 @@ export class WorldMapScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.baseZoom = this.computeBaseZoom();
     cam.setZoom(this.baseZoom * this.zoomFactor);
-    this.focusCamera(this.getFocusedPoint(this.selectedId), false);
+    this.clampCamera();
+    this.focusCamera(this.isFittedView && this.fitCenter ? this.fitCenter : this.getFocusedPoint(this.selectedId), false);
   }
 
   // --- bridge ------------------------------------------------------------
@@ -453,6 +541,24 @@ export class WorldMapScene extends Phaser.Scene {
       }),
       gameBridge.on(GAME_EVENTS.FOCUS_DISTRICT, (payload) => {
         this.selectDistrict(payload.districtId, false);
+      }),
+      gameBridge.on(GAME_EVENTS.MAP_ZOOM, (payload) => {
+        if (payload.direction === "fit") {
+          this.zoomAnchorScreen = null;
+          this.zoomAnchorWorld = null;
+          this.setCameraZoom(1);
+          this.focusCamera(this.fitCenter ?? this.getFocusedPoint(this.selectedId), true);
+          return;
+        }
+        const factor = payload.direction === "in" ? this.zoomFactor * 1.16 : this.zoomFactor * 0.86;
+        this.setCameraZoom(factor);
+        this.focusCamera(this.getFocusedPoint(this.selectedId), true);
+      }),
+      gameBridge.on(GAME_EVENTS.RESET_MAP_VIEW, () => {
+        this.zoomAnchorScreen = null;
+        this.zoomAnchorWorld = null;
+        this.setCameraZoom(1, false);
+        this.focusCamera(this.fitCenter ?? this.getFocusedPoint(this.selectedId), true);
       }),
     );
 

@@ -17,6 +17,10 @@ export const GAME_EVENTS = {
   SET_MAP_STATE: "SET_MAP_STATE",
   /** React -> Phaser: focus the camera on a district. */
   FOCUS_DISTRICT: "FOCUS_DISTRICT",
+  /** React -> Phaser: change the world-map zoom without recreating its scene. */
+  MAP_ZOOM: "MAP_ZOOM",
+  /** React -> Phaser: restore the island framing. */
+  RESET_MAP_VIEW: "RESET_MAP_VIEW",
   /** Phaser -> React: the mission scene is ready. */
   MISSION_SCENE_READY: "MISSION_SCENE_READY",
   /** Phaser -> React: the player inspected an interactable object. */
@@ -97,6 +101,10 @@ export interface FocusDistrictPayload {
   districtId: DistrictId;
 }
 
+export interface MapZoomPayload {
+  direction: "in" | "out" | "fit";
+}
+
 export interface MissionSceneReadyPayload {
   missionId: MissionId;
   districtId: DistrictId;
@@ -127,6 +135,8 @@ export interface GameEventMap {
   DISTRICT_SELECTED: DistrictSelectedPayload;
   SET_MAP_STATE: SetMapStatePayload;
   FOCUS_DISTRICT: FocusDistrictPayload;
+  MAP_ZOOM: MapZoomPayload;
+  RESET_MAP_VIEW: EmptyPayload;
   MISSION_SCENE_READY: MissionSceneReadyPayload;
   PLAYER_INTERACTED: InteractablePayload;
   REQUEST_OPEN_LEARNING_PANEL: InteractablePayload;
