@@ -19,6 +19,13 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | AD-11 | Lazy load Phaser pada screen world-map dan gameplay | Disetujui Phase A | Landing page tidak memuat runtime Phaser |
 | AD-12 | City indicators canonical = 4 indikator (environment, communityWellbeing, economy, resourceEfficiency) | Disetujui Phase A | Menyelesaikan mismatch D-01 |
 | AD-13 | Budget awal = 150 Eco Coins, reward complete = 60 Eco Coins | Disetujui Phase A | Baseline prototype paling dekat dengan data misi; disesuaikan setelah playtest |
+| AD-14 | World map dan Mission 01 memakai koordinat isometrik tile 2:1 | Disetujui Phase A | `screenX = originX + (gridX-gridY)×32`; `screenY = originY + (gridX+gridY)×16-elevation` menjaga perspektif seluruh prop konsisten. |
+| AD-15 | Tile berukuran 64×32 px; elevasi 15 px; blok tanah memiliki ketebalan 22 px | Disetujui Phase A | Top diamond dan dua face tanah membuat terrain benar-benar ber-volume, bukan peta datar. |
+| AD-16 | Painter depth memakai projected baseline `screenY` per prop | Disetujui Phase A | Pohon, bangunan, NPC, ECO, dan player saling overlap sesuai posisi dunia tanpa z-index statis. |
+| AD-17 | Kamera Phaser memakai bounds, follow lerp, zoom responsif, drag-pan dan wheel zoom pada peta | Disetujui Phase A | Map bisa dieksplorasi desktop/mobile tanpa teleport kamera; gameplay mengikuti player dengan smooth follow. |
+| AD-18 | Collision gameplay berbasis grid footprint dan water mask | Disetujui Phase A | Player memakai movement delta-time, diagonal ternormalisasi, bounds, dan tidak dapat melewati air/prop. |
+| AD-19 | Hotspot gameplay data-driven memakai typed bridge | Disetujui Phase A | `Hotspot` menyimpan ID, jenis, label, prompt, radius, dan diteruskan sebagai payload objek ke React. |
+| AD-20 | Visual QA memakai Chrome CDP, screenshot nyata, diagnostik scene Phaser, dan analisis PNG | Disetujui Phase A | Tidak menambah dependency; bukti mencakup desktop/mobile, move, hotspot, pause/resume, dan komposisi warna. |
 
 ## 2. Dependency versions
 
@@ -63,7 +70,7 @@ Karena tidak tersedia asset ilustrasi final berlisensi, kami membuat `src/game/a
 - Objek di-render dengan depth sorting agar karakter dapat berada di depan/belakang objek sesuai posisi Y.
 - Modul art dapat diganti sprite atlas tanpa mengubah logika gameplay.
 
-Aset final dari desainer dapat menggantikan `create...` di modul art.
+Aset final dari desainer dapat menggantikan renderer prop di `src/game/art/iso.ts` tanpa mengubah kontrak koordinat, hotspot, bridge, atau gameplay.
 
 ## 5. Rejected alternatives
 

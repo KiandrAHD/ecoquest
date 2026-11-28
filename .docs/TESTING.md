@@ -38,6 +38,20 @@ Phase 1 mencakup:
 | Zustand integration | PASS | Screen/panel/visited interaction state diuji. |
 | `npm run build` | PASS dengan warning | Build Vite selesai; bundle Phaser menghasilkan warning chunk 1.624 MB (>1.600 kB). |
 
+## Browser visual acceptance — 29 November 2026
+
+Chrome 158 lokal pada `http://localhost:5173`, dijalankan melalui `scripts/visual-qa.mjs`. Screenshot nyata tersimpan di `.docs/visual-qa/`; `scripts/analyze-screenshots.mjs` membaca dimensi, unique colors, palette percentage, dan coarse ASCII composition.
+
+| Check | Status | Bukti objektif |
+|---|---|---|
+| Main Menu satu logo | PASS | `02-main-menu-desktop.png` + `03-main-menu-mobile.png`; DOM report `total=1`, `unique=1`, source `/assets/branding/ecoquest-logo.png`. |
+| World Map desktop/mobile | PASS | `04`, `05`, `06`; `WorldMapScene objects=86`, `graphics=76`, `zones=5`, `texts=5`; zoom desktop `0.346`, mobile `0.32`. |
+| Gameplay desktop/mobile | PASS | `07`, `08`, `09`; `WorldScene objects=82`, `graphics=71`, `zones=6`, `texts=3`; zoom desktop `0.819`, mobile `0.62`. |
+| Movement + camera follow | PASS | Camera scroll `[521,448]` berubah menjadi `[624,448]` setelah typed `walk('right', 900)`. |
+| Hotspot → learning panel | PASS | `10-gameplay-learning-panel.png`; `clue-drain` membuka title `Air bersih dan pengolahan limbah`. |
+| Pause + resume + progress | PASS | Store saat panel: `visited=1`, `paused=true`, `panel=learning`; sesudah close: `visited=1`, `paused=false`, `panel=null`. |
+| Browser console | PASS | Tidak ada console errors pada full run. |
+
 ## Browser manual verification — 29 November 2026
 
 Browser Chromium lokal pada `http://localhost:5199`:
@@ -74,5 +88,6 @@ Bukti visual internal:
 
 ## Known issues
 
-- Belum ada.
+- Touch d-pad visual khusus belum tersedia; input touch tersedia melalui bridge dan klik hotspot.
+- Full mission loop (briefing → mini-game → decision → report) belum termasuk Phase A.
 

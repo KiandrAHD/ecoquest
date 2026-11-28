@@ -11,8 +11,9 @@ Dokumen ini berisi screen inventory, komponen, design token, dan perilaku protot
 | `how-to-play` | Cara Bermain | Onboarding singkat | Implementasi penuh |
 | `world-map` | Peta Nusantara Valley | Menampilkan 5 distrik dan status misi | Implementasi penuh |
 | `mission-select` | Pilihan Misi | Preview 3 misi inti | Implementasi penuh |
-| `game-prototype` | Game Prototype | Phaser canvas dengan interaksi dasar | Implementasi penuh |
-| `learning-panel` | Panel Belajar | Panel React dari event Phaser | Implementasi penuh |
+| `game-prototype` | Mission 01 — Selamatkan Sungai | River District playable 2.5D Phaser dengan kontrol keyboard/touch | Implementasi Phase A; flow misi lanjut belum termasuk |
+| `learning-panel` | Panel Belajar | Panel React dari hotspot Phaser, pause/resume dan progress retained | Implementasi penuh untuk eksplorasi |
+| `dialogue` | Dialog Warga | Panel React untuk Bu Sari dan posko komunitas | Implementasi penuh untuk eksplorasi |
 
 ## 2. User flow prototype
 
@@ -80,9 +81,12 @@ Font: `Nunito` untuk body, `Baloo 2` untuk display/heading.
 | `Card` | default, selected, interactive |
 | `Badge` | available, locked, completed, info |
 | `MissionCard` | available, locked, active, completed |
-| `DistrictMarker` | idle, selected, locked, completed, supporting |
-| `GameCanvas` | loading, ready, error |
-| `LearningPanel` | open, closed |
+| `DistrictMarker` | idle, selected, locked, completed, supporting; Phaser landmark hitbox + React district list |
+| `GameCanvas` | loading, ready, error; single Phaser instance + cleanup |
+| `IsoArt` | tile block, building, bridge, vegetation, character, ECO, shadow, depth baseline |
+| `RiverVillage` | terrain, river bank, collision mask, props, NPC, ECO, hotspot registry |
+| `LearningPanel` | open, closed, object-specific lesson, pause/resume |
+| `DialoguePanel` | Bu Sari, warga community, open/closed |
 | `EcoMascot` | idle, hint |
 
 ## 5. Responsive behavior
@@ -94,11 +98,10 @@ Font: `Nunito` untuk body, `Baloo 2` untuk display/heading.
 | `1024–1279 px` | Desktop |
 | `≥ 1280 px` | Wide desktop dengan max-width |
 
-## 6. Prototype limitations Phase 1
+## 6. Batasan setelah Phase A visual acceptance
 
-- Belum ada karakter animasi lengkap; hanya placeholder sprite.
-- Belum ada mini-game playable.
-- Belum ada simulasi engine; indikator dan budget bersifat placeholder.
-- Belum ada persistence LocalStorage.
-- Belum ada assessment pre-test/post-test.
-- World map bersifat representasi visual; navigasi ke game prototype.
+- Art dunia masih procedural vector placeholder; sprite atlas final dan art direction produksi belum masuk scope.
+- Mission 01 sudah playable sebagai eksplorasi dan investigasi hotspot. Briefing lengkap, mini-game, decision, journal, impact report, assessment, simulation engine, dan persistence LocalStorage masuk Phase 2/3/4.
+- Nilai/status distrik tetap simulasi presentation state; belum menjadi domain progression penuh.
+- Touch control saat ini tersedia melalui typed `PLAYER_INPUT` bridge dan klik hotspot; UI d-pad visual khusus belum masuk scope.
+- World map dan gameplay sudah punya responsive camera/canvas; layout React panel tetap mengikuti breakpoint handoff.

@@ -40,11 +40,11 @@ Analisis aset logo resmi: PNG 1536×1024 RGBA (alpha penuh), isi = maskot ECO (k
 | `src/stores/appStore.ts` | Store UI saja: screen, panel, selectedMission, selectedDistrict, gameStatus, isPaused, visitedObjects. **Belum ada domain state** |
 | `src/data/missions.ts` | 3 misi + status placeholder hardcode (`available` / `locked`) |
 | `src/data/districts.ts` | 5 distrik, posisi persentase, status placeholder |
-| `src/game/scenes/WorldScene.ts` | Placeholder world: rectangle/circle/triangle, movement delta-time, proximity, klik = tween teleport |
+| `src/game/scenes/WorldScene.ts` | River District 2.5D playable: karakter vector animasi, movement delta-time, collision grid, camera follow, NPC/ECO dan hotspot data-driven |
 | `src/game/scenes/PreloadScene.ts` | Tidak memuat aset apa pun |
 | `src/game/bridge/*` | Typed `EventTarget` bridge, aman dan dipakai ulang |
 | `src/game/components/GameCanvas.tsx` | Lifecycle satu instance, cleanup lengkap |
-| UI | Inline one-line JSX pada Landing/Menu/HowToPlay/WorldMap/MissionSelect, logo huruf "E", hero berisi kotak warna |
+| UI | React screen + komponen kontekstual; Main Menu memakai satu logo resmi `ecoquest-logo.png`; Landing Page dipertahankan tanpa redesign |
 | Aset | Hanya `public/favicon.svg` (bukan dari logo resmi). Maskot resmi PNG tersedia di folder dokumentasi produk |
 | Tests | 19 test: store UI, bridge, lifecycle canvas, navigasi |
 
@@ -85,8 +85,8 @@ Keputusan detail dicatat di `.docs/ARCHITECTURE_DECISIONS.md` (AD-08 dst). Ringk
 | M1 | `feat(ui)` | Design tokens diperluas, komponen UI (Button, Card, Badge, Panel, ProgressBar, EmptyState, Dialog), AppHeader baru dengan logo resmi | typecheck/lint/test/build |
 | M2 | `feat(branding)` | Salin aset logo resmi, favicon, title, meta | visual cek |
 | M3 | `feat(landing)` | Landing page 7 section + animasi (cloud, river, tree, leaf, parallax, reveal) + reduced motion | test |
-| M4 | `feat(map)` | WorldMapScene 2.5D Phaser + panel distrik kontekstual + responsive | **Selesai** — manual browser: canvas map boot, panel Sungai, daftar distrik; test 19/19; typecheck/lint/build PASS |
-| M5 | `feat(game)` | River District 2.5D, karakter, depth sort, collision, kamera, NPC, hotspot, touch controls | manual + test |
+| M4 | `feat(map)` | WorldMapScene true 2.5D isometric + panel distrik kontekstual + responsive | **Selesai** — tile 64×32, terrain bertingkat berketebalan, sungai berliku/bank/jembatan, 5 landmark fisik, drag-pan/wheel zoom, camera focus, 5 interactive hitbox; QA Chrome desktop/mobile PASS. |
+| M5 | `feat(game)` | River District playable 2.5D, karakter, depth sort, collision, kamera, NPC, hotspot, touch controls | **Selesai** — karakter prosedural idle/walk, WASD/panah + typed touch bridge, diagonal ternormalisasi/delta-time, collision/bounds, camera follow, Bu Sari/ECO, 6 hotspot, Learning/Dialogue React, pause/resume progress retained; QA Chrome PASS. |
 | M6 | `feat(core)` | Domain types, store slices, simulation engine, progression, interaction registry | unit test |
 | M7 | `feat(storage)` | LocalStorage adapter, schema v1, migration, fallback | unit test |
 | M8 | `feat(mission-01)` | Briefing → eksplorasi → learning → mini-game → decision → journal → impact report | integration test |
@@ -95,6 +95,15 @@ Keputusan detail dicatat di `.docs/ARCHITECTURE_DECISIONS.md` (AD-08 dst). Ringk
 | M11 | `test` / `docs` | Full flow test, dokumentasi engineering, laporan akhir | semua gate |
 
 ---
+
+### Status milestone visual — Phase A (scope selesai)
+
+- Main Menu menampilkan tepat satu logo resmi `public/assets/branding/ecoquest-logo.png`; `EcoMascot` tidak lagi diduplikasi pada screen menu. Landing Page tetap dipertahankan.
+- World map memakai proyeksi isometrik 2:1 berbasis grid 40×40, tile 64×32, elevasi 15 px, block thickness 22 px, river polyline, terrain face, bridge, landmark distrik, prop depth-sorted, dan kamera smooth.
+- Mission 01 menjadi level River District yang dapat dimainkan: vector character, keyboard/touch input bridge, normalized delta-time movement, tile collision/bounds, camera follow, Bu Sari, ECO, hotspot dan React panel.
+- Phaser tetap transient renderer; React/Zustand tetap pemilik screen, panel, pause, dan visited progress. Instance tunggal dan listener cleanup dipertahankan.
+- Visual QA browser nyata dan pixel/composition analyzer: `scripts/visual-qa.mjs`, `scripts/analyze-screenshots.mjs`, output `.docs/visual-qa/`.
+- Phase 2/3/4 tidak termasuk milestone ini. Pekerjaan berhenti setelah visual acceptance report.
 
 ## 4. Batasan yang tetap dijaga
 
