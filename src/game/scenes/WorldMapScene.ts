@@ -4,24 +4,27 @@ import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import type { DistrictId } from "@/types";
 import {
-  DISTRICT_ANCHORS,
+  ISO_COLORS,
+  buildValleyMap,
+  collectWaterTiles,
+  createValleyDecorations,
+  getDistrictAnchors,
+  paintDistrictLandmark,
+  paintValleyTerrain,
   VALLEY_SIZE,
-  createAmbientParticles,
-  createClouds,
-  getDistrictAnchor,
-  paintDistrictLandmarks,
-  paintValleyBase,
   type DistrictAnchor,
+  type ValleyMap,
 } from "@/game/art/valleyMap";
-import { WORLD_COLORS, drawShadow, fillRoundRect, strokeRoundRect } from "@/game/art/primitives";
+import { isoLabelChip } from "@/game/art/iso";
 
-interface MarkerView {
+interface DistrictView {
   anchor: DistrictAnchor;
-  container: Phaser.GameObjects.Container;
-  pin: Phaser.GameObjects.Graphics;
-  labelBg: Phaser.GameObjects.Graphics;
+  landmark: Phaser.GameObjects.Graphics;
+  ring: Phaser.GameObjects.Graphics;
+  labelChip: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
-  hitArea: Phaser.GameObjects.Zone;
+  statusDot: Phaser.GameObjects.Graphics;
+  zone: Phaser.GameObjects.Zone;
   hovered: boolean;
 }
 
@@ -33,276 +36,432 @@ const STATUS_COLOR: Record<string, number> = {
   supporting: 0x3f6fa8,
 };
 
+const DISTRICT_GLYPH: Record<DistrictId, string> = {
+  river: "◈",
+  market: "▤",
+  education: "✎",
+  green: "❧",
+  energy: "☀",
+};
+
 /**
- * Interactive 2.5D world map of Nusantara Valley.
+ * Interactive 2.5D isometric map of Nusantara Valley.
  *
- * Phaser owns rendering, camera and pointer state only. District selection is
- * reported to React through the typed bridge; React renders the contextual
- * district panel. This scene never stores domain state (mission status,
- * budget, indicators) — it receives presentation updates via SET_MAP_STATE.
+ * The scene renders a real tile world: an elevated island with visible soil
+ * cliffs, a carved winding river with banks and bridges, volumetric buildings,
+ * dense vegetation, ground shadows and per-object depth sorting. Phaser owns
+ * rendering, camera and pointer state only; district selection is reported to
+ * React through the typed bridge and React owns the contextual panel.
  */
 export class WorldMapScene extends Phaser.Scene {
-  private markers: MarkerView[] = [];
-  private clouds: Phaser.GameObjects.Container[] = [];
-  private particles: Phaser.GameObjects.Graphics[] = [];
+  private map: ValleyMap | null = null;
+  private districts: DistrictView[] = [];
+  private waterCells: Array<{ x: number; y: number; phase: number }> = [];
   private waterShine: Phaser.GameObjects.Graphics | null = null;
+  private fireflies: Phaser.GameObjects.Graphics[] = [];
   private selectedId: DistrictId = "river";
   private statusMap: Partial<Record<DistrictId, string>> = {};
   private cleanupFns: Array<() => void> = [];
   private reducedMotion = false;
+  private dragging = false;
+  private dragMoved = false;
+  private dragStart = { x: 0, y: 0, scrollX: 0, scrollY: 0 };
+  private zoomFactor = 1;
+  private baseZoom = 1;
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD_MAP });
   }
 
   create(): void {
-    this.reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    this.reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-    const base = this.add.graphics();
-    paintValleyBase(base);
-    base.setDepth(0);
+    this.drawBackdrop();
 
-    const landmarks = this.add.graphics();
-    paintDistrictLandmarks(landmarks);
-    landmarks.setDepth(10);
+    this.map = buildValleyMap();
 
-    this.waterShine = this.add.graphics().setDepth(12);
+    const terrain = this.add.graphics().setDepth(0);
+    paintValleyTerrain(terrain, this.map);
+
+    this.waterCells = collectWaterTiles(this.map);
+    this.waterShine = this.add.graphics().setDepth(2);
     this.drawWaterShine(0);
 
-    this.clouds = createClouds(this);
-    this.clouds.forEach((cloud) => cloud.setDepth(60));
-    this.particles = createAmbientParticles(this);
-    this.particles.forEach((particle) => particle.setDepth(65));
+    // Scenery and ambient props each get their own depth from their baseline,
+    // so tall trees in front of buildings correctly overlap them.
+    createValleyDecorations(this.map, this);
+    this.createDistrictLandmarks();
+    this.createAmbientLife();
 
-    this.createMarkers();
     this.setupCamera();
+    this.setupPointerControls();
     this.bindBridge();
     this.emitReady();
 
-    this.cameras.main.fadeIn(this.reducedMotion ? 0 : 380, 22, 74, 50);
-    this.scene.setVisible(true);
+    this.cameras.main.fadeIn(this.reducedMotion ? 0 : 420, 24, 74, 50);
   }
 
   update(time: number, delta: number): void {
     if (!this.reducedMotion) {
-      for (const cloud of this.clouds) {
-        const speed = (cloud.getData("speed") as number) ?? 0.01;
-        cloud.x -= delta * speed;
-        if (cloud.x < -160) {
-          cloud.x = VALLEY_SIZE.width + 160;
-        }
-      }
-      for (const particle of this.particles) {
-        const baseX = particle.getData("baseX") as number;
-        const baseY = particle.getData("baseY") as number;
-        const phase = particle.getData("phase") as number;
-        const speed = particle.getData("speed") as number;
-        particle.y = baseY + Math.sin(time / 1400 + phase) * 26;
-        particle.x = baseX + Math.sin(time / 2600 + phase) * 34;
-        particle.rotation += delta * 0.0004 * speed;
+      this.drawWaterShine(time);
+      for (const fly of this.fireflies) {
+        const baseX = fly.getData("baseX") as number;
+        const baseY = fly.getData("baseY") as number;
+        const phase = fly.getData("phase") as number;
+        const speed = fly.getData("speed") as number;
+        fly.x = baseX + Math.sin(time / 1900 + phase) * 40 * speed;
+        fly.y = baseY + Math.cos(time / 1500 + phase) * 22 * speed;
+        fly.setAlpha(0.45 + Math.sin(time / 700 + phase) * 0.3);
       }
     }
-    this.drawWaterShine(time);
-    for (const marker of this.markers) {
-      const isSelected = marker.anchor.id === this.selectedId;
-      const targetScale = marker.hovered ? 1.14 : isSelected ? 1.08 : 1;
-      const current = marker.container.scaleX;
-      const next = current + (targetScale - current) * Math.min(1, delta * 0.012);
-      marker.container.setScale(next);
+
+    for (const district of this.districts) {
+      const isSelected = district.anchor.id === this.selectedId;
+      const target = district.hovered ? 1 : isSelected ? 0.85 : 0.5;
+      district.ring.alpha += (target - district.ring.alpha) * Math.min(1, delta * 0.008);
+      const lift = district.hovered ? 4 : isSelected ? 2 : 0;
+      const labelY = this.labelY(district.anchor) - lift;
+      district.label.y += (labelY - district.label.y) * Math.min(1, delta * 0.012);
+      district.labelChip.y = district.label.y;
+      district.statusDot.y = district.label.y;
     }
   }
 
-  // --- setup ---------------------------------------------------------------
+  // --- world -------------------------------------------------------------
 
-  private createMarkers(): void {
-    for (const anchor of DISTRICT_ANCHORS) {
-      const container = this.add.container(anchor.x, anchor.y - 70).setDepth(70);
-      const pin = this.add.graphics();
-      const labelBg = this.add.graphics();
+  private drawBackdrop(): void {
+    const backdrop = this.add.graphics().setDepth(-100);
+    const bands = 32;
+    const height = VALLEY_SIZE.height;
+    for (let i = 0; i < bands; i += 1) {
+      const t = i / (bands - 1);
+      const color = Phaser.Display.Color.Interpolate.ColorWithColor(
+        Phaser.Display.Color.IntegerToColor(ISO_COLORS.skyTop),
+        Phaser.Display.Color.IntegerToColor(ISO_COLORS.skyBottom),
+        bands,
+        i,
+      );
+      backdrop.fillStyle(Phaser.Display.Color.GetColor(color.r, color.g, color.b), 1);
+      backdrop.fillRect(-200, (height / bands) * i - 200, VALLEY_SIZE.width + 400, height / bands + 2);
+      void t;
+    }
+    // Warm sun glow
+    backdrop.fillStyle(0xfff3c4, 0.55);
+    backdrop.fillCircle(VALLEY_SIZE.width * 0.76, 150, 120);
+    backdrop.fillStyle(0xfff8dd, 0.85);
+    backdrop.fillCircle(VALLEY_SIZE.width * 0.76, 150, 60);
+
+    // Distant hill silhouettes for depth behind the island.
+    backdrop.fillStyle(0xa9d3a5, 0.55);
+    backdrop.fillEllipse(VALLEY_SIZE.width * 0.24, 470, 760, 260);
+    backdrop.fillStyle(0x99c996, 0.5);
+    backdrop.fillEllipse(VALLEY_SIZE.width * 0.56, 430, 900, 240);
+    backdrop.fillStyle(0x8ec08c, 0.45);
+    backdrop.fillEllipse(VALLEY_SIZE.width * 0.82, 470, 700, 220);
+  }
+
+  private labelY(anchor: DistrictAnchor): number {
+    return anchor.y - anchor.hitHeight * 0.66;
+  }
+
+  private createDistrictLandmarks(): void {
+    if (!this.map) return;
+    const anchors = getDistrictAnchors(this.map);
+
+    for (const anchor of anchors) {
+      const landmark = this.add.graphics().setDepth(anchor.y);
+      paintDistrictLandmark(landmark, this.map, anchor.id);
+
+      const ring = this.add.graphics().setDepth(anchor.y - 5);
+      this.paintSelectionRing(ring, anchor);
+      ring.setAlpha(anchor.id === this.selectedId ? 0.85 : 0.5);
+
       const label = this.add
-        .text(0, 0, anchor.name, {
+        .text(anchor.x, this.labelY(anchor), anchor.name, {
           fontFamily: "Nunito, sans-serif",
           fontSize: "17px",
           fontStyle: "bold",
           color: "#20302b",
         })
-        .setOrigin(0.5);
-
-      const marker: MarkerView = { anchor, container, pin, labelBg, label, hitArea: undefined as unknown as Phaser.GameObjects.Zone, hovered: false };
-      this.paintMarker(marker);
-
-      const width = Math.max(150, label.width + 44);
-      const hitArea = this.add
-        .zone(0, -6, width, 88)
         .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      container.add([labelBg, label, pin, hitArea]);
-      marker.hitArea = hitArea;
+        .setDepth(6000);
 
-      hitArea.on("pointerover", () => {
-        marker.hovered = true;
-        this.paintMarker(marker);
+      const chip = this.add.graphics().setDepth(5990);
+      const labelChip = chip;
+      chip.y = label.y;
+
+      const dot = this.add.graphics().setDepth(6010);
+      dot.y = label.y;
+
+      const zone = this.add
+        .zone(anchor.x, anchor.y - anchor.hitHeight * 0.32, anchor.hitWidth, anchor.hitHeight)
+        .setOrigin(0.5)
+        .setDepth(6100)
+        .setInteractive({ useHandCursor: true });
+
+      const view: DistrictView = {
+        anchor,
+        landmark,
+        ring,
+        labelChip,
+        label,
+        statusDot: dot,
+        zone,
+        hovered: false,
+      };
+      this.districts.push(view);
+      this.paintLabel(view);
+
+      zone.on("pointerover", () => {
+        view.hovered = true;
+        this.paintLabel(view);
+        this.paintSelectionRing(ring, anchor, true);
         this.input.setDefaultCursor("pointer");
       });
-      hitArea.on("pointerout", () => {
-        marker.hovered = false;
-        this.paintMarker(marker);
+      zone.on("pointerout", () => {
+        view.hovered = false;
+        this.paintLabel(view);
+        this.paintSelectionRing(ring, anchor);
         this.input.setDefaultCursor("default");
       });
-      hitArea.on("pointerup", () => this.selectDistrict(anchor.id, true));
-
-      this.markers.push(marker);
+      zone.on("pointerup", () => {
+        if (this.dragMoved) return;
+        this.selectDistrict(anchor.id, true);
+      });
     }
-    this.refreshMarkerStyles();
   }
 
-  private paintMarker(marker: MarkerView): void {
-    const { pin, labelBg, label, anchor } = marker;
+  private paintSelectionRing(
+    g: Phaser.GameObjects.Graphics,
+    anchor: DistrictAnchor,
+    hovered = false,
+  ): void {
+    g.clear();
+    const color = hovered ? 0xffe8a3 : 0xffffff;
+    g.lineStyle(hovered ? 3.2 : 2.4, color, hovered ? 0.95 : 0.6);
+    g.strokeEllipse(anchor.x, anchor.y - 4, 168, 76);
+    g.lineStyle(1.6, 0xe5bc50, 0.55);
+    g.strokeEllipse(anchor.x, anchor.y - 4, 196, 90);
+  }
+
+  private paintLabel(view: DistrictView): void {
+    const { label, labelChip, statusDot, anchor } = view;
     const isSelected = anchor.id === this.selectedId;
     const status = this.statusMap[anchor.id] ?? "available";
-    const statusColor = STATUS_COLOR[status] ?? WORLD_COLORS.ecoDark;
-    pin.clear();
-    labelBg.clear();
-
-    const scale = marker.hovered ? 1.06 : 1;
-    // label pill above pin
-    labelBg.fillStyle(0xfffffb, 0.95);
-    labelBg.fillRoundedRect(-label.width / 2 - 16, -74, label.width + 32, 30, 15);
-    labelBg.lineStyle(isSelected ? 3 : 2, isSelected ? 0x246747 : statusColor, isSelected ? 1 : 0.6);
-    labelBg.strokeRoundedRect(-label.width / 2 - 16, -74, label.width + 32, 30, 15);
-    label.setY(-59);
+    const statusColor = STATUS_COLOR[status] ?? ISO_COLORS.ecoDark;
+    const glyph = DISTRICT_GLYPH[anchor.id];
+    const text = `${glyph}  ${anchor.name}`;
+    label.setText(text);
     label.setColor(isSelected ? "#164a32" : "#20302b");
+    label.setFontSize(isSelected ? 18 : 17);
 
-    // status dot inside label
-    pin.fillStyle(statusColor, 1);
-    pin.fillCircle(-label.width / 2 - 4, -59, 5);
-
-    // pin body (teardrop)
-    const pinColor = isSelected ? 0x246747 : statusColor;
-    drawShadow(pin, 0, 2, 16 * scale, 6 * scale, 0.28);
-    pin.fillStyle(pinColor, 1);
-    pin.beginPath();
-    pin.moveTo(0, 4);
-    pin.lineTo(-15 * scale, -26 * scale);
-    pin.lineTo(-15 * scale, -44 * scale);
-    pin.lineTo(15 * scale, -44 * scale);
-    pin.lineTo(15 * scale, -26 * scale);
-    pin.closePath();
-    pin.fillPath();
-    pin.lineStyle(3, 0xfffffb, 1);
-    pin.strokePath();
-    pin.fillStyle(0xfffffb, 1);
-    pin.fillCircle(0, -35 * scale, 8 * scale);
-    pin.fillStyle(pinColor, 1);
-    pin.fillCircle(0, -35 * scale, 4 * scale);
-
-    // selection halo
-    if (isSelected) {
-      pin.lineStyle(3, 0xe5bc50, 0.95);
-      pin.strokeEllipse(0, 2, 54, 20);
-    }
-
-    // visited/completed tick
+    const width = label.width + 34;
+    const height = 32;
+    labelChip.clear();
+    isoLabelChip(
+      labelChip,
+      anchor.x,
+      0,
+      width,
+      height,
+      isSelected ? 0xfffbe8 : 0xfffffb,
+      isSelected ? 0xe5bc50 : statusColor,
+      0.96,
+    );
+    statusDot.clear();
     if (status === "completed") {
-      pin.fillStyle(0x4d8b53, 1);
-      pin.fillCircle(12, -62, 8);
-      pin.lineStyle(2.4, 0xfffffb, 1);
-      pin.beginPath();
-      pin.moveTo(8, -62);
-      pin.lineTo(11, -59);
-      pin.lineTo(16, -65);
-      pin.strokePath();
+      statusDot.fillStyle(0x4d8b53, 1);
+      statusDot.fillCircle(anchor.x + width / 2 - 12, 1, 5);
+      statusDot.lineStyle(1.8, 0xfffffb, 1);
+      statusDot.beginPath();
+      statusDot.moveTo(anchor.x + width / 2 - 15, 1);
+      statusDot.lineTo(anchor.x + width / 2 - 13, 4);
+      statusDot.lineTo(anchor.x + width / 2 - 9, -2);
+      statusDot.strokePath();
     } else if (status === "locked") {
-      pin.fillStyle(0xffffff, 0.9);
-      pin.fillRoundedRect(7, -68, 12, 10, 2);
-      pin.lineStyle(2, 0xffffff, 0.9);
-      pin.beginPath();
-      pin.arc(13, -68, 4, Math.PI, 0);
-      pin.strokePath();
+      statusDot.fillStyle(0x6f7d72, 1);
+      statusDot.fillRoundedRect(anchor.x + width / 2 - 16, -4, 9, 8, 2);
+      statusDot.lineStyle(1.6, 0x6f7d72, 1);
+      statusDot.beginPath();
+      statusDot.arc(anchor.x + width / 2 - 11.5, -4, 3, Math.PI, 0);
+      statusDot.strokePath();
+    } else {
+      statusDot.fillStyle(statusColor, 1);
+      statusDot.fillCircle(anchor.x + width / 2 - 12, 1, 4.6);
     }
   }
 
-  private refreshMarkerStyles(): void {
-    for (const marker of this.markers) {
-      this.paintMarker(marker);
+  private createAmbientLife(): void {
+    for (let i = 0; i < 16; i += 1) {
+      const g = this.add.graphics().setDepth(6200);
+      g.fillStyle(i % 3 === 0 ? ISO_COLORS.gold : 0xffffff, 0.85);
+      g.fillCircle(0, 0, 1.6 + (i % 3) * 0.7);
+      const x = 260 + ((i * 271) % 1900);
+      const y = 300 + ((i * 163) % 760);
+      g.setPosition(x, y);
+      g.setData("baseX", x);
+      g.setData("baseY", y);
+      g.setData("phase", i * 0.9);
+      g.setData("speed", 0.6 + (i % 5) * 0.14);
+      this.fireflies.push(g);
     }
   }
+
+  private drawWaterShine(time: number): void {
+    if (!this.waterShine) return;
+    const g = this.waterShine;
+    g.clear();
+    const offsetTime = this.reducedMotion ? 0 : time;
+
+    for (const cell of this.waterCells) {
+      const wave = Math.sin(offsetTime / 900 + cell.phase);
+      if (wave < 0.15) continue;
+      const alpha = 0.18 + wave * 0.32;
+      g.fillStyle(ISO_COLORS.waterFoam, alpha);
+      g.fillEllipse(cell.x - 6 + wave * 8, cell.y - 1, 20 + wave * 8, 3.2);
+      if (wave > 0.72) {
+        g.fillStyle(0xffffff, alpha * 0.7);
+        g.fillEllipse(cell.x + 10, cell.y + 5, 10, 2.2);
+      }
+    }
+  }
+
+  // --- camera ------------------------------------------------------------
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBounds(-40, -20, VALLEY_SIZE.width + 80, VALLEY_SIZE.height + 60);
-    const zoom = this.computeZoom();
-    cam.setZoom(zoom);
-    // Start focused on the selected district; if it overflows, center it.
+    cam.setBounds(-90, -70, VALLEY_SIZE.width + 180, VALLEY_SIZE.height + 140);
+    this.baseZoom = this.computeBaseZoom();
+    cam.setZoom(this.baseZoom * this.zoomFactor);
     this.focusCamera(this.getFocusedPoint(this.selectedId), false);
   }
 
-  private computeZoom(): number {
+  private computeBaseZoom(): number {
     const width = this.scale.width;
     const height = this.scale.height;
     const fit = Math.min(width / (VALLEY_SIZE.width * 0.92), height / (VALLEY_SIZE.height * 0.92));
-    return Phaser.Math.Clamp(fit, 0.4, 1.05);
+    return Phaser.Math.Clamp(fit, 0.32, 1.2);
   }
 
   private getFocusedPoint(districtId: DistrictId): { x: number; y: number } {
-    const anchor = getDistrictAnchor(districtId);
-    // Bias the view a little above the marker so the panel/labels stay visible.
-    return { x: anchor.x, y: anchor.y - 60 };
+    const district = this.districts.find((item) => item.anchor.id === districtId);
+    if (!district) return { x: VALLEY_SIZE.width / 2, y: VALLEY_SIZE.height / 2 };
+    return { x: district.anchor.focusX, y: district.anchor.focusY };
   }
 
   private focusCamera(point: { x: number; y: number }, animate: boolean): void {
     const cam = this.cameras.main;
     const halfW = cam.width / cam.zoom / 2;
     const halfH = cam.height / cam.zoom / 2;
-    const targetX = Phaser.Math.Clamp(point.x, halfW - 20, Math.max(halfW - 20, VALLEY_SIZE.width - halfW + 20));
-    const targetY = Phaser.Math.Clamp(point.y, halfH - 20, Math.max(halfH - 20, VALLEY_SIZE.height - halfH + 20));
+    const targetX = Phaser.Math.Clamp(
+      point.x - halfW,
+      -80,
+      Math.max(-80, VALLEY_SIZE.width - halfW * 2 + 80),
+    );
+    const targetY = Phaser.Math.Clamp(
+      point.y - halfH,
+      -60,
+      Math.max(-60, VALLEY_SIZE.height - halfH * 2 + 60),
+    );
+
     if (animate && !this.reducedMotion) {
       this.tweens.add({
         targets: cam,
-        scrollX: targetX - halfW,
-        scrollY: targetY - halfH,
-        duration: 520,
+        scrollX: targetX,
+        scrollY: targetY,
+        duration: 560,
         ease: "Cubic.easeInOut",
       });
     } else {
-      cam.setScroll(targetX - halfW, targetY - halfH);
+      cam.setScroll(targetX, targetY);
     }
   }
 
-  private bindBridge(): void {
-    const cleanup: Array<() => void> = [
-      gameBridge.on(GAME_EVENTS.SET_MAP_STATE, (payload) => {
-        if (payload.statuses) {
-          this.statusMap = payload.statuses;
-          this.refreshMarkerStyles();
-        }
-        if (payload.selectedDistrictId && payload.selectedDistrictId !== this.selectedId) {
-          this.selectedId = payload.selectedDistrictId;
-          this.refreshMarkerStyles();
-          this.focusCamera(this.getFocusedPoint(this.selectedId), true);
-        }
-      }),
-      gameBridge.on(GAME_EVENTS.FOCUS_DISTRICT, (payload) => {
-        this.selectDistrict(payload.districtId, false);
-      }),
-    ];
-    this.cleanupFns.push(...cleanup);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
-    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.dispose());
+  private setupPointerControls(): void {
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      this.dragging = true;
+      this.dragMoved = false;
+      this.dragStart = {
+        x: pointer.x,
+        y: pointer.y,
+        scrollX: this.cameras.main.scrollX,
+        scrollY: this.cameras.main.scrollY,
+      };
+    });
+
+    this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
+      if (!this.dragging || !pointer.isDown) return;
+      const dx = pointer.x - this.dragStart.x;
+      const dy = pointer.y - this.dragStart.y;
+      if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
+      const cam = this.cameras.main;
+      cam.setScroll(this.dragStart.scrollX - dx / cam.zoom, this.dragStart.scrollY - dy / cam.zoom);
+    });
+
+    this.input.on("pointerup", () => {
+      this.dragging = false;
+      window.setTimeout(() => {
+        this.dragMoved = false;
+      }, 0);
+    });
+
+    this.input.on(
+      "wheel",
+      (pointer: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
+        const cam = this.cameras.main;
+        const before = cam.getWorldPoint(pointer.x, pointer.y);
+        const next = Phaser.Math.Clamp(this.zoomFactor * (dy > 0 ? 0.9 : 1.1), 0.7, 2.1);
+        if (next === this.zoomFactor) return;
+        this.zoomFactor = next;
+        cam.setZoom(this.baseZoom * this.zoomFactor);
+        const after = cam.getWorldPoint(pointer.x, pointer.y);
+        cam.setScroll(cam.scrollX + (before.x - after.x), cam.scrollY + (before.y - after.y));
+      },
+    );
+
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
     this.cleanupFns.push(() => this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this));
   }
 
   private handleResize(): void {
     const cam = this.cameras.main;
-    cam.setZoom(this.computeZoom());
+    this.baseZoom = this.computeBaseZoom();
+    cam.setZoom(this.baseZoom * this.zoomFactor);
     this.focusCamera(this.getFocusedPoint(this.selectedId), false);
   }
 
+  // --- bridge ------------------------------------------------------------
+
+  private bindBridge(): void {
+    this.cleanupFns.push(
+      gameBridge.on(GAME_EVENTS.SET_MAP_STATE, (payload) => {
+        if (payload.statuses) {
+          this.statusMap = payload.statuses;
+          for (const district of this.districts) this.paintLabel(district);
+        }
+        if (payload.selectedDistrictId && payload.selectedDistrictId !== this.selectedId) {
+          this.selectedId = payload.selectedDistrictId;
+          for (const district of this.districts) {
+            this.paintLabel(district);
+            this.paintSelectionRing(district.ring, district.anchor);
+            district.ring.setAlpha(district.anchor.id === this.selectedId ? 0.85 : 0.5);
+          }
+          this.focusCamera(this.getFocusedPoint(this.selectedId), true);
+        }
+      }),
+      gameBridge.on(GAME_EVENTS.FOCUS_DISTRICT, (payload) => {
+        this.selectDistrict(payload.districtId, false);
+      }),
+    );
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.dispose());
+  }
+
   private dispose(): void {
-    for (const fn of this.cleanupFns) {
-      fn();
-    }
+    for (const fn of this.cleanupFns) fn();
     this.cleanupFns = [];
   }
 
@@ -310,43 +469,24 @@ export class WorldMapScene extends Phaser.Scene {
     gameBridge.emit(GAME_EVENTS.MAP_READY, { sceneKey: SCENE_KEYS.WORLD_MAP });
   }
 
-  /** Select a district and report it to React. */
+  /** Selects a district, updates visual state and reports it to React. */
   selectDistrict(districtId: DistrictId, fromPointer: boolean): void {
     this.selectedId = districtId;
-    this.refreshMarkerStyles();
+    for (const district of this.districts) {
+      this.paintLabel(district);
+      this.paintSelectionRing(district.ring, district.anchor);
+      district.ring.setAlpha(district.anchor.id === districtId ? 0.9 : 0.5);
+    }
     this.focusCamera(this.getFocusedPoint(districtId), true);
     gameBridge.emit(GAME_EVENTS.DISTRICT_SELECTED, { districtId, fromPointer });
   }
 
-  /** Repaint markers when React pushes fresh statuses. */
   setStatuses(statuses: Partial<Record<DistrictId, string>>, selectedDistrictId?: DistrictId): void {
     this.statusMap = statuses;
-    if (selectedDistrictId) {
-      this.selectedId = selectedDistrictId;
-    }
-    this.refreshMarkerStyles();
-  }
-
-  private drawWaterShine(time: number): void {
-    if (!this.waterShine) return;
-    const g = this.waterShine;
-    g.clear();
-    g.lineStyle(3, WORLD_COLORS.waterLight, 0.55);
-    const offset = this.reducedMotion ? 0 : Math.sin(time / 700) * 12;
-    g.beginPath();
-    g.moveTo(560 + offset, 742);
-    g.lineTo(636 + offset, 748);
-    g.strokePath();
-    g.beginPath();
-    g.moveTo(806 + offset * 0.6, 452);
-    g.lineTo(860 + offset * 0.6, 458);
-    g.strokePath();
-    g.fillStyle(0xffffff, 0.5);
-    g.fillEllipse(1010 + offset, 906, 60, 6);
-    g.fillEllipse(1260 - offset, 916, 48, 5);
+    if (selectedDistrictId) this.selectedId = selectedDistrictId;
+    for (const district of this.districts) this.paintLabel(district);
   }
 }
 
-/** Small helper used by React overlays that need the map world size. */
+/** World size exposed to React overlays that need it. */
 export const WORLD_MAP_LAYOUT = { width: VALLEY_SIZE.width, height: VALLEY_SIZE.height } as const;
-export { fillRoundRect, strokeRoundRect };

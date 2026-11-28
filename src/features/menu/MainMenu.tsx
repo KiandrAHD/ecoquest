@@ -1,4 +1,3 @@
-import { EcoMascot } from "@/components/ui/EcoMascot";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { useAppStore } from "@/stores/appStore";
@@ -12,7 +11,6 @@ export function MainMenu() {
       <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-20 h-72 w-96 rounded-[50%] bg-water/10 blur-2xl" />
       <div className="relative mx-auto w-full max-w-xl rounded-card border border-border bg-paper/95 p-7 text-center shadow-[0_24px_70px_-32px_rgba(22,74,50,.42)] sm:p-10">
         <img src="/assets/branding/ecoquest-logo.png" alt="ECOQUEST" className="mx-auto h-20 w-44 object-contain" />
-        <EcoMascot size={112} mood="talk" className="mx-auto mt-4 anim-bob" />
         <p className="mt-3 font-body text-sm font-extrabold tracking-[0.14em] text-leaf">SELAMAT DATANG, YOUNG FUTURE ARCHITECT</p>
         <h1 className="mt-2 font-display text-4xl font-bold text-ink">Siap membantu Nusantara Valley?</h1>
         <p className="mx-auto mt-4 max-w-md font-body leading-relaxed text-muted">Temukan masalah, pelajari pilihan, dan bantu kota fiktif ini mengambil langkah menuju masa depan yang lebih baik.</p>
