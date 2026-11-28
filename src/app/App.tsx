@@ -1,11 +1,35 @@
+import { Suspense, lazy } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { GamePrototype } from "@/features/missions/GamePrototype";
-import { MissionSelect } from "@/features/missions/MissionSelect";
 import { HowToPlay } from "@/features/learning/HowToPlay";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { MainMenu } from "@/features/menu/MainMenu";
-import { WorldMap } from "@/features/world-map/WorldMap";
+import { MissionSelect } from "@/features/missions/MissionSelect";
 import { useAppStore } from "@/stores/appStore";
+
+/**
+ * Phaser is only needed by the world map and the mission world. Both screens
+ * are code-split so the landing page never downloads the game runtime.
+ */
+const WorldMap = lazy(() =>
+  import("@/features/world-map/WorldMap").then((module) => ({ default: module.WorldMap })),
+);
+const GamePrototype = lazy(() =>
+  import("@/features/missions/GamePrototype").then((module) => ({ default: module.GamePrototype })),
+);
+
+function ScreenLoading({ label }: { label: string }) {
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-7xl items-center justify-center px-4">
+      <div role="status" className="flex items-center gap-3 rounded-card border border-border bg-paper px-5 py-4">
+        <span
+          aria-hidden="true"
+          className="h-5 w-5 animate-spin rounded-full border-2 border-forest border-t-transparent"
+        />
+        <p className="font-body text-sm font-semibold text-ink">{label}</p>
+      </div>
+    </div>
+  );
+}
 
 export function App() {
   const screen = useAppStore((state) => state.screen);
@@ -14,9 +38,17 @@ export function App() {
     landing: <LandingPage />,
     menu: <MainMenu />,
     "how-to-play": <HowToPlay />,
-    "world-map": <WorldMap />,
+    "world-map": (
+      <Suspense fallback={<ScreenLoading label="Memuat peta Nusantara Valley..." />}>
+        <WorldMap />
+      </Suspense>
+    ),
     "mission-select": <MissionSelect />,
-    "game-prototype": <GamePrototype />,
+    "game-prototype": (
+      <Suspense fallback={<ScreenLoading label="Memuat dunia misi..." />}>
+        <GamePrototype />
+      </Suspense>
+    ),
   }[screen];
 
   return <div className="min-h-screen bg-cream text-ink">{showHeader ? <AppHeader currentScreen={screen} /> : null}{page}</div>;

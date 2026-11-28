@@ -1,14 +1,24 @@
 import Phaser from "phaser";
 import { SCENE_KEYS } from "@/game/config/sceneKeys";
 
+interface PreloadData {
+  kind?: "world-map" | "mission";
+}
+
 /**
- * Asset loading scene. No binary assets ship in Phase 1, so it currently only
- * renders a short loading state and moves on to the world scene. Kept in place
- * so future tilesets/spritesheets have an obvious home.
+ * Asset loading scene. No binary assets ship in this phase, so it currently
+ * only renders a short loading state and moves on to the requested scene.
+ * Kept in place so future tilesets/spritesheets have an obvious home.
  */
 export class PreloadScene extends Phaser.Scene {
+  private kind: "world-map" | "mission" = "mission";
+
   constructor() {
     super({ key: SCENE_KEYS.PRELOAD });
+  }
+
+  init(data: PreloadData): void {
+    this.kind = data.kind ?? "mission";
   }
 
   preload(): void {
@@ -23,6 +33,6 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start(SCENE_KEYS.WORLD);
+    this.scene.start(this.kind === "world-map" ? SCENE_KEYS.WORLD_MAP : SCENE_KEYS.WORLD);
   }
 }

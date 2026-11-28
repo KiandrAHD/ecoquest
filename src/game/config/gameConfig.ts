@@ -1,31 +1,46 @@
 import Phaser from "phaser";
 import { BootScene } from "@/game/scenes/BootScene";
 import { PreloadScene } from "@/game/scenes/PreloadScene";
+import { WorldMapScene } from "@/game/scenes/WorldMapScene";
 import { WorldScene } from "@/game/scenes/WorldScene";
+import type { GameKind } from "@/game/config/sceneKeys";
+
+export interface GameConfigOptions {
+  kind?: GameKind;
+  /** Design resolution. The canvas is scaled to fit its container. */
+  width?: number;
+  height?: number;
+}
 
 /**
  * Builds the Phaser game configuration for a given container element.
  * Kept separate from {@link createGame} so the config is unit-testable and the
  * game instantiation is mockable in tests.
  */
-export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameConfig {
+export function createGameConfig(parent: HTMLElement, options: GameConfigOptions = {}): Phaser.Types.Core.GameConfig {
+  const kind = options.kind ?? "mission";
   return {
     type: Phaser.AUTO,
     parent,
-    backgroundColor: "#eaf4e2",
-    // Fixed design resolution scaled to fit the container: the canvas never
-    // overflows the viewport and Phaser's scale manager handles resizing.
+    backgroundColor: "#dff0e3",
+    pixelArt: false,
+    roundPixels: true,
+    // Design resolution scaled to fit the container: the canvas never overflows
+    // the viewport and Phaser's scale manager handles resizing.
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: 960,
-      height: 540,
+      width: options.width ?? 1280,
+      height: options.height ?? 720,
     },
-    scene: [BootScene, PreloadScene, WorldScene],
+    input: {
+      activePointers: 3,
+    },
+    scene: kind === "world-map" ? [BootScene, PreloadScene, WorldMapScene] : [BootScene, PreloadScene, WorldScene],
   };
 }
 
 /** Creates a single Phaser game instance attached to the given element. */
-export function createGame(parent: HTMLElement): Phaser.Game {
-  return new Phaser.Game(createGameConfig(parent));
+export function createGame(parent: HTMLElement, options: GameConfigOptions = {}): Phaser.Game {
+  return new Phaser.Game(createGameConfig(parent, options));
 }

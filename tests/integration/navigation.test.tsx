@@ -51,9 +51,9 @@ describe("Navigasi prototype", () => {
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
 
     expect(useAppStore.getState().screen).toBe("world-map");
-    expect(screen.getByRole("heading", { name: /peta dunia/i })).toBeInTheDocument();
-    // 5 markers + 5 list buttons on the map screen.
-    expect(screen.getAllByRole("button", { name: /distrik/i })).toHaveLength(10);
+    expect(await screen.findByRole("heading", { name: /peta dunia/i })).toBeInTheDocument();
+    // Accessible district list mirrors the five markers rendered by Phaser.
+    expect(await screen.findAllByRole("button", { name: /distrik/i })).toHaveLength(5);
   });
 
   it("menampilkan tiga misi pada layar pilihan misi", async () => {
@@ -61,7 +61,7 @@ describe("Navigasi prototype", () => {
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
-    await user.click(screen.getAllByRole("button", { name: /distrik sungai/i })[0]);
+    await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
     await user.click(screen.getByRole("button", { name: /pilih misi/i }));
 
     expect(useAppStore.getState().screen).toBe("mission-select");
@@ -75,7 +75,7 @@ describe("Navigasi prototype", () => {
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
-    await user.click(screen.getAllByRole("button", { name: /distrik pasar/i })[0]);
+    await user.click((await screen.findAllByRole("button", { name: /distrik pasar/i }))[0]);
 
     expect(screen.queryByRole("button", { name: /pilih misi/i })).not.toBeInTheDocument();
     expect(screen.getByText(/selesaikan misi sebelumnya/i)).toBeInTheDocument();
@@ -86,12 +86,12 @@ describe("Navigasi prototype", () => {
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
-    await user.click(screen.getAllByRole("button", { name: /distrik sungai/i })[0]);
+    await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
     await user.click(screen.getByRole("button", { name: /pilih misi/i }));
     await user.click(screen.getByRole("button", { name: /buka prototipe/i }));
 
     expect(useAppStore.getState().screen).toBe("game-prototype");
-    expect(screen.getByTestId("phaser-container")).toBeInTheDocument();
+    expect(await screen.findByTestId("phaser-container")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /jeda/i })).toBeInTheDocument();
   });
 });

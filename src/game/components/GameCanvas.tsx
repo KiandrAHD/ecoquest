@@ -4,9 +4,12 @@ import { createGame } from "@/game/config/gameConfig";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
+import type { GameKind } from "@/game/config/sceneKeys";
 
 interface GameCanvasProps {
   className?: string;
+  /** Which Phaser scene set to render. Defaults to the mission world. */
+  kind?: GameKind;
 }
 
 /**
@@ -14,13 +17,10 @@ interface GameCanvasProps {
  *
  * Exactly one Phaser.Game is created per mounted instance and destroyed on
  * unmount. The instance lives in a ref, so React re-renders never create a
- * second game. Listeners are subscribed before the runtime starts (so no early
- * GAME_READY is missed) and every subscription is released on cleanup.
- *
- * All Zustand updates happen inside bridge callbacks — never synchronously in
- * the effect body — which keeps React's render cycle clean.
+ * second game. Listeners are subscribed before the runtime starts and every
+ * subscription is released on cleanup.
  */
-export function GameCanvas({ className }: GameCanvasProps) {
+export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -29,6 +29,7 @@ export function GameCanvas({ className }: GameCanvasProps) {
   const openPanel = useAppStore((state) => state.openPanel);
   const recordGameEvent = useAppStore((state) => state.recordGameEvent);
   const recordVisit = useAppStore((state) => state.recordVisit);
+  const selectDistrict = useAppStore((state) => state.selectDistrict);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -39,6 +40,10 @@ export function GameCanvas({ className }: GameCanvasProps) {
     const offReady = gameBridge.on(GAME_EVENTS.GAME_READY, () => {
       setGameStatus("ready");
       recordGameEvent("GAME_READY — runtime siap");
+    });
+    const offMapReady = gameBridge.on(GAME_EVENTS.MAP_READY, () => {
+      setGameStatus("ready");
+      recordGameEvent("MAP_READY — peta dunia siap");
     });
     const offError = gameBridge.on(GAME_EVENTS.GAME_ERROR, (payload) => {
       setGameStatus("error", payload.message);
@@ -54,13 +59,14 @@ export function GameCanvas({ className }: GameCanvasProps) {
       recordGameEvent(`REQUEST_OPEN_LEARNING_PANEL — ${payload.label}`);
       openPanel("learning");
     });
+    const offDistrict = gameBridge.on(GAME_EVENTS.DISTRICT_SELECTED, (payload) => {
+      selectDistrict(payload.districtId);
+      recordGameEvent(`DISTRICT_SELECTED — ${payload.districtId}`);
+    });
 
     try {
-      gameRef.current = createGame(container);
+      gameRef.current = createGame(container, { kind });
     } catch (error) {
-      // Route startup failures through the same bridge path as runtime errors so
-      // there is exactly one source of error state. Dispatched asynchronously so
-      // React never receives a synchronous setState from inside this effect.
       const message = error instanceof Error ? error.message : "Gagal memulai Phaser";
       queueMicrotask(() => {
         gameBridge.emit(GAME_EVENTS.GAME_ERROR, { message });
@@ -69,16 +75,18 @@ export function GameCanvas({ className }: GameCanvasProps) {
 
     return () => {
       offReady();
+      offMapReady();
       offError();
       offInteracted();
       offLearning();
+      offDistrict();
       const game = gameRef.current;
       if (game) {
         game.destroy(true);
         gameRef.current = null;
       }
     };
-  }, [openPanel, recordGameEvent, recordVisit, setGameStatus]);
+  }, [kind, openPanel, recordGameEvent, recordVisit, selectDistrict, setGameStatus]);
 
   return (
     <div className={className}>

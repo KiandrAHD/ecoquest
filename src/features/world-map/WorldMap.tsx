@@ -1,7 +1,196 @@
+import { useCallback, useEffect, useMemo } from "react";
 import { Badge } from "@/components/ui/Badge";
-import { Card, CardContent, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { DISTRICTS } from "@/data/districts";
 import { useAppStore } from "@/stores/appStore";
-export function WorldMap(){const selectedId=useAppStore(s=>s.selectedDistrictId)??"river";const select=useAppStore(s=>s.selectDistrict);const navigate=useAppStore(s=>s.navigate);const selectMission=useAppStore(s=>s.selectMission);const district=DISTRICTS.find(d=>d.id===selectedId)??DISTRICTS[0];const open=()=>{if(district.missionId&&district.status!=="locked"){selectMission(district.missionId);navigate("mission-select")}};return <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><p className="font-body font-bold text-leaf">NUSANTARA VALLEY</p><h1 className="font-display text-4xl font-bold text-ink">Peta Dunia</h1><p className="mt-2 font-body text-muted">Pilih distrik untuk melihat peran, status, dan misi terkait.</p><div className="mt-7 grid gap-6 lg:grid-cols-[1.45fr_.75fr]"><section aria-label="Peta Nusantara Valley" className="relative min-h-105 overflow-hidden rounded-card border border-border bg-[linear-gradient(180deg,#bfe3f2_0%,#bfe3f2_28%,#a7d08a_28%,#a7d08a_100%)]"><div className="absolute left-0 top-[28%] h-14 w-full bg-water/70"/><div className="absolute left-[49%] top-[28%] h-[72%] w-10 -translate-x-1/2 bg-water/70"/>{DISTRICTS.map(d=><button key={d.id} onClick={()=>select(d.id)} className={`absolute grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 text-center font-body text-xs font-bold text-paper shadow-md transition-transform hover:scale-110 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest ${selectedId===d.id?"scale-110 ring-4 ring-paper":""}`} style={{left:`${d.position.x}%`,top:`${d.position.y}%`,backgroundColor:d.accent}} aria-label={`${d.name}: ${d.status}`}><span>{d.id==="education"?"EDU":d.id==="green"?"HIJAU":d.id.toUpperCase()}</span></button>)}</section><Card><CardContent><Badge status={district.status}/><CardTitle className="mt-4">{district.name}</CardTitle><p className="mt-1 font-body font-semibold text-forest">{district.role}</p><p className="mt-4 font-body text-muted">{district.description}</p><p className="mt-4 font-body text-sm font-bold text-ink">SDG terkait: {district.sdg.join(", ")}</p>{district.status==="locked"?<p className="mt-5 rounded-badge bg-cream p-3 font-body text-sm text-muted">Selesaikan misi sebelumnya untuk membuka distrik ini.</p>:district.status==="supporting"?<p className="mt-5 rounded-badge bg-mint p-3 font-body text-sm text-muted">Pusat pendukung. Bukan misi inti pada prototype ini.</p>:<PrimaryButton className="mt-6 w-full" onClick={open}>Pilih Misi</PrimaryButton>}<SecondaryButton variant="ghost" className="mt-2 w-full" onClick={()=>navigate("menu")}>Kembali ke Menu</SecondaryButton></CardContent></Card></div><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{DISTRICTS.map(d=><button key={d.id} onClick={()=>select(d.id)} className={`rounded-control border p-3 text-left font-body focus-visible:outline-3 focus-visible:outline-forest ${selectedId===d.id?"border-forest bg-mint":"border-border bg-paper"}`}><b className="text-ink">{d.name}</b><span className="mt-1 block text-sm text-muted">{d.status==="supporting"?"Pusat pendukung":d.status}</span></button>)}</div></main>}
+import { GameCanvas } from "@/game/components/GameCanvas";
+import { gameBridge } from "@/game/bridge/eventBridge";
+import { GAME_EVENTS } from "@/game/bridge/events";
+import type { DistrictId, MissionStatus } from "@/types";
+
+const STATUS_LABEL: Record<MissionStatus, string> = {
+  available: "Tersedia",
+  active: "Sedang berjalan",
+  locked: "Terkunci",
+  completed: "Selesai",
+  supporting: "Pusat pendukung",
+};
+
+const STATUS_DOT: Record<MissionStatus, string> = {
+  available: "bg-forest",
+  active: "bg-market",
+  locked: "bg-muted/50",
+  completed: "bg-leaf",
+  supporting: "bg-water",
+};
+
+function statusOf(id: DistrictId): MissionStatus {
+  return DISTRICTS.find((district) => district.id === id)?.status ?? "locked";
+}
+
+/**
+ * World map screen.
+ *
+ * Phaser owns the 2.5D valley render and pointer input; React owns the
+ * contextual district panel and the accessible district list. Domain state
+ * (mission status, budget, indicators) stays in React — the scene only receives
+ * presentation updates through the typed bridge.
+ */
+export function WorldMap() {
+  const selectedRaw = useAppStore((state) => state.selectedDistrictId);
+  const selectDistrict = useAppStore((state) => state.selectDistrict);
+  const selectMission = useAppStore((state) => state.selectMission);
+  const navigate = useAppStore((state) => state.navigate);
+
+  const selectedId = (selectedRaw ?? "river") as DistrictId;
+  const district = DISTRICTS.find((item) => item.id === selectedId) ?? DISTRICTS[0];
+
+  const statuses = useMemo<Partial<Record<DistrictId, MissionStatus>>>(() => {
+    const entries = DISTRICTS.map((item) => [item.id, item.status] as const);
+    return Object.fromEntries(entries);
+  }, []);
+
+  // Push presentation state to Phaser: on mount, on selection change, and again
+  // when the map scene reports ready (the scene may mount after this effect).
+  useEffect(() => {
+    const push = (): void => {
+      gameBridge.emit(GAME_EVENTS.SET_MAP_STATE, { statuses, selectedDistrictId: selectedId });
+    };
+    push();
+    const off = gameBridge.on(GAME_EVENTS.MAP_READY, push);
+    return off;
+  }, [selectedId, statuses]);
+
+  const handleSelect = useCallback(
+    (id: DistrictId): void => {
+      selectDistrict(id);
+    },
+    [selectDistrict],
+  );
+
+  const canOpenMission = district.missionId !== null && district.status !== "locked";
+  const openMission = (): void => {
+    if (!district.missionId) return;
+    selectMission(district.missionId);
+    navigate("mission-select");
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-body text-sm font-extrabold tracking-[0.14em] text-leaf">NUSANTARA VALLEY</p>
+          <h1 className="mt-2 font-display text-4xl font-bold text-ink sm:text-5xl">Peta Dunia</h1>
+          <p className="mt-3 max-w-2xl font-body leading-relaxed text-muted">
+            Pilih distrik untuk melihat perannya. Tiga distrik menyimpan misi inti; dua lainnya adalah pusat pendukung untuk belajar dan refleksi.
+          </p>
+        </div>
+        <SecondaryButton variant="outline" onClick={() => navigate("menu")}>
+          ← Menu Utama
+        </SecondaryButton>
+      </header>
+
+      <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_370px] lg:items-start">
+        <section aria-label="Peta Nusantara Valley" className="min-w-0">
+          <div className="relative aspect-[16/11] min-h-[300px] w-full overflow-hidden rounded-card border border-border bg-mint shadow-[0_24px_60px_-38px_rgba(22,74,50,.6)]">
+            <GameCanvas kind="world-map" className="h-full w-full" />
+            <p className="pointer-events-none absolute left-4 top-4 rounded-badge bg-paper/92 px-3 py-1.5 font-body text-xs font-bold text-forest shadow-sm">
+              Klik penanda distrik pada peta
+            </p>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-body text-xs font-semibold text-muted">
+            {(["available", "locked", "completed", "supporting"] as MissionStatus[]).map((status) => (
+              <span key={status} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT[status]}`} />
+                {STATUS_LABEL[status]}
+              </span>
+            ))}
+            <span className="ml-auto">Nilai dan status adalah simulasi game.</span>
+          </div>
+        </section>
+
+        <div className="grid gap-4">
+          <Card className="overflow-hidden">
+            <div className="h-2" style={{ backgroundColor: district.accent }} />
+            <CardContent>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-body text-xs font-extrabold tracking-[0.12em] text-muted">{district.role.toUpperCase()}</p>
+                  <h2 className="mt-1 font-display text-2xl font-bold text-ink">{district.name}</h2>
+                </div>
+                <Badge status={district.status} />
+              </div>
+              <p className="mt-3 font-body leading-relaxed text-muted">{district.description}</p>
+
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {district.sdg.map((goal) => (
+                  <span key={goal} className="rounded-badge border border-border bg-cream px-2.5 py-1 font-body text-xs font-bold text-ink">
+                    SDG {goal}
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-5 grid gap-2">
+                {canOpenMission ? (
+                  <PrimaryButton onClick={openMission}>
+                    Pilih Misi <span aria-hidden="true">→</span>
+                  </PrimaryButton>
+                ) : district.status === "locked" ? (
+                  <p className="rounded-control border border-border bg-cream p-3 font-body text-sm text-muted">
+                    Selesaikan misi sebelumnya untuk membuka distrik ini.
+                  </p>
+                ) : (
+                  <>
+                    <p className="rounded-control border border-water/30 bg-water-soft p-3 font-body text-sm text-ink">
+                      Pusat pendukung: tidak ada misi inti di sini. Gunakan untuk membaca materi dan merefleksikan pilihanmu.
+                    </p>
+                    <SecondaryButton variant="outline" onClick={() => navigate("how-to-play")}>
+                      Cara Bermain
+                    </SecondaryButton>
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <p className="font-body text-xs font-extrabold tracking-[0.12em] text-muted">DAFTAR DISTRIK</p>
+              <ul className="mt-3 grid gap-1.5">
+                {DISTRICTS.map((item) => {
+                  const isSelected = item.id === selectedId;
+                  const status = statusOf(item.id);
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelect(item.id)}
+                        aria-pressed={isSelected}
+                        aria-label={`${item.name}: ${STATUS_LABEL[status]}`}
+                        className={`flex min-h-11 w-full items-center gap-3 rounded-control border px-3 py-2 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                          isSelected ? "border-forest/60 bg-mint" : "border-transparent hover:bg-mint/60"
+                        }`}
+                      >
+                        <span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-full ${STATUS_DOT[status]}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-body text-sm font-bold text-ink">{item.name}</span>
+                          <span className="block truncate font-body text-xs text-muted">{item.role}</span>
+                        </span>
+                        <span aria-hidden="true" className={isSelected ? "text-forest" : "text-muted/60"}>
+                          {isSelected ? "●" : "→"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </main>
+  );
+}

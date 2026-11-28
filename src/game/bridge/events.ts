@@ -1,4 +1,4 @@
-import type { InteractableType, MissionId } from "@/types";
+import type { DistrictId, MissionId } from "@/types";
 
 /**
  * Canonical event names that cross the React <-> Phaser boundary.
@@ -9,19 +9,31 @@ export const GAME_EVENTS = {
   GAME_READY: "GAME_READY",
   /** Emitted by Phaser when the runtime or a scene fails to initialize. */
   GAME_ERROR: "GAME_ERROR",
+  /** Phaser -> React: the world map finished building its scene. */
+  MAP_READY: "MAP_READY",
+  /** Phaser -> React: a district marker was activated. */
+  DISTRICT_SELECTED: "DISTRICT_SELECTED",
+  /** React -> Phaser: presentation update for the map markers. */
+  SET_MAP_STATE: "SET_MAP_STATE",
+  /** React -> Phaser: focus the camera on a district. */
+  FOCUS_DISTRICT: "FOCUS_DISTRICT",
+  /** Phaser -> React: the mission scene is ready. */
+  MISSION_SCENE_READY: "MISSION_SCENE_READY",
   /** Phaser -> React: the player inspected an interactable object. */
   PLAYER_INTERACTED: "PLAYER_INTERACTED",
-  /** Phaser -> React: request opening the learning panel. */
+  /** Phaser -> React: request opening a panel for an interactable. */
   REQUEST_OPEN_LEARNING_PANEL: "REQUEST_OPEN_LEARNING_PANEL",
-  /** Phaser -> React: request opening the decision panel (reserved). */
+  /** Phaser -> React: request opening the decision panel. */
   REQUEST_OPEN_DECISION_PANEL: "REQUEST_OPEN_DECISION_PANEL",
+  /** Phaser -> React: request opening a dialogue for an NPC. */
+  REQUEST_OPEN_DIALOGUE: "REQUEST_OPEN_DIALOGUE",
   /** React -> Phaser: pause world simulation and input. */
   PAUSE_GAME: "PAUSE_GAME",
   /** React -> Phaser: resume world simulation and input. */
   RESUME_GAME: "RESUME_GAME",
   /** React -> Phaser: apply a partial presentation state change. */
   SET_GAME_STATE: "SET_GAME_STATE",
-  /** Phaser -> React: an objective/progress marker updated (reserved). */
+  /** Phaser -> React: an objective progress marker updated. */
   MISSION_OBJECTIVE_UPDATED: "MISSION_OBJECTIVE_UPDATED",
 } as const;
 
@@ -29,10 +41,17 @@ export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
 
 export interface InteractablePayload {
   objectId: string;
-  objectType: InteractableType;
+  objectType: "npc" | "clue" | "knowledge";
   label: string;
   missionId: MissionId | null;
   progress: { visited: number; total: number };
+}
+
+export interface DialogueRequestPayload {
+  objectId: string;
+  npcId: string;
+  label: string;
+  missionId: MissionId | null;
 }
 
 export interface GameReadyPayload {
@@ -54,6 +73,27 @@ export interface ResumeGamePayload {
 export interface SetGameStatePayload {
   paused?: boolean;
   highlightId?: string | null;
+  /** Visual world state derived from domain decisions (never the source of truth). */
+  visualState?: string[];
+}
+
+export interface DistrictSelectedPayload {
+  districtId: DistrictId;
+  fromPointer: boolean;
+}
+
+export interface SetMapStatePayload {
+  statuses?: Partial<Record<DistrictId, string>>;
+  selectedDistrictId?: DistrictId;
+}
+
+export interface FocusDistrictPayload {
+  districtId: DistrictId;
+}
+
+export interface MissionSceneReadyPayload {
+  missionId: MissionId;
+  districtId: DistrictId;
 }
 
 /**
@@ -62,9 +102,15 @@ export interface SetGameStatePayload {
 export interface GameEventMap {
   GAME_READY: GameReadyPayload;
   GAME_ERROR: GameErrorPayload;
+  MAP_READY: GameReadyPayload;
+  DISTRICT_SELECTED: DistrictSelectedPayload;
+  SET_MAP_STATE: SetMapStatePayload;
+  FOCUS_DISTRICT: FocusDistrictPayload;
+  MISSION_SCENE_READY: MissionSceneReadyPayload;
   PLAYER_INTERACTED: InteractablePayload;
   REQUEST_OPEN_LEARNING_PANEL: InteractablePayload;
   REQUEST_OPEN_DECISION_PANEL: InteractablePayload;
+  REQUEST_OPEN_DIALOGUE: DialogueRequestPayload;
   PAUSE_GAME: PauseGamePayload;
   RESUME_GAME: ResumeGamePayload;
   SET_GAME_STATE: SetGameStatePayload;

@@ -85,7 +85,7 @@ Keputusan detail dicatat di `.docs/ARCHITECTURE_DECISIONS.md` (AD-08 dst). Ringk
 | M1 | `feat(ui)` | Design tokens diperluas, komponen UI (Button, Card, Badge, Panel, ProgressBar, EmptyState, Dialog), AppHeader baru dengan logo resmi | typecheck/lint/test/build |
 | M2 | `feat(branding)` | Salin aset logo resmi, favicon, title, meta | visual cek |
 | M3 | `feat(landing)` | Landing page 7 section + animasi (cloud, river, tree, leaf, parallax, reveal) + reduced motion | test |
-| M4 | `feat(map)` | WorldMapScene 2.5D Phaser + panel distrik kontekstual + responsive | manual + test |
+| M4 | `feat(map)` | WorldMapScene 2.5D Phaser + panel distrik kontekstual + responsive | **Selesai** — manual browser: canvas map boot, panel Sungai, daftar distrik; test 19/19; typecheck/lint/build PASS |
 | M5 | `feat(game)` | River District 2.5D, karakter, depth sort, collision, kamera, NPC, hotspot, touch controls | manual + test |
 | M6 | `feat(core)` | Domain types, store slices, simulation engine, progression, interaction registry | unit test |
 | M7 | `feat(storage)` | LocalStorage adapter, schema v1, migration, fallback | unit test |
