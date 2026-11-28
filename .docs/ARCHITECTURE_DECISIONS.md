@@ -26,6 +26,9 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | AD-18 | Collision gameplay berbasis grid footprint dan water mask | Disetujui Phase A | Player memakai movement delta-time, diagonal ternormalisasi, bounds, dan tidak dapat melewati air/prop. |
 | AD-19 | Hotspot gameplay data-driven memakai typed bridge | Disetujui Phase A | `Hotspot` menyimpan ID, jenis, label, prompt, radius, dan diteruskan sebagai payload objek ke React. |
 | AD-20 | Visual QA memakai Chrome CDP, screenshot nyata, diagnostik scene Phaser, dan analisis PNG | Disetujui Phase A | Tidak menambah dependency; bukti mencakup desktop/mobile, move, hotspot, pause/resume, dan komposisi warna. |
+| AD-21 | Geography murni shared module dikonsumsi Phaser map dan static landing SVG | Disetujui refinement | Landing tidak boot Phaser, tetapi river, roads, district anchors, dan island proportions tetap konsisten. |
+| AD-22 | World-map initial framing memakai content bounds, bukan full atmosphere bounds | Disetujui refinement | Island mengisi viewport tanpa memotong landmark; zoom/pan tetap clamped. |
+| AD-23 | Gameplay viewport memakai responsive 75vh desktop, touch controls, dan Fullscreen API fallback | Disetujui refinement | Play area lebih besar tanpa mengubah Phaser stack atau lifecycle tunggal. |
 
 ## 2. Dependency versions
 

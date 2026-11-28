@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/C
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { MISSIONS } from "@/data/missions";
 import { useAppStore } from "@/stores/appStore";
+import { DISTRICT_SPECS, ISLAND_SHAPE, RIVER_PATH, ROADS } from "@/game/art/valleyGeography";
 
 const LOOP_STEPS = [
   ["01", "Temukan", "Jelajahi distrik dan perhatikan masalah di sekitarmu."],
@@ -133,11 +134,22 @@ export function LandingPage() {
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.08fr_.92fr] lg:items-center lg:py-24">
-        <div className="relative min-h-80 overflow-hidden rounded-[32px] border border-border bg-[radial-gradient(circle_at_26%_25%,#fff0bf_0%,transparent_13%),linear-gradient(145deg,#d9eff5,#e7f1df_58%,#b9d982)]">
-          <div className="absolute -left-4 bottom-7 h-40 w-72 rotate-[-9deg] rounded-[50%] bg-water/75" />
-          <div className="absolute right-9 top-10 h-38 w-36 rounded-t-[45%] border-[8px] border-paper bg-[#f2d9a5] shadow-[0_16px_0_-5px_rgba(22,74,50,.22)]"><div className="absolute -top-10 left-[-8px] h-12 w-[calc(100%+16px)] rounded-t-[45%] border-[8px] border-paper bg-[#ce725b]" /></div>
-          <div className="absolute bottom-10 right-12 h-28 w-24 rounded-full border-[8px] border-paper bg-leaf/80 shadow-[0_12px_0_-4px_rgba(22,74,50,.2)]" />
-          <p className="absolute bottom-5 left-5 rounded-badge bg-paper/85 px-3 py-1.5 font-body text-sm font-bold text-forest">Peta Nusantara Valley</p>
+        <div className="relative overflow-hidden rounded-[32px] border border-border bg-[#d9eff5] p-3 shadow-[0_20px_50px_-30px_rgba(22,74,50,.55)]">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-[linear-gradient(145deg,#ccebf0,#e7f1df_58%,#b9d982)]">
+            <svg viewBox="0 0 40 40" className="h-full w-full" role="img" aria-labelledby="valley-preview-title valley-preview-desc">
+              <title id="valley-preview-title">Peta Nusantara Valley</title>
+              <desc id="valley-preview-desc">Pratinjau lima distrik, jaringan jalan, dan sungai Nusantara Valley.</desc>
+              <ellipse cx={ISLAND_SHAPE.centerX} cy={ISLAND_SHAPE.centerY} rx={ISLAND_SHAPE.radiusX} ry={ISLAND_SHAPE.radiusY} fill="#8fc56e" stroke="#4d9657" strokeWidth="1" />
+              <path d={`M ${RIVER_PATH.map(([x, y]) => `${x},${y}`).join(" L ")}`} fill="none" stroke="#e8f4ee" strokeWidth="3.2" strokeLinecap="round" />
+              <path d={`M ${RIVER_PATH.map(([x, y]) => `${x},${y}`).join(" L ")}`} fill="none" stroke="#3eafd0" strokeWidth="2.1" strokeLinecap="round" />
+              {ROADS.map((road, index) => <path key={index} d={`M ${road.map(([x, y]) => `${x},${y}`).join(" L ")}`} fill="none" stroke="#f4dfad" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />)}
+              {DISTRICT_SPECS.map((district) => <g key={district.id}>
+                <circle cx={district.gx} cy={district.gy} r="2.2" fill={`#${district.accent.toString(16).padStart(6, "0")}`} stroke="#fff8e6" strokeWidth=".55" />
+                <text x={district.gx} y={district.gy + 4} textAnchor="middle" fontSize="1.45" fontWeight="700" fill="#164a32">{district.name.replace("Distrik ", "")}</text>
+              </g>)}
+            </svg>
+            <p className="absolute bottom-3 left-3 rounded-badge bg-paper/90 px-3 py-1.5 font-body text-sm font-bold text-forest">Peta Nusantara Valley</p>
+          </div>
         </div>
         <div>
           <SectionHeading eyebrow="DUNIA UNTUK DIJELAJAHI" title="Lima distrik. Tiga misi inti. Dua pusat pendukung." description="Distrik Sungai, Pasar, dan Energi menyimpan tantangan utama. Distrik Pendidikan dan Hijau memberi ruang belajar serta refleksi — bukan misi tambahan." />

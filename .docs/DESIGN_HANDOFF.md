@@ -15,6 +15,12 @@ Dokumen ini berisi screen inventory, komponen, design token, dan perilaku protot
 | `learning-panel` | Panel Belajar | Panel React dari hotspot Phaser, pause/resume dan progress retained | Implementasi penuh untuk eksplorasi |
 | `dialogue` | Dialog Warga | Panel React untuk Bu Sari dan posko komunitas | Implementasi penuh untuk eksplorasi |
 
+### Refinement visual
+
+- World map island memakai fit content bounds dengan kontrol `−`, `Reset`, `+`, wheel zoom pointer-anchored, dan drag-pan clamped.
+- Gameplay memakai canvas desktop sekitar 75vh, sidebar ringkas, objective overlay, pause overlay, touch D-pad/interact, dan fullscreen fallback.
+- Landing preview memakai static SVG dari shared geography module; Phaser tetap lazy dan tidak dimuat pada landing.
+
 ## 2. User flow prototype
 
 ```text

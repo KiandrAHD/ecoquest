@@ -104,6 +104,7 @@ Keputusan detail dicatat di `.docs/ARCHITECTURE_DECISIONS.md` (AD-08 dst). Ringk
 - Phaser tetap transient renderer; React/Zustand tetap pemilik screen, panel, pause, dan visited progress. Instance tunggal dan listener cleanup dipertahankan.
 - Visual QA browser nyata dan pixel/composition analyzer: `scripts/visual-qa.mjs`, `scripts/analyze-screenshots.mjs`, output `.docs/visual-qa/`.
 - Phase 2/3/4 tidak termasuk milestone ini. Pekerjaan berhenti setelah visual acceptance report.
+- Refinement visual selesai: shared `valleyGeography.ts`, content-bounds map framing, zoom controls, aligned river bridge/roads, expanded River District paths, static landing preview, gameplay viewport 75vh, touch controls, fullscreen fallback.
 
 ## 4. Batasan yang tetap dijaga
 

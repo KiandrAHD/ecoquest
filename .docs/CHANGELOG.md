@@ -38,3 +38,12 @@
 - Browser acceptance: no console errors; movement scroll `521,448 → 624,448`; hotspot panel membuka; progress `visited=1` bertahan saat pause/resume.
 - Quality gate PASS: `npm run typecheck`, `npm run lint`, `npm run test` (4 files/19 tests), `npm run build`.
 
+### 2026-11-29 — Visual refinement
+
+- Menambahkan `src/game/art/valleyGeography.ts` sebagai sumber geography murni untuk world map, River District, dan landing preview SVG.
+- World map memakai island content bounds, fit responsif, zoom in/out/reset, wheel pointer-anchor, pan clamp, serta bridge/road crossing yang selaras dengan river.
+- River District mendapat bridge alignment, secondary paths, distributed landmarks, dan vegetation reservation di jaringan jalan.
+- Gameplay viewport diperbesar menjadi responsive 75vh dengan objective overlay, pause overlay, touch D-pad/interact, fullscreen API fallback, dan cleanup lifecycle tetap tunggal.
+- Landing world preview diganti static SVG berbasis shared geography; hero approved tetap tidak berubah.
+- Browser QA terbaru: 10 screenshot, no console errors, camera follow PASS, hotspot/pause/resume PASS.
+

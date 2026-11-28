@@ -51,6 +51,9 @@ Chrome 158 lokal pada `http://localhost:5173`, dijalankan melalui `scripts/visua
 | Hotspot → learning panel | PASS | `10-gameplay-learning-panel.png`; `clue-drain` membuka title `Air bersih dan pengolahan limbah`. |
 | Pause + resume + progress | PASS | Store saat panel: `visited=1`, `paused=true`, `panel=learning`; sesudah close: `visited=1`, `paused=false`, `panel=null`. |
 | Browser console | PASS | Tidak ada console errors pada full run. |
+| Landing shared geography preview | PASS | `01b-landing-world-preview.png`; static SVG menampilkan river, roads, island, dan 5 district markers tanpa Phaser runtime. |
+| World map framing + zoom | PASS | `04-world-map-desktop.png`, `04b-world-map-zoom-in.png`, `04c-world-map-zoom-out.png`, `05`, `06`; content fit, zoom controls, district focus, desktop/mobile. |
+| Gameplay large viewport + controls | PASS | `07`, `08`, `09`; desktop viewport 75vh, camera follow, mobile controls, fullscreen button rendered. |
 
 ## Browser manual verification — 29 November 2026
 

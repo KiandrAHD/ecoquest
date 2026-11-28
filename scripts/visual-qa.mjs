@@ -223,6 +223,15 @@ async function main() {
     if (wants("landing")) {
       await viewport(1440, 900);
       await capture("01-landing-desktop");
+      await evaluate(`
+        (() => {
+          const svg = document.querySelector('svg[aria-labelledby="valley-preview-title valley-preview-desc"]');
+          svg?.scrollIntoView({ block: "center" });
+          return Boolean(svg);
+        })()
+      `);
+      await sleep(600);
+      await capture("01b-landing-world-preview");
     }
 
     if (wants("menu")) {
@@ -251,6 +260,26 @@ async function main() {
       await sleep(1600);
       await diag("map-start");
       await capture("04-world-map-desktop");
+      await evaluate(`
+        (async () => {
+          const { gameBridge } = await import("/src/game/bridge/eventBridge.ts");
+          const { GAME_EVENTS } = await import("/src/game/bridge/events.ts");
+          gameBridge.emit(GAME_EVENTS.MAP_ZOOM, { direction: "in" });
+          return true;
+        })()
+      `);
+      await sleep(900);
+      await capture("04b-world-map-zoom-in");
+      await evaluate(`
+        (async () => {
+          const { gameBridge } = await import("/src/game/bridge/eventBridge.ts");
+          const { GAME_EVENTS } = await import("/src/game/bridge/events.ts");
+          gameBridge.emit(GAME_EVENTS.MAP_ZOOM, { direction: "out" });
+          return true;
+        })()
+      `);
+      await sleep(900);
+      await capture("04c-world-map-zoom-out");
       await evaluate(`window.__ECOQUEST__?.selectDistrict?.('green') ?? null`);
       await sleep(1600);
       await diag("map-green-focus");
