@@ -161,7 +161,7 @@ export function LandingPage() {
           <p className="mt-3 font-body text-sm font-extrabold tracking-[0.14em] text-yellow-soft">THE FUTURE IS IN YOUR HANDS</p>
           <h2 className="mt-3 font-display text-4xl font-bold sm:text-5xl">Siap menjadi Young Future Architect?</h2>
           <p className="mt-4 max-w-2xl font-body text-lg leading-relaxed text-paper/80">Masuk ke Nusantara Valley. Temukan masalah pertama. Pilih langkahmu dengan bijak.</p>
-          <PrimaryButton size="lg" className="mt-8 bg-yellow text-forest shadow-[0_3px_0_0_#b78000] hover:bg-yellow-soft hover:shadow-[0_2px_0_0_#b78000]" onClick={() => navigate("menu")}>Mulai Petualangan <span aria-hidden="true">→</span></PrimaryButton>
+          <PrimaryButton size="lg" className="mt-8 bg-yellow text-forest shadow-[0_3px_0_0_#b78000] hover:bg-yellow-soft hover:shadow-[0_2px_0_0_#b78000]" onClick={() => navigate("menu")}>Masuk ke Dunia ECOQUEST <span aria-hidden="true">→</span></PrimaryButton>
         </div>
       </section>
 
