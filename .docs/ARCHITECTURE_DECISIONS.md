@@ -1,6 +1,6 @@
 # ECOQUEST — Architecture Decisions
 
-Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan selama implementasi Phase 0 dan Phase 1. Dokumen produk di `.ECOQUEST_Project_Documentation/` tetap menjadi sumber kebenaran produk.
+Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan selama implementasi. Dokumen produk di `.ECOQUEST_Project_Documentation/` tetap menjadi sumber kebenaran produk.
 
 ## 1. Status keputusan
 
@@ -11,8 +11,14 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | AD-03 | Phaser v4.2.1 sebagai game framework | Disetujui | Hasil technical spike |
 | AD-04 | Zustand sebagai shared state | Disetujui | Technical Architecture |
 | AD-05 | Vitest + Testing Library untuk test | Disetujui | Technical Architecture |
-| AD-06 | LocalStorage untuk persistence | Didefer ke Phase 2 | Di luar scope Phase 0/1 |
-| AD-07 | Simulation engine pure functions | Didefer ke Phase 2 | Di luar scope Phase 0/1 |
+| AD-06 | LocalStorage untuk persistence | Disetujui | Phase 2 |
+| AD-07 | Simulation engine pure functions | Disetujui | Phase 2 |
+| AD-08 | World map dan gameplay dunia memakai Phaser 4 secara bersamaan | Disetujui Phase A | Satu renderer, satu peta, konsistensi visual |
+| AD-09 | Aset 2.5D = art module prosedural vector (Phaser Graphics) sebagai placeholder yang konsisten | Disetujui Phase A | Tidak ada asset final, dilarang mengunduh aset tak jelas lisensi |
+| AD-10 | Logo resmi dari product documentation disalin ke `public/assets/branding/` | Disetujui Phase A | Produk documentation read-only |
+| AD-11 | Lazy load Phaser pada screen world-map dan gameplay | Disetujui Phase A | Landing page tidak memuat runtime Phaser |
+| AD-12 | City indicators canonical = 4 indikator (environment, communityWellbeing, economy, resourceEfficiency) | Disetujui Phase A | Menyelesaikan mismatch D-01 |
+| AD-13 | Budget awal = 150 Eco Coins, reward complete = 60 Eco Coins | Disetujui Phase A | Baseline prototype paling dekat dengan data misi; disesuaikan setelah playtest |
 
 ## 2. Dependency versions
 
@@ -44,11 +50,22 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 
 ### State ownership
 
-- Zustand: authoritative owner untuk shared domain state (screen, panel, mission selection, dll.).
-- Phaser: hanya transient render state (posisi sprite, animasi, kamera, pointer).
-- Pada Phase 1, simulation engine belum diimplementasi; hanya placeholder state.
+- Zustand: authoritative owner untuk shared domain state (screen, panel, mission selection, city, player, progress, settings).
+- Phaser: hanya transient render state (posisi sprite, animasi, kamera, pointer, particle emitter).
+- Simulation engine pure functions ditempatkan di `src/engine/` dan dipanggil oleh store actions.
 
-## 4. Rejected alternatives
+## 4. Art direction (Phase A)
+
+Karena tidak tersedia asset ilustrasi final berlisensi, kami membuat `src/game/art/` yang membangun objek 2.5D dengan Phaser `Graphics`:
+
+- Bentuk berupa siluet terbaca: rumah, pohon, jembatan, panel surya, tempat sampah, pasar, karakter, ECO.
+- Setiap objek memiliki outline, fill, dan shadow sederhana.
+- Objek di-render dengan depth sorting agar karakter dapat berada di depan/belakang objek sesuai posisi Y.
+- Modul art dapat diganti sprite atlas tanpa mengubah logika gameplay.
+
+Aset final dari desainer dapat menggantikan `create...` di modul art.
+
+## 5. Rejected alternatives
 
 | Alternatif | Alasan penolakan |
 |---|---|
@@ -56,22 +73,26 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | Tailwind v3 | Tailwind v4 + plugin Vite lebih sederhana dan menjadi arah resmi. |
 | Redux Toolkit | Terlalu berat untuk MVP; Zustand cukup. |
 | React Router pada Phase 1 | Kompleksitas tidak diperlukan; state-based screen navigation cukup untuk prototype. |
+| Mengunduh asset texture tidak jelas lisensi | Risiko lisensi kompetisi. Gunakan vector prosedural sementara. |
+| Membuat logo baru | Wajib memakai logo resmi product documentation. |
 
-## 5. Risiko dan asumsi
+## 6. Risiko dan asumsi
 
 | Risiko | Mitigasi |
 |---|---|
 | React Strict Mode dapat memicu mount ganda | GameCanvas memastikan cleanup destroy instance sebelum membuat yang baru. |
 | Phaser canvas resize | Scene mengikuti parent container melalui `scale` configuration. |
-| Bundle size Phaser | Build production akan diperiksa; hanya scene yang diperlukan yang dimuat. |
+| Bundle size Phaser | Lazy load Phaser; build production akan diperiksa. |
+| Art prosedural kurang realistis | Label sebagai placeholder; dapat diganti sprite final tanpa mengubah sistem. |
 
-## 6. Mismatch produk yang dicatat
+## 7. Mismatch produk yang dicatat
 
 | ID | Area | Sumber A | Sumber B | Catatan |
 |---|---|---|---|---|
-| D-01 | City indicators | GDD/Architecture: 4 indikator | Figma: 3 nilai | Belum ada dampak pada Phase 1; perlu sinkronisasi sebelum vertical slice. |
-| D-02 | Initial budget | GDD: 1.000 Eco Coins | Figma: 150 Koin Eco | Belum ada dampak pada Phase 1; perlu keputusan balancing. |
-| D-03 | Assessment length | Education Framework: 9–12 item | Figma: 3 item | Belum ada dampak pada Phase 1; UI assessment harus dinamis. |
-
-*Lihat `DESAIN_EcoQuest.md` bagian Mismatch Register untuk detail selengkapnya.*
-
+| D-01 | City indicators | GDD/Architecture: 4 indikator | Figma: 3 nilai | Diselesaikan: gunakan 4 indikator canonical (AD-12). |
+| D-02 | Initial budget | GDD: 1.000 Eco Coins | Figma: 150 Koin Eco | Diselesaikan: baseline 150 Eco Coins + 60 reward per misi (AD-13); dapat di-tuning. |
+| D-03 | Assessment length | Education Framework: 9–12 item | Figma: 3 item | UI assessment dinamis; final count tergantung content review, minimum 6 item (2 per tema). |
+| D-04 | Game world | GDD/Architecture: Phaser world dan scene | Figma prototype: koordinat React/DOM | Diselesaikan: seluruh world map dan gameplay di Phaser 4. |
+| D-05 | Initial city status | GDD proposal: environment 45, community 55, economy 60, resource 40 | Prototype menampilkan nilai sample 45/52/38 | Diselesaikan: initial state single config environment 45, community 55, economy 60, resource 40. |
+| D-06 | Reward and completion | GDD mengusulkan reward/progression | Prototype menambahkan 60 Koin Eco saat complete() | Diselesaikan: reward diberikan sekali setelah validasi misi selesai. |
+| D-07 | Screen naming | GDD memakai nama misi Inggris | Figma UI menggunakan label Bahasa Indonesia | Tetap: stable internal ID Inggris, UI Bahasa Indonesia. |
