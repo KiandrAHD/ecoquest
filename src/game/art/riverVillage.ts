@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { InteractableType } from "@/types";
+import { RIVER_PATH as WORLD_RIVER_PATH } from "@/game/art/valleyGeography";
 import {
   ISO,
   ISO_COLORS,
@@ -42,23 +43,22 @@ export const VILLAGE_ORIGIN = {
   x: (VILLAGE_GRID.rows * ISO.tileW) / 2 + 40,
   y: 150,
 } as const;
-
 export const VILLAGE_SIZE = {
   width: (VILLAGE_GRID.cols + VILLAGE_GRID.rows) * (ISO.tileW / 2) + 80,
   height: (VILLAGE_GRID.cols + VILLAGE_GRID.rows) * (ISO.tileH / 2) + 300,
 } as const;
 
-const RIVER_PATH: Array<[number, number]> = [
-  [12, -2],
-  [11, 4],
-  [13, 8],
-  [11, 13],
-  [13, 18],
-  [16, 22],
-  [18, 28],
-];
+/**
+ * River District level geometry is derived from the world map but scaled down
+ * and slightly rotated for playability. The river keeps the same general curve
+ * and the bridge sits on the same road crossing.
+ */
+const RIVER_PATH: Array<[number, number]> = WORLD_RIVER_PATH.map(([gx, gy]) => [
+  (gx - 5.2) * 0.88 + 2.4,
+  (gy - 5.4) * 0.86 + 5.2,
+]);
 
-const BRIDGE = { gx: 12.2, gy: 14.2 };
+const BRIDGE = { gx: 13.7, gy: 16 };
 
 type TileKind = "grass" | "path" | "water" | "bridge" | "plaza" | "sand";
 
@@ -125,9 +125,13 @@ export function buildVillageMap(): VillageMap {
     for (let gx = 0; gx < VILLAGE_GRID.cols; gx += 1) {
       const riverDistance = distanceToPolyline(gx, gy, RIVER_PATH);
       const beach = riverDistance < 1.75 && riverDistance >= 1.2;
-      const onBridge = Math.abs(gx - BRIDGE.gx) < 1.6 && Math.abs(gy - BRIDGE.gy) < 2.1;
-      const mainStreet = Math.abs(gy - 16) < 0.75 && gx > 4 && gx < 31;
-      const crossStreet = Math.abs(gx - 21) < 0.7 && gy > 6 && gy < 24;
+      const onBridge = Math.abs(gx - BRIDGE.gx) < 1.85 && Math.abs(gy - BRIDGE.gy) < 1.15;
+      const mainStreet = Math.abs(gy - 16) < 0.75 && gx > 3 && gx < 31;
+      const crossStreet = Math.abs(gx - 21) < 0.7 && gy > 5 && gy < 24;
+      const westLane = Math.abs(gy - 20.4) < 0.55 && gx > 4 && gx < 12.8;
+      const northLane = Math.abs(gx - 8.2) < 0.6 && gy > 8 && gy < 21;
+      const eastLane = Math.abs(gx - 27.2) < 0.6 && gy > 7 && gy < 23;
+      const southLane = Math.abs(gy - 21.6) < 0.55 && gx > 21 && gx < 31.5;
       const plaza = Math.hypot(gx - 22.5, gy - 16.5) < 2.6;
       let kind: TileKind = "grass";
       let height = 1;
@@ -138,7 +142,7 @@ export function buildVillageMap(): VillageMap {
         kind = "sand";
       } else if (plaza) {
         kind = "plaza";
-      } else if (mainStreet || crossStreet) {
+      } else if (mainStreet || crossStreet || westLane || northLane || eastLane || southLane) {
         kind = "path";
       }
       row.push({ gx, gy, kind, height });
@@ -281,7 +285,7 @@ export function buildVillage(scene: Phaser.Scene, map: VillageMap): VillageBuild
   addProp(22.4, 11.4, (g, x, y) =>
     isoTownHouse(g, x, y, { wall: ISO_COLORS.wallSand, roof: ISO_COLORS.roofBlue, roofSide: ISO_COLORS.roofBlueDark, floors: 2, awning: ISO_COLORS.roofTerracotta }),
   { rx: 0.9 });
-  addProp(25.8, 13.2, (g, x, y) =>
+  addProp(24.6, 12.4, (g, x, y) =>
     isoHouse(g, x, y, {
       wallW: 42,
       wallH: 32,
@@ -296,14 +300,20 @@ export function buildVillage(scene: Phaser.Scene, map: VillageMap): VillageBuild
   addProp(25.6, 19.4, (g, x, y) =>
     isoHouse(g, x, y, { wallW: 40, wallH: 30, roof: ISO_COLORS.roofTerracotta, roofSide: ISO_COLORS.roofTerracottaDark }),
   { rx: 0.85 });
+  addProp(30.6, 12.6, (g, x, y) =>
+    isoHouse(g, x, y, { wallW: 38, wallH: 30, roof: ISO_COLORS.roofGreen, roofSide: ISO_COLORS.roofGreenDark }),
+  { rx: 0.8 });
 
   // ---- houses on the west bank ------------------------------------------
   addProp(6.4, 10.6, (g, x, y) =>
     isoHouse(g, x, y, { wallW: 40, wallH: 32, roof: ISO_COLORS.roofTeal, roofSide: ISO_COLORS.roofTealDark }),
   { rx: 0.85 });
-  addProp(8.6, 20.4, (g, x, y) =>
+  addProp(5.6, 18.0, (g, x, y) =>
     isoHouse(g, x, y, { wallW: 42, wallH: 34, roof: ISO_COLORS.roofTerracotta, roofSide: ISO_COLORS.roofTerracottaDark }),
   { rx: 0.85 });
+  addProp(6.2, 23.4, (g, x, y) =>
+    isoHouse(g, x, y, { wallW: 38, wallH: 30, roof: ISO_COLORS.roofBlue, roofSide: ISO_COLORS.roofBlueDark }),
+  { rx: 0.8 });
 
   // ---- trees, reeds, rocks ----------------------------------------------
   const trees: Array<[number, number, number, "round" | "pine" | "palm" | "bush"]> = [
@@ -315,12 +325,14 @@ export function buildVillage(scene: Phaser.Scene, map: VillageMap): VillageBuild
     [16.4, 9.4, 0.95, "palm"],
     [17.2, 22.6, 1.05, "round"],
     [27.8, 9.6, 0.9, "pine"],
-    [28.8, 21.8, 1.1, "round"],
+    [30.4, 19.6, 1.1, "round"],
     [22.8, 22.4, 0.85, "bush"],
     [14.8, 6.2, 0.85, "round"],
     [15.8, 25.0, 0.9, "palm"],
     [30.4, 15.2, 0.95, "round"],
-    [9.2, 15.2, 0.85, "bush"],
+    [9.8, 14.6, 0.85, "bush"],
+    [4.8, 13.6, 0.95, "round"],
+    [29.4, 23.4, 0.9, "pine"],
   ];
   for (const [gx, gy, scale, variant] of trees) {
     addProp(gx, gy, (g, x, y) => isoTree(g, x, y, scale, variant), { rx: 0.34 });
