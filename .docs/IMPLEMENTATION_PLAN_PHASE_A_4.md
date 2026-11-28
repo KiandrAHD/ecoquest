@@ -6,6 +6,9 @@ Referensi keputusan produk: `.ECOQUEST_Project_Documentation/` (**read-only, tid
 
 Dokumen ini adalah rencana eksekusi berdasarkan audit source code terbaru (commit `5d94a73`).
 
+Analisis aset logo resmi: PNG 1536×1024 RGBA (alpha penuh), isi = maskot ECO (karakter hijau tua dengan aksen kuning/oranye dan daun muda) di atas, dan wordmark teks "ECOQUEST" hijau tua di bawah dengan highlight oranye. Kedua bagian digambar terpisah: elemen maskot dapat dipakai mandiri (favicon, avatar) tanpa memotong wordmark.
+
+
 ---
 
 ## 1. Hasil audit repository
