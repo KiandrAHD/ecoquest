@@ -51,15 +51,15 @@ Lihat [`ARCHITECTURE_DECISIONS.md`](./ARCHITECTURE_DECISIONS.md).
 
 | Experiment | Result |
 |---|---|
-| Vite dev server | Berjalan |
-| Production build | Berjalan |
-| TypeScript strict | Berjalan |
-| Phaser render in React | Berjalan |
-| Phaser lifecycle cleanup | Berjalan |
-| Phaser → React event | Berjalan |
-| React → Phaser command | Berjalan |
-| Responsive layout | Berjalan |
-| Vitest smoke tests | Berjalan |
+| Vite dev server | Berjalan pada `http://localhost:5199` |
+| Production build | Berjalan; warning bundle Phaser > 1.600 kB |
+| TypeScript strict | `npm run typecheck` lulus |
+| Phaser render in React | Browser Chromium: canvas design `960×540` berhasil render |
+| Phaser lifecycle cleanup | Test GameCanvas memverifikasi `destroy(true)` saat unmount |
+| Phaser → React event | Interaksi saluran air membuka Learning Panel React dalam browser nyata |
+| React → Phaser command | Tombol React pause/resume mengubah overlay dan input world Phaser |
+| Responsive layout | Tidak ada overflow horizontal pada `390`, `768`, `1280` px |
+| Vitest smoke/integration tests | 4 files, 19 tests lulus |
 
 ## Known limitations
 

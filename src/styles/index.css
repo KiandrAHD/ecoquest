@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Baloo 2", ui-rounded, sans-serif;
+  --font-body: "Nunito", ui-sans-serif, sans-serif;
+
+  --color-forest: #246747;
+  --color-forest-dark: #164a32;
+  --color-leaf: #4d8b53;
+  --color-mint: #e7f1df;
+  --color-cream: #fafbf3;
+  --color-paper: #fffffb;
+  --color-ink: #253f31;
+  --color-muted: #63705d;
+  --color-border: #e1e7d7;
+  --color-yellow: #e5bc50;
+  --color-yellow-soft: #fff0bf;
+  --color-water: #079ac4;
+  --color-market: #bc8617;
+  --color-energy: #b78000;
+
+  --radius-card: 26px;
+  --radius-control: 16px;
+  --radius-badge: 10px;
+}
+
+:root {
+  font-family: "Nunito", ui-sans-serif, sans-serif;
+  color: #253f31;
+  background: #fafbf3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+
+html { min-width: 320px; background: #fafbf3; }
+
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+
+button, input, textarea, select { font: inherit; }
+
+button { cursor: pointer; }
+
+button:disabled { cursor: not-allowed; }
+
+kbd {
+  border: 1px solid #c6d2bd;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fffffb;
+  padding: 0.1rem 0.35rem;
+  font-family: "Nunito", sans-serif;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
