@@ -16,10 +16,14 @@
   --color-yellow: #e5bc50;
   --color-yellow-soft: #fff0bf;
   --color-water: #079ac4;
+  --color-water-soft: #e3f4fb;
   --color-market: #bc8617;
+  --color-market-soft: #f9efdb;
   --color-energy: #b78000;
+  --color-energy-soft: #f7edd6;
 
   --radius-card: 26px;
+  --radius-panel: 20px;
   --radius-control: 16px;
   --radius-badge: 10px;
 }
@@ -57,7 +61,51 @@ kbd {
   font-weight: 700;
 }
 
+/* ---- Landing atmosphere animations -------------------------------------- */
+
+@keyframes eco-drift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes eco-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes eco-sway {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+
+@keyframes eco-fall {
+  0% { transform: translate3d(0, -8%, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.85; }
+  88% { opacity: 0.85; }
+  100% { transform: translate3d(var(--drift, 40px), 460%, 0) rotate(340deg); opacity: 0; }
+}
+
+@keyframes eco-reveal {
+  0% { transform: translateY(26px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes eco-pop {
+  0% { transform: scale(0.82); opacity: 0; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.anim-drift { animation: eco-drift linear infinite; }
+.anim-bob { animation: eco-bob 5s ease-in-out infinite; }
+.anim-sway { animation: eco-sway 6.5s ease-in-out infinite; transform-origin: 50% 92%; }
+.anim-fall { animation: eco-fall linear infinite; }
+.anim-reveal { animation: eco-reveal 0.7s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.anim-pop { animation: eco-pop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
+  .anim-drift, .anim-bob, .anim-sway, .anim-fall { animation: none !important; }
+  .anim-reveal, .anim-pop { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;

@@ -4,6 +4,27 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { useAppStore } from "@/stores/appStore";
 
 export function MainMenu() {
-  const navigate = useAppStore((s) => s.navigate);
-  return <main className="min-h-[calc(100vh-65px)] bg-gradient-to-b from-mint to-cream px-4 py-12 sm:px-6"><div className="mx-auto max-w-xl rounded-card border border-border bg-paper p-8 text-center shadow-xl shadow-forest/10"><EcoMascot size={112} mood="talk" className="mx-auto"/><p className="mt-4 font-body text-sm font-bold text-leaf">SELAMAT DATANG, YOUNG FUTURE ARCHITECT</p><h1 className="mt-2 font-display text-4xl font-bold text-ink">Siap membantu Nusantara Valley?</h1><p className="mx-auto mt-4 max-w-md font-body text-muted">Mulai dari peta dunia, temukan masalah, lalu pelajari cara membuat pilihan yang lebih baik.</p><div className="mt-8 grid gap-3"><PrimaryButton onClick={() => navigate("world-map")}>Mulai Petualangan <span aria-hidden="true">→</span></PrimaryButton><SecondaryButton variant="outline" onClick={() => navigate("how-to-play")}>Cara Bermain</SecondaryButton><SecondaryButton variant="ghost" disabled title="Penyimpanan progres akan hadir pada Phase 2">Lanjutkan Petualangan — belum ada save</SecondaryButton></div><p className="mt-6 rounded-badge bg-mint p-3 font-body text-sm text-muted">Prototipe Phase 1. Simpan progres, pengaturan, dan gameplay lengkap belum tersedia.</p></div></main>;
+  const navigate = useAppStore((state) => state.navigate);
+
+  return (
+    <main className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff0bf_0%,transparent_30%),linear-gradient(180deg,#e7f1df,#fafbf3)] px-4 py-12 sm:px-6">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-20 bottom-0 h-72 w-96 rounded-[50%] bg-leaf/15 blur-2xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-20 h-72 w-96 rounded-[50%] bg-water/10 blur-2xl" />
+      <div className="relative mx-auto w-full max-w-xl rounded-card border border-border bg-paper/95 p-7 text-center shadow-[0_24px_70px_-32px_rgba(22,74,50,.42)] sm:p-10">
+        <img src="/assets/branding/ecoquest-logo.png" alt="ECOQUEST" className="mx-auto h-20 w-44 object-contain" />
+        <EcoMascot size={112} mood="talk" className="mx-auto mt-4 anim-bob" />
+        <p className="mt-3 font-body text-sm font-extrabold tracking-[0.14em] text-leaf">SELAMAT DATANG, YOUNG FUTURE ARCHITECT</p>
+        <h1 className="mt-2 font-display text-4xl font-bold text-ink">Siap membantu Nusantara Valley?</h1>
+        <p className="mx-auto mt-4 max-w-md font-body leading-relaxed text-muted">Temukan masalah, pelajari pilihan, dan bantu kota fiktif ini mengambil langkah menuju masa depan yang lebih baik.</p>
+        <div className="mt-8 grid gap-3">
+          <PrimaryButton size="lg" onClick={() => navigate("world-map")}>Mulai Petualangan <span aria-hidden="true">→</span></PrimaryButton>
+          <SecondaryButton variant="outline" onClick={() => navigate("how-to-play")}>Cara Bermain</SecondaryButton>
+        </div>
+        <div className="mt-6 flex items-start gap-3 rounded-panel border border-water/20 bg-water-soft p-4 text-left">
+          <span aria-hidden="true" className="text-xl">💾</span>
+          <p className="font-body text-sm leading-relaxed text-ink"><strong>Save lokal:</strong> progres disimpan di browser dan perangkat ini. Progres tidak tersinkron ke cloud.</p>
+        </div>
+      </div>
+    </main>
+  );
 }
