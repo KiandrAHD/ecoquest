@@ -22,4 +22,5 @@
 - Tambah file LICENSE MIT.
 - Validasi browser Chromium: Phaser canvas, event bridge dua arah, pause/resume, dan layout 390/768/1280 px.
 - Hasil quality gate: typecheck, lint, 19 test Vitest, dan build production lulus.
+- Menambahkan product foundation review dan backlog Phase 0/1.
 
