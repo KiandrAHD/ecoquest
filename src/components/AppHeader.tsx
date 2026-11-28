@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { ScreenId } from "@/types";
 import { useAppStore } from "@/stores/appStore";
-import { PrimaryButton } from "@/components/ui/PrimaryButton";
 
 interface AppHeaderProps {
   currentScreen: ScreenId;
@@ -68,11 +67,6 @@ export function AppHeader({ currentScreen }: AppHeaderProps) {
                 </li>
               );
             })}
-            <li className="mt-1 md:ml-2 md:mt-0">
-              <PrimaryButton size="sm" className="w-full md:w-auto" onClick={() => go("menu")}>
-                Mulai Petualangan
-              </PrimaryButton>
-            </li>
           </ul>
         </nav>
       </div>
