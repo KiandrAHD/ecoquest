@@ -1,6 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#246747" />
-  <path d="M32 50c0-12 6-20 16-24-2 12-8 19-16 24z" fill="#4D8B53" />
-  <path d="M32 50c0-12-6-20-16-24 2 12 8 19 16 24z" fill="#E7F1DF" />
-  <circle cx="32" cy="22" r="4" fill="#E5BC50" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ECOQUEST">
+  <!-- Favicon diturunkan dari aset logo resmi ECOQUEST (maskot ECO + lambang kompas daun). -->
+  <rect width="64" height="64" rx="14" fill="#164A32" />
+  <circle cx="32" cy="29" r="20" fill="#246747" />
+  <circle cx="32" cy="29" r="16" fill="#4D8B53" />
+  <!-- kompas daun: jarum horizontal kanan-kiri -->
+  <path d="M14 30 L27 26 L27 32 Z" fill="#E5BC50" />
+  <path d="M50 30 L37 26 L37 32 Z" fill="#F3D98B" />
+  <!-- badan maskot -->
+  <ellipse cx="32" cy="30" rx="12" ry="10.5" fill="#F7F7F2" stroke="#164A32" stroke-width="2" />
+  <ellipse cx="32" cy="31" rx="8" ry="6.2" fill="#1D2F26" />
+  <circle cx="29" cy="30" r="1.6" fill="#F7F7F2" />
+  <circle cx="35" cy="30" r="1.6" fill="#F7F7F2" />
+  <path d="M29.5 33.4 q2.5 2 5 0" stroke="#F7F7F2" stroke-width="1.4" fill="none" stroke-linecap="round" />
+  <!-- daun di kepala -->
+  <path d="M32 20 C27 15 27 10 33 7 C35 12 36 16 32 20 Z" fill="#A8C848" stroke="#164A32" stroke-width="1.6" stroke-linejoin="round" />
+  <!-- badan bawah -->
+  <path d="M22 40 q10 8 20 0 v6 a10 8 0 0 1 -20 0 z" fill="#4D8B53" />
+  <!-- tunas tambahan (identitas kompas daun ceria) -->
+  <circle cx="45" cy="14" r="2.6" fill="#E5BC50" />
+  <circle cx="49" cy="19" r="1.8" fill="#E5BC50" />
 </svg>
