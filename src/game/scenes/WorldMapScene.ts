@@ -407,11 +407,12 @@ export class WorldMapScene extends Phaser.Scene {
     const height = this.scale.height;
     const content = this.contentBounds;
     if (!content || width <= 0 || height <= 0) return 0.5;
-    // Fit 86% of viewport with actual island content. This targets the
-    // requested 80–90% composition without a fixed zoom guess.
-    const fitWidth = (width * 0.86) / content.width;
-    const fitHeight = (height * 0.86) / content.height;
-    return Phaser.Math.Clamp(Math.min(fitWidth, fitHeight), 0.42, 1.25);
+    // Fit 90% of the canvas with actual island content. The clamp floor is low
+    // so narrow mobile cards can still show the whole island instead of
+    // cropping it, while the ceiling keeps very wide screens from over-zoom.
+    const fitWidth = (width * 0.9) / content.width;
+    const fitHeight = (height * 0.9) / content.height;
+    return Phaser.Math.Clamp(Math.min(fitWidth, fitHeight), 0.1, 1.4);
   }
 
   private setCameraZoom(factor: number, smooth = true): void {

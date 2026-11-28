@@ -298,6 +298,26 @@ async function main() {
       await sleep(2400);
       const start = await diag("game-start");
       await capture("07-gameplay-desktop");
+      const fullscreenButton = await evaluate(`
+        (() => {
+          const btn = document.querySelector('button[aria-label="Layar penuh"], button[aria-label="Keluar layar penuh"]');
+          if (!btn) return null;
+          const rect = btn.getBoundingClientRect();
+          return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        })()
+      `);
+      if (fullscreenButton) {
+        await session.send("Input.dispatchMouseEvent", { type: "mousePressed", x: fullscreenButton.x, y: fullscreenButton.y, button: "left", clickCount: 1 });
+        await session.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: fullscreenButton.x, y: fullscreenButton.y, button: "left", clickCount: 1 });
+        await sleep(1400);
+        const fullscreenActive = await evaluate(`Boolean(document.fullscreenElement)`);
+        console.log("  fullscreen active:", fullscreenActive);
+        await capture("07b-gameplay-fullscreen");
+        if (fullscreenActive) {
+          await evaluate(`document.exitFullscreen?.().catch(() => undefined) ?? null`);
+          await sleep(1000);
+        }
+      }
       await evaluate(`window.__ECOQUEST__?.walk?.('right', 900) ?? null`);
       await sleep(900);
       const walked = await diag("game-walked");
