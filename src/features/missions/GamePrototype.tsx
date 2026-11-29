@@ -21,6 +21,8 @@ import { InteractButton, InteractionPrompt } from "@/features/game-ui/InteractBu
 import { MissionHud } from "@/features/game-ui/MissionHud";
 import { PauseMenu } from "@/features/game-ui/PauseMenu";
 import { VirtualController } from "@/features/game-ui/VirtualController";
+import { MissionTransitionOverlay } from "@/features/missions/transitions/MissionTransitionOverlay";
+import type { MissionId } from "@/types";
 
 /** Coarse pointer = phone/tablet, where the D-pad should appear by default. */
 function prefersCoarsePointer(): boolean {
@@ -103,6 +105,34 @@ export function GamePrototype() {
     navigate("mission-select");
   }, [navigate, setPaused]);
 
+  // Transition surfaces (complete/intro/finale) pause the world so the player
+  // reads them without the simulation running behind the overlay.
+  const handleTransitionActive = useCallback(
+    (active: boolean) => {
+      setPaused(active);
+      gameBridge.emit(active ? GAME_EVENTS.PAUSE_GAME : GAME_EVENTS.RESUME_GAME, {
+        reason: "mission-transition",
+      });
+    },
+    [setPaused],
+  );
+
+  const startNextMission = useCallback(
+    (nextMissionId: MissionId) => {
+      const app = useAppStore.getState();
+      app.selectMission(nextMissionId);
+      app.resetMissionProgress();
+      useGameStore.getState().startMission(nextMissionId);
+      setPaused(false);
+    },
+    [setPaused],
+  );
+
+  const finishFinale = useCallback(() => {
+    setPaused(false);
+    navigate("world-map");
+  }, [navigate, setPaused]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
@@ -150,7 +180,7 @@ export function GamePrototype() {
             className="h-[min(76vh,900px)] min-h-[520px] w-full overflow-hidden rounded-card border border-border bg-mint shadow-sm max-md:h-[70vh] max-md:min-h-[430px]"
             fullscreenClassName="h-[100dvh] min-h-0 w-screen rounded-none border-0 shadow-none"
           >
-            <GameCanvas className="absolute inset-0 h-full w-full" />
+            <GameCanvas className="absolute inset-0 h-full w-full" missionId={mission.id} />
             <MissionHud
               missionNumber={mission.number}
               title={mission.titleIndonesia}
@@ -178,6 +208,12 @@ export function GamePrototype() {
             <LearningPanel />
             <DialoguePanel />
             <DecisionPanel />
+            <MissionTransitionOverlay
+              missionId={mission.id}
+              onStartMission={startNextMission}
+              onFinishFinale={finishFinale}
+              onActiveChange={handleTransitionActive}
+            />
           </GameplayStage>
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-control border border-border bg-paper px-3 py-2 font-body text-xs text-muted">

@@ -3,10 +3,14 @@ import { BootScene } from "@/game/scenes/BootScene";
 import { PreloadScene } from "@/game/scenes/PreloadScene";
 import { WorldMapScene } from "@/game/scenes/WorldMapScene";
 import { WorldScene } from "@/game/scenes/WorldScene";
+import { getMissionWorld, setActiveMissionId } from "@/game/config/missionWorldRegistry";
 import type { GameKind } from "@/game/config/sceneKeys";
+import type { MissionId } from "@/types";
 
 export interface GameConfigOptions {
   kind?: GameKind;
+  /** Mission whose district the shared WorldScene should load. */
+  missionId?: MissionId | null;
   /** Design resolution. The canvas is scaled to fit its container. */
   width?: number;
   height?: number;
@@ -19,6 +23,7 @@ export interface GameConfigOptions {
  */
 export function createGameConfig(parent: HTMLElement, options: GameConfigOptions = {}): Phaser.Types.Core.GameConfig {
   const kind = options.kind ?? "mission";
+  if (kind === "mission") setActiveMissionId(getMissionWorld(options.missionId).missionId);
   return {
     type: Phaser.AUTO,
     parent,
@@ -42,5 +47,11 @@ export function createGameConfig(parent: HTMLElement, options: GameConfigOptions
 
 /** Creates a single Phaser game instance attached to the given element. */
 export function createGame(parent: HTMLElement, options: GameConfigOptions = {}): Phaser.Game {
+  const kind = options.kind ?? "mission";
+  if (kind === "mission") {
+    // Register the selected mission before the shared WorldScene boots so
+    // init() can load the matching district from the registry.
+    setActiveMissionId(getMissionWorld(options.missionId).missionId);
+  }
   return new Phaser.Game(createGameConfig(parent, options));
 }

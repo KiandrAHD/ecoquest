@@ -1,5 +1,8 @@
 import type { DecisionDefinition, MissionDefinition, MissionObjective, ProgressionState } from "@/domain/types";
 
+const defineDecisions = (decisions: DecisionDefinition[], requiredObjectives: string[]): DecisionDefinition[] =>
+  decisions.map((decision) => ({ ...decision, requiredObjectives }));
+
 /**
  * Static, testable mission data.
  *
@@ -20,7 +23,7 @@ const RIVER_OBJECTIVES: MissionObjective[] = [
 
 const RIVER_REQUIRED = ["clue-drain", "clue-waste", "knowledge-eco", "npc-bu-sari", "community-cleanup"];
 
-const RIVER_DECISIONS: DecisionDefinition[] = [
+const RIVER_DECISIONS: DecisionDefinition[] = defineDecisions([
   {
     id: "river-waste-treatment",
     title: "Bangun pengolahan limbah rumah tangga",
@@ -28,6 +31,13 @@ const RIVER_DECISIONS: DecisionDefinition[] = [
     effects: { environment: 14, economy: -4, resourceEfficiency: 8 },
     explanation:
       "Pengolahan limbah menurunkan pencemaran di sumbernya, tetapi memerlukan biaya pembangunan sehingga ekonomi sedikit berkurang.",
+    // Fasilitas permanen: tetap ada meski misi di-replay.
+    worldEffects: [
+      { id: "fx-river-treatment", kind: "structure" as const, anchorId: "river-treatment-site", assetKey: "treatment-plant", permanent: true },
+    ],
+    npcReactions: [
+      { id: "react-river-treatment", npcId: "bu-sari", decisionId: "river-waste-treatment", text: "Akhirnya limbah diolah di sumbernya, sungai kami bisa pulih.", mood: "positive" as const },
+    ],
   },
   {
     id: "river-community-drive",
@@ -36,6 +46,12 @@ const RIVER_DECISIONS: DecisionDefinition[] = [
     effects: { community: 12, environment: 4 },
     explanation:
       "Aksi warga memperkuat kebersamaan dan langsung mengurangi sampah di sungai.",
+    worldEffects: [
+      { id: "fx-river-cleanup", kind: "cleanup" as const, anchorId: "river-cleanup-site", assetKey: "cleanup-crew" },
+    ],
+    npcReactions: [
+      { id: "react-river-cleanup", npcId: "bu-sari", decisionId: "river-community-drive", text: "Warga bergotong royong membersihkan sungai hari ini.", mood: "positive" as const },
+    ],
   },
   {
     id: "river-sorting-program",
@@ -44,8 +60,14 @@ const RIVER_DECISIONS: DecisionDefinition[] = [
     effects: { resourceEfficiency: 10, environment: 6, community: 4 },
     explanation:
       "Pemilahan dari sumber meningkatkan efisiensi sumber daya dan membantu menjaga air tetap bersih.",
+    worldEffects: [
+      { id: "fx-river-sorting", kind: "signage" as const, anchorId: "river-sorting-site", assetKey: "sorting-sign" },
+    ],
+    npcReactions: [
+      { id: "react-river-sorting", npcId: "bu-sari", decisionId: "river-sorting-program", text: "Sekarang kami memilah sampah sebelum dibuang.", mood: "positive" as const },
+    ],
   },
-].map((decision) => ({ ...decision, requiredObjectives: RIVER_REQUIRED }));
+], RIVER_REQUIRED);
 
 const MARKET_OBJECTIVES: MissionObjective[] = [
   { id: "market-sorting", title: "Amati tempat pemilahan sampah", required: true, learningId: "market-sorting" },
@@ -55,7 +77,7 @@ const MARKET_OBJECTIVES: MissionObjective[] = [
 
 const MARKET_REQUIRED = ["market-sorting", "market-organic", "market-vendor"];
 
-const MARKET_DECISIONS: DecisionDefinition[] = [
+const MARKET_DECISIONS: DecisionDefinition[] = defineDecisions([
   {
     id: "market-compost",
     title: "Bangun pusat kompos pasar",
@@ -63,6 +85,12 @@ const MARKET_DECISIONS: DecisionDefinition[] = [
     effects: { environment: 12, resourceEfficiency: 8, economy: 3 },
     explanation:
       "Kompos mengubah sampah organik menjadi sumber daya, mengurangi beban lingkungan sekaligus menambah nilai ekonomi.",
+    worldEffects: [
+      { id: "fx-market-compost", kind: "structure" as const, anchorId: "market-compost-site", assetKey: "compost-hub", permanent: true },
+    ],
+    npcReactions: [
+      { id: "react-market-compost", npcId: "pak-tani", decisionId: "market-compost", text: "Sampah organik pasar kini jadi kompos untuk kebun.", mood: "positive" as const },
+    ],
   },
   {
     id: "market-reduce-packaging",
@@ -70,8 +98,14 @@ const MARKET_DECISIONS: DecisionDefinition[] = [
     cost: 18,
     effects: { community: 8, environment: 6, resourceEfficiency: 5 },
     explanation: "Mengurangi kemasan dari sumber menurunkan volume sampah dan menggerakkan kebiasaan warga.",
+    worldEffects: [
+      { id: "fx-market-packaging", kind: "signage" as const, anchorId: "market-packaging-site", assetKey: "refill-sign" },
+    ],
+    npcReactions: [
+      { id: "react-market-packaging", npcId: "pak-tani", decisionId: "market-reduce-packaging", text: "Pembeli mulai membawa wadah sendiri ke pasar.", mood: "positive" as const },
+    ],
   },
-].map((decision) => ({ ...decision, requiredObjectives: MARKET_REQUIRED }));
+], MARKET_REQUIRED);
 
 const ENERGY_OBJECTIVES: MissionObjective[] = [
   { id: "energy-grid", title: "Periksa jaringan listrik", required: true, learningId: "energy-grid" },
@@ -81,7 +115,7 @@ const ENERGY_OBJECTIVES: MissionObjective[] = [
 
 const ENERGY_REQUIRED = ["energy-grid", "energy-solar", "energy-household"];
 
-const ENERGY_DECISIONS: DecisionDefinition[] = [
+const ENERGY_DECISIONS: DecisionDefinition[] = defineDecisions([
   {
     id: "energy-solar-farm",
     title: "Bangun ladang surya komunitas",
@@ -89,6 +123,12 @@ const ENERGY_DECISIONS: DecisionDefinition[] = [
     effects: { environment: 14, resourceEfficiency: 12, economy: -5 },
     explanation:
       "Energi terbarukan mengurangi emisi dan menaikkan efisiensi, dengan investasi awal yang membebani ekonomi.",
+    worldEffects: [
+      { id: "fx-energy-solar", kind: "structure" as const, anchorId: "energy-solar-site", assetKey: "solar-farm", permanent: true },
+    ],
+    npcReactions: [
+      { id: "react-energy-solar", npcId: "petugas-energi", decisionId: "energy-solar-farm", text: "Panel surya sudah terpasang, energi bersih masuk ke jaringan.", mood: "positive" as const },
+    ],
   },
   {
     id: "energy-efficiency-audit",
@@ -96,8 +136,21 @@ const ENERGY_DECISIONS: DecisionDefinition[] = [
     cost: 20,
     effects: { resourceEfficiency: 10, economy: 6 },
     explanation: "Audit menemukan pemborosan sehingga energi dan biaya lebih efisien.",
+    worldEffects: [
+      { id: "fx-energy-audit", kind: "signage" as const, anchorId: "energy-audit-site", assetKey: "audit-badge" },
+    ],
+    npcReactions: [
+      { id: "react-energy-audit", npcId: "petugas-energi", decisionId: "energy-efficiency-audit", text: "Audit selesai, bangunan sudah lebih hemat energi.", mood: "positive" as const },
+    ],
   },
-].map((decision) => ({ ...decision, requiredObjectives: ENERGY_REQUIRED }));
+], ENERGY_REQUIRED);
+
+/** Extra, declarative completion gates from the GDD (learning, decision, reflection). */
+const RIVER_COMPLETION = {
+  learningIds: ["clue-drain", "clue-waste", "knowledge-eco"],
+  decisionIds: RIVER_DECISIONS.map((decision) => decision.id),
+  reflection: true,
+};
 
 /** All missions, in progression order. `unlocks` encodes the GDD chain. */
 export const MISSION_DEFINITIONS: MissionDefinition[] = [
@@ -106,6 +159,7 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     number: 1,
     objectives: RIVER_OBJECTIVES,
     decisions: RIVER_DECISIONS,
+    completionRequirements: RIVER_COMPLETION,
     unlocks: "zero-waste-neighborhood",
   },
   {
@@ -113,6 +167,11 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     number: 2,
     objectives: MARKET_OBJECTIVES,
     decisions: MARKET_DECISIONS,
+    completionRequirements: {
+      learningIds: ["market-sorting", "market-organic"],
+      decisionIds: MARKET_DECISIONS.map((decision) => decision.id),
+      reflection: true,
+    },
     unlocks: "power-the-future",
   },
   {
@@ -120,6 +179,11 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     number: 3,
     objectives: ENERGY_OBJECTIVES,
     decisions: ENERGY_DECISIONS,
+    completionRequirements: {
+      learningIds: ["energy-grid", "energy-solar"],
+      decisionIds: ENERGY_DECISIONS.map((decision) => decision.id),
+      reflection: true,
+    },
   },
 ];
 

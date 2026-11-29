@@ -3,6 +3,7 @@ import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, P
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { summarizeInspection } from "@/engine/mission";
 import { getMissionDefinition } from "@/data/missionDefinitions";
+import { selectActiveObjective } from "@/game/systems/navigation/activeObjective";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -67,6 +68,8 @@ export function MissionHud({
   const total = stats.total;
   const visited = stats.inspected;
   const remaining = Math.max(total - visited, 0);
+  const activeObjective = definition ? selectActiveObjective(definition, progress) : null;
+  const missionCompleted = progress?.status === "completed";
 
   return (
     <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2">
@@ -94,6 +97,19 @@ export function MissionHud({
           </button>
           {expanded ? (
             <div id="hud-objective-details" className="max-h-44 overflow-y-auto border-t border-border px-3 py-2">
+              {activeObjective ? (
+                <div className="mb-2 rounded-control border border-yellow/70 bg-yellow-soft px-2 py-1.5">
+                  <p className="font-body text-[0.6rem] font-extrabold uppercase tracking-[0.1em] text-market">
+                    Tujuan aktif
+                  </p>
+                  <p className="font-body text-xs font-semibold leading-tight text-ink">{activeObjective.title}</p>
+                  <p className="mt-0.5 font-body text-[0.65rem] text-muted">Ikuti jalur emas menuju penanda tujuan.</p>
+                </div>
+              ) : missionCompleted ? (
+                <p className="mb-2 rounded-control bg-mint px-2 py-1.5 font-body text-xs font-semibold text-forest">
+                  Misi selesai. Lanjutkan ke misi berikutnya dari layar penyelesaian.
+                </p>
+              ) : null}
               <ProgressBar
                 value={visited}
                 max={Math.max(total, 1)}

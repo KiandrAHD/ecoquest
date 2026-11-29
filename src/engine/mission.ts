@@ -1,9 +1,11 @@
 import type {
+  LearningProgress,
   MissionDefinition,
   MissionLifecycle,
   MissionProgress,
   ObjectiveLifecycle,
   ProgressionState,
+  ReflectionEntry,
 } from "@/domain/types";
 import type { MissionId } from "@/types";
 import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
@@ -126,23 +128,105 @@ export function completeObjective(mission: MissionProgress, objectiveId: string)
   return transitionObjective(mission, objectiveId, "completed");
 }
 
-/** True when every required objective is completed (decisions are optional). */
+/** True when every required objective is completed (decision/reflection separate). */
 export function isMissionComplete(mission: MissionProgress, definition: MissionDefinition): boolean {
   return definition.objectives
     .filter((objective) => objective.required)
     .every((objective) => mission.objectives[objective.id] === "completed");
 }
 
+export interface MissionCompletionEvaluation {
+  completed: boolean;
+  /** Alasan ramah pemain yang menjelaskan syarat yang belum dipenuhi. */
+  missingRequirements: string[];
+  /** Mission setelah misi ini, atau null untuk misi terakhir. */
+  nextMissionId: MissionId | null;
+}
+
+function labelOfObjective(definition: MissionDefinition, objectiveId: string): string {
+  return definition.objectives.find((objective) => objective.id === objectiveId)?.title ?? objectiveId;
+}
+
+/**
+ * Evaluasi komplet misi sesuai GDD: objective wajib, learning wajib, minimal
+ * satu keputusan valid, dan refleksi. Fungsi murni — tidak memutasi store.
+ * Objective opsional tidak pernah menghalangi.
+ */
+export function evaluateMissionCompletion(
+  mission: MissionProgress,
+  definition: MissionDefinition,
+  learning: LearningProgress,
+  reflections: ReflectionEntry[],
+): MissionCompletionEvaluation {
+  const missingRequirements: string[] = [];
+  const learningDone = new Set(learning.completedIds);
+
+  const incompleteObjectives = definition.objectives.filter(
+    (objective) => objective.required && mission.objectives[objective.id] !== "completed",
+  );
+  if (incompleteObjectives.length > 0) {
+    missingRequirements.push(
+      `Selesaikan investigasi: ${incompleteObjectives.map((objective) => objective.title).join(", ")}.`,
+    );
+  }
+
+  const requiredLearning = definition.completionRequirements?.learningIds ?? [];
+  const missingLearning = requiredLearning.filter((id) => !learningDone.has(id));
+  if (missingLearning.length > 0) {
+    missingRequirements.push(
+      `Selesaikan materi: ${missingLearning.map((id) => labelOfObjective(definition, id)).join(", ")}.`,
+    );
+  }
+
+  const requiredDecisions = definition.completionRequirements?.decisionIds ?? [];
+  const hasDecision =
+    requiredDecisions.length === 0 || requiredDecisions.some((id) => mission.appliedDecisionIds.includes(id));
+  if (!hasDecision) {
+    missingRequirements.push("Terapkan setidaknya satu keputusan kota yang valid.");
+  }
+
+  const needsReflection = definition.completionRequirements?.reflection !== false;
+  const hasReflection = !needsReflection || reflections.some((entry) => entry.missionId === mission.missionId);
+  if (!hasReflection) {
+    missingRequirements.push("Isi refleksi misi (Decision Journal).");
+  }
+
+  return {
+    completed: missingRequirements.length === 0,
+    missingRequirements,
+    nextMissionId: definition.unlocks ?? null,
+  };
+}
+
+export interface MissionFinalizationContext {
+  learning: LearningProgress;
+  reflections: ReflectionEntry[];
+}
+
 /** Completes a mission and unlocks the next one in the GDD chain. */
 export function finalizeMission(
   progression: ProgressionState,
   missionId: MissionId,
+  context?: MissionFinalizationContext,
   definitions: MissionDefinition[] = MISSION_DEFINITIONS,
 ): ProgressionState {
   const current = progression.missions[missionId];
   if (!current || current.status === "completed") return progression;
   const definition = definitions.find((m) => m.id === missionId);
-  if (!definition || !isMissionComplete(current, definition)) return progression;
+  if (!definition) return progression;
+  // Backward-compatible direct callers may omit context; legacy objective-only
+  // finalization remains available for tests and old integrations.
+  if (!context) {
+    if (!isMissionComplete(current, definition)) return progression;
+    const missions: Record<MissionId, MissionProgress> = { ...progression.missions };
+    missions[missionId] = { ...current, status: "completed" };
+    if (definition.unlocks && missions[definition.unlocks]?.status === "locked") {
+      missions[definition.unlocks] = { ...missions[definition.unlocks], status: "available" };
+    }
+    return { missions };
+  }
+  const evaluation = evaluateMissionCompletion(current, definition, context.learning, context.reflections);
+  if (!evaluation.completed) return progression;
 
   const missions: Record<MissionId, MissionProgress> = { ...progression.missions };
   missions[missionId] = { ...current, status: "completed" };

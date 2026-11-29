@@ -3,6 +3,7 @@ import type {
   DecisionHistoryEntry,
   GameDomainState,
   LearningProgress,
+  MissionCompletionRecord,
   MissionProgress,
   ProgressionState,
   ReflectionEntry,
@@ -22,7 +23,13 @@ import { createInitialProgression } from "@/engine/mission";
  * migration can branch on `version`.
  */
 export const GAME_SAVE_KEY = "ecoquest.save.v1";
-export const GAME_SAVE_VERSION = 1;
+export const GAME_SAVE_VERSION = 2;
+
+/**
+ * Migrasi v1 -> v2: `worldState` ditambahkan untuk konsekuensi lingkungan.
+ * Save v1 tetap valid: `normalizeGameSave` mengisi `worldState` default ketika
+ * field tidak ada, jadi pemain lama tidak kehilangan progres.
+ */
 
 export interface StoredGameSave {
   version: number;
@@ -47,6 +54,8 @@ export function createDefaultDomainState(): GameDomainState {
     learning: { completedIds: [] },
     reflections: [],
     decisionHistory: [],
+    missionCompletions: [],
+    worldState: { appliedEffectIds: [], permanentEffectIds: [] },
   };
 }
 
@@ -86,6 +95,14 @@ function normalizeLearning(raw: unknown): LearningProgress {
   return { completedIds: pickStringArray(raw.completedIds) };
 }
 
+/** Normalisasi world state lama: field baru aman ditambahkan tanpa merusak save. */
+function normalizeWorldState(raw: unknown): GameDomainState["worldState"] {
+  if (!isRecord(raw)) return { appliedEffectIds: [], permanentEffectIds: [] };
+  const applied = pickStringArray(raw.appliedEffectIds);
+  const permanent = pickStringArray(raw.permanentEffectIds).filter((id) => applied.includes(id));
+  return { appliedEffectIds: applied, permanentEffectIds: permanent };
+}
+
 function normalizeDecisionHistory(raw: unknown): DecisionHistoryEntry[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry): DecisionHistoryEntry[] => {
@@ -121,6 +138,39 @@ function normalizeReflections(raw: unknown): ReflectionEntry[] {
       text: entry.text,
       createdAt: typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString(),
     });
+  }
+  return result;
+}
+
+/**
+ * Completion records are the exactly-once ledger for rewards and transitions.
+ * A v1 save has no field; missions already `completed` are projected as records
+ * with `rewardGranted: true` so a reload can never grant the reward twice.
+ */
+function normalizeMissionCompletions(
+  raw: unknown,
+  progression: ProgressionState,
+  fallbackTimestamp: string,
+): MissionCompletionRecord[] {
+  const result: MissionCompletionRecord[] = [];
+  const seen = new Set<MissionId>();
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (!isRecord(entry) || typeof entry.missionId !== "string") continue;
+      const missionId = entry.missionId as MissionId;
+      if (!MISSION_IDS.includes(missionId) || seen.has(missionId)) continue;
+      seen.add(missionId);
+      result.push({
+        missionId,
+        completedAt: typeof entry.completedAt === "string" ? entry.completedAt : fallbackTimestamp,
+        rewardGranted: entry.rewardGranted !== false,
+      });
+    }
+  }
+  for (const missionId of MISSION_IDS) {
+    if (progression.missions[missionId]?.status !== "completed" || seen.has(missionId)) continue;
+    seen.add(missionId);
+    result.push({ missionId, completedAt: fallbackTimestamp, rewardGranted: true });
   }
   return result;
 }
@@ -165,6 +215,8 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
 
   const player = isRecord(source.player) ? source.player : {};
   const city = isRecord(source.city) ? source.city : {};
+  const progression = normalizeProgression(source.progression, fallback.progression);
+  const completionTimestamp = isRecord(raw) && typeof raw.savedAt === "string" ? raw.savedAt : new Date(0).toISOString();
 
   return {
     player: { ecoCoins: clampEcoCoins(pickNumber(player.ecoCoins, fallback.player.ecoCoins)) },
@@ -172,10 +224,12 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
       indicators: normalizeIndicatorsInput(city.indicators, fallback.city.indicators),
       appliedDecisionIds: pickStringArray(city.appliedDecisionIds),
     },
-    progression: normalizeProgression(source.progression, fallback.progression),
+    progression,
     learning: normalizeLearning(source.learning),
     reflections: normalizeReflections(source.reflections),
     decisionHistory: normalizeDecisionHistory(source.decisionHistory),
+    missionCompletions: normalizeMissionCompletions(source.missionCompletions, progression, completionTimestamp),
+    worldState: normalizeWorldState(source.worldState),
   };
 }
 

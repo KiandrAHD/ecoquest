@@ -6,6 +6,7 @@ import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
+import { getNpcReactionsForDecision } from "@/data/npcReactions";
 
 const LESSONS: Record<string, { title: string; body: string; fact: string }> = {
   "knowledge-eco": {
@@ -91,6 +92,10 @@ export function DialoguePanel() {
   const closePanel = useAppStore((s) => s.closePanel);
   const setPaused = useAppStore((s) => s.setPaused);
   const lastEvent = useAppStore((s) => s.lastGameEvent);
+  const selectedMissionId = useAppStore((s) => s.selectedMissionId);
+  const appliedDecisionIds = useGameStore(
+    (s) => (selectedMissionId ? s.progression.missions[selectedMissionId]?.appliedDecisionIds : undefined) ?? [],
+  );
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -108,12 +113,22 @@ export function DialoguePanel() {
   if (panel !== "dialogue") return null;
   const label = lastEvent?.split("— ")[1] ?? "Bu Sari (warga sungai)";
   const dialogue = DIALOGUES[label] ?? DIALOGUES["Bu Sari (warga sungai)"];
+  const npcId = label.startsWith("Bu Sari") ? "bu-sari" : label.startsWith("Posko") ? "warga-sungai" : null;
+  const reactions = npcId
+    ? appliedDecisionIds.flatMap((decisionId) => getNpcReactionsForDecision(decisionId).filter((reaction) => reaction.npcId === npcId))
+    : [];
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/45 p-3 sm:place-items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closePanel(); }}>
       <section ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="dialogue-title" className="w-full max-w-2xl rounded-card border border-border bg-paper p-5 shadow-2xl sm:p-8">
         <div className="flex gap-4"><div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[#f4d3bb] text-3xl shadow-inner">👩</div><div><p className="font-body text-sm font-extrabold tracking-[0.12em] text-leaf">{dialogue.speaker}</p><h2 id="dialogue-title" className="font-display text-2xl font-bold text-ink sm:text-3xl">{dialogue.title}</h2></div></div>
         <p className="mt-5 font-body text-lg leading-relaxed text-ink">{dialogue.body}</p>
+        {reactions.map((reaction) => (
+          <aside key={reaction.id} className="mt-3 rounded-control border border-leaf/25 bg-mint p-3" aria-label="Reaksi warga">
+            <p className="font-body text-xs font-bold uppercase tracking-wide text-forest">Reaksi warga</p>
+            <p className="mt-1 font-body text-sm leading-relaxed text-ink">{reaction.text}</p>
+          </aside>
+        ))}
         <p className="mt-4 rounded-control border border-leaf/20 bg-mint p-4 font-body text-sm font-semibold text-forest">{dialogue.action}</p>
         <div className="mt-6 flex justify-end"><PrimaryButton onClick={closePanel}>Lanjut menjelajah <span aria-hidden="true">→</span></PrimaryButton></div>
       </section>

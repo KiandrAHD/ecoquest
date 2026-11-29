@@ -9,9 +9,9 @@ import type {
 import type { MissionId } from "@/types";
 import {
   completeObjective,
+  evaluateMissionCompletion,
   finalizeMission,
   getMissionProgress,
-  isMissionComplete,
   recordObjectiveDiscovery,
   resetMissionProgress,
   startMission,
@@ -24,6 +24,7 @@ import {
   getMissionDefinition,
   missingPrerequisites,
   MISSION_COMPLETE_REWARD,
+  MISSION_DEFINITIONS,
 } from "@/data/missionDefinitions";
 import {
   clearGameSave,
@@ -32,6 +33,10 @@ import {
   saveGameSave,
 } from "@/services/storage/gameSave";
 import { clampEcoCoins } from "@/domain/invariants";
+import {
+  registerWorldEffects,
+  retainPermanentWorldEffects,
+} from "@/game/systems/world-effects/worldStateTransitions";
 
 /** Explicit persistence status so the UI can surface real save failures. */
 export type SaveStatus = "idle" | "saved" | "error" | "unavailable";
@@ -65,21 +70,45 @@ function withMission(
   return { missions: { ...progression.missions, [missionId]: updater(current) } };
 }
 
-/** Scans a progression diff for newly-completed missions and grants reward once. */
-function applyCompletionRewards(
-  prev: GameDomainState["progression"],
-  next: GameDomainState["progression"],
-  ecoCoins: number,
-): number {
-  let coins = ecoCoins;
-  for (const missionId of Object.keys(next.missions) as MissionId[]) {
-    const was = prev.missions[missionId]?.status;
-    const is = next.missions[missionId]?.status;
-    if (was !== "completed" && is === "completed") {
+/**
+ * Settles mission completion exactly once. A mission whose full requirements
+ * (objectives, learning, decision, reflection) are met is completed, unlocks the
+ * next mission, and is recorded in the completion ledger. Reward is granted only
+ * when a new ledger record is created, so reloads and repeat calls never
+ * double-grant.
+ */
+function settleMissionCompletion(state: GameDomainState): GameDomainState {
+  let progression = state.progression;
+  const completions = [...state.missionCompletions];
+  const recorded = new Set(completions.map((record) => record.missionId));
+  let coins = state.player.ecoCoins;
+  let changed = false;
+
+  for (const definition of MISSION_DEFINITIONS) {
+    const mission = getMissionProgress(progression, definition.id);
+    if (!mission || mission.status === "completed") continue;
+    const evaluation = evaluateMissionCompletion(mission, definition, state.learning, state.reflections);
+    if (!evaluation.completed) continue;
+
+    progression = finalizeMission(progression, definition.id, {
+      learning: state.learning,
+      reflections: state.reflections,
+    });
+    changed = true;
+
+    if (!recorded.has(definition.id)) {
+      recorded.add(definition.id);
+      completions.push({
+        missionId: definition.id,
+        completedAt: new Date().toISOString(),
+        rewardGranted: true,
+      });
       coins = clampEcoCoins(coins + MISSION_COMPLETE_REWARD);
     }
   }
-  return coins;
+
+  if (!changed) return state;
+  return { ...state, player: { ecoCoins: coins }, progression, missionCompletions: completions };
 }
 
 /**
@@ -93,28 +122,27 @@ function applyCompletionRewards(
 export const useGameStore = create<GameStoreState>((set, get) => {
   const autosave = (partial: Partial<GameDomainState>): Partial<GameStoreState> => {
     const current = get();
-    const prevProgression = current.progression;
-    const nextProgression = partial.progression ?? prevProgression;
-    const prevEcoCoins = current.player.ecoCoins;
-    const nextEcoCoins =
-      partial.player?.ecoCoins ?? prevEcoCoins;
-    const finalEcoCoins = applyCompletionRewards(prevProgression, nextProgression, nextEcoCoins);
-    const state: GameDomainState = {
-      player: { ecoCoins: finalEcoCoins },
+    const draft: GameDomainState = {
+      player: partial.player ?? current.player,
       city: partial.city ?? current.city,
-      progression: nextProgression,
+      progression: partial.progression ?? current.progression,
       learning: partial.learning ?? current.learning,
       reflections: partial.reflections ?? current.reflections,
       decisionHistory: partial.decisionHistory ?? current.decisionHistory,
+      missionCompletions: partial.missionCompletions ?? current.missionCompletions,
+      worldState: partial.worldState ?? current.worldState,
     };
+    const state = settleMissionCompletion(draft);
     const ok = saveGameSave(state);
     return {
-      player: { ecoCoins: finalEcoCoins },
+      player: state.player,
       city: state.city,
       progression: state.progression,
       learning: state.learning,
       reflections: state.reflections,
       decisionHistory: state.decisionHistory,
+      missionCompletions: state.missionCompletions,
+      worldState: state.worldState,
       saveStatus: ok ? "saved" : "unavailable",
       lastSavedAt: ok ? new Date().toISOString() : current.lastSavedAt,
     };
@@ -144,7 +172,13 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set((state) => autosave({ progression: withMission(state.progression, missionId, startMission) })),
 
     resetMission: (missionId) =>
-      set((state) => autosave({ progression: withMission(state.progression, missionId, resetMissionProgress) })),
+      set((state) =>
+        autosave({
+          progression: withMission(state.progression, missionId, resetMissionProgress),
+          // Replay: konsekuensi global permanen tetap ada, efek sementara dibersihkan.
+          worldState: retainPermanentWorldEffects(state.worldState),
+        }),
+      ),
 
     recordDiscovery: (objectId) =>
       set((state) => {
@@ -230,6 +264,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           player: outcome.player,
           progression,
           decisionHistory: [...state.decisionHistory, history],
+          // Konsekuensi dunia didaftarkan dari data keputusan, deterministik & idempotent.
+          worldState: registerWorldEffects(state.worldState, decision.worldEffects ?? []),
         }),
       );
       return outcome.result;
@@ -285,11 +321,6 @@ function progressAfterDiscovery(
       completeObjective(current, objectiveId),
     );
   }
-
-  const after = getMissionProgress(progression, definition.id);
-  if (after && isMissionComplete(after, definition)) {
-    progression = finalizeMission(progression, definition.id);
-  }
   return progression;
 }
 
@@ -311,10 +342,6 @@ function progressAfterLearning(
       }
       return updated;
     });
-    const after = getMissionProgress(next, missionId);
-    if (after && isMissionComplete(after, definition)) {
-      next = finalizeMission(next, missionId);
-    }
   }
   return next;
 }

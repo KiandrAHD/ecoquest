@@ -1,6 +1,13 @@
 import type Phaser from "phaser";
-import type { InteractableType } from "@/types";
 import { RIVER_PATH as WORLD_RIVER_PATH } from "@/game/art/valleyGeography";
+import {
+  keyOf,
+  distanceToPolyline,
+  type LevelBuild,
+  type LevelHotspot,
+  type LevelMap,
+  type LevelTile,
+} from "@/game/art/districtLayout";
 import {
   ISO,
   ISO_COLORS,
@@ -60,63 +67,22 @@ const RIVER_PATH: Array<[number, number]> = WORLD_RIVER_PATH.map(([gx, gy]) => [
 
 const BRIDGE = { gx: 13.7, gy: 16 };
 
-type TileKind = "grass" | "path" | "water" | "bridge" | "plaza" | "sand";
+export type VillageTile = LevelTile;
+export type VillageMap = LevelMap;
+export type Hotspot = LevelHotspot;
+export type VillageBuild = LevelBuild;
 
-export interface VillageTile {
-  gx: number;
-  gy: number;
-  kind: TileKind;
-  height: number;
-}
+export { keyOf };
 
-export interface VillageMap {
-  tiles: VillageTile[][];
-  origin: { x: number; y: number };
-  blocked: Set<string>;
-  project: (gx: number, gy: number) => { x: number; y: number };
-  groundAt: (gx: number, gy: number) => { x: number; y: number };
-  tileAt: (gx: number, gy: number) => VillageTile | undefined;
-}
-
-export interface Hotspot {
-  id: string;
-  type: InteractableType;
-  label: string;
-  prompt: string;
-  /** Screen position used for proximity checks and prompts. */
-  x: number;
-  y: number;
-  radius: number;
-  once: boolean;
-}
-
-export interface VillageBuild {
-  map: VillageMap;
-  hotspots: Hotspot[];
-  spawn: { x: number; y: number };
-  npc: { x: number; y: number };
-  eco: { x: number; y: number };
-  waterCells: Array<{ x: number; y: number; phase: number }>;
-  update: (time: number, delta: number) => void;
-}
-
-function distanceToPolyline(px: number, py: number, points: Array<[number, number]>): number {
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const [ax, ay] = points[i];
-    const [bx, by] = points[i + 1];
-    const dx = bx - ax;
-    const dy = by - ay;
-    const lengthSquared = dx * dx + dy * dy;
-    const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
-    best = Math.min(best, Math.hypot(px - (ax + dx * t), py - (ay + dy * t)));
-  }
-  return best;
-}
-
-export function keyOf(gx: number, gy: number): string {
-  return `${Math.round(gx)},${Math.round(gy)}`;
-}
+/** Hotspot ids emitted by this district, in mission-objective order. */
+export const RIVER_OBJECTIVE_IDS = [
+  "clue-drain",
+  "clue-waste",
+  "knowledge-eco",
+  "npc-bu-sari",
+  "community-cleanup",
+  "eco-companion",
+] as const;
 
 export function buildVillageMap(): VillageMap {
   const tiles: VillageTile[][] = [];
@@ -133,7 +99,7 @@ export function buildVillageMap(): VillageMap {
       const eastLane = Math.abs(gx - 27.2) < 0.6 && gy > 7 && gy < 23;
       const southLane = Math.abs(gy - 21.6) < 0.55 && gx > 21 && gx < 31.5;
       const plaza = Math.hypot(gx - 22.5, gy - 16.5) < 2.6;
-      let kind: TileKind = "grass";
+      let kind = "grass";
       let height = 1;
       if (riverDistance < 1.25) {
         kind = onBridge ? "bridge" : "water";
@@ -155,6 +121,8 @@ export function buildVillageMap(): VillageMap {
   const map: VillageMap = {
     tiles,
     origin,
+    grid: { cols: VILLAGE_GRID.cols, rows: VILLAGE_GRID.rows },
+    size: { width: VILLAGE_SIZE.width, height: VILLAGE_SIZE.height },
     blocked,
     project: (gx, gy) => isoToScreen(gx, gy, origin),
     groundAt: (gx, gy) => {

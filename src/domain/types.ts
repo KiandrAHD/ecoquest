@@ -28,6 +28,41 @@ export interface CityState {
   appliedDecisionIds: string[];
 }
 
+/** Titik jangkar stabil untuk menempatkan konsekuensi di dunia. */
+export interface CollisionAnchor {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type WorldEffectKind = "structure" | "cleanup" | "vegetation" | "signage" | "npc-reaction";
+
+/** Definisi efek dunia yang deklaratif dan dapat dihidrasi ulang. */
+export interface WorldEffectDefinition {
+  id: string;
+  kind: WorldEffectKind;
+  anchorId: string;
+  assetKey?: string;
+  permanent?: boolean;
+  collisionAnchor?: CollisionAnchor;
+  npcReactionIds?: string[];
+}
+
+export interface WorldState {
+  appliedEffectIds: string[];
+  permanentEffectIds: string[];
+}
+
+export interface NpcReactionDefinition {
+  id: string;
+  npcId: string;
+  decisionId: string;
+  text: string;
+  mood?: "positive" | "concerned" | "neutral";
+}
+
 /** One objective inside a mission. `required` gates mission completion. */
 export interface MissionObjective {
   id: string;
@@ -50,6 +85,16 @@ export interface DecisionDefinition {
   rationale?: string;
   /** Honest trade-off copy shown before confirmation. */
   tradeoffs?: string;
+  /** Konsekuensi dunia yang diterapkan setelah keputusan berhasil. */
+  worldEffects?: WorldEffectDefinition[];
+  npcReactions?: NpcReactionDefinition[];
+}
+
+/** Declarative gates that must all be met before a mission can complete. */
+export interface MissionCompletionRequirements {
+  learningIds?: string[];
+  decisionIds?: string[];
+  reflection?: boolean;
 }
 
 /** Static, testable definition of a mission. Stable IDs. */
@@ -58,6 +103,8 @@ export interface MissionDefinition {
   number: number;
   objectives: MissionObjective[];
   decisions: DecisionDefinition[];
+  /** Extra learning, decision, and reflection gates for mission completion. */
+  completionRequirements?: MissionCompletionRequirements;
   /** Mission unlocked once this mission completes. */
   unlocks?: MissionId;
 }
@@ -102,6 +149,12 @@ export interface DecisionHistoryEntry {
 }
 
 /** Complete authoritative domain state. React and Phaser never duplicate it. */
+export interface MissionCompletionRecord {
+  missionId: MissionId;
+  completedAt: string;
+  rewardGranted: boolean;
+}
+
 export interface GameDomainState {
   player: PlayerState;
   city: CityState;
@@ -109,6 +162,9 @@ export interface GameDomainState {
   learning: LearningProgress;
   reflections: ReflectionEntry[];
   decisionHistory: DecisionHistoryEntry[];
+  missionCompletions: MissionCompletionRecord[];
+  /** Konsekuensi lingkungan yang sudah diterapkan di dunia. */
+  worldState: WorldState;
 }
 
 /** Result of validating/applying a decision. Includes before/after snapshot. */

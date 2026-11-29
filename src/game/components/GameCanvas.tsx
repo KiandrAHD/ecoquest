@@ -6,11 +6,14 @@ import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import type { GameKind } from "@/game/config/sceneKeys";
+import type { MissionId } from "@/types";
 
 interface GameCanvasProps {
   className?: string;
   /** Which Phaser scene set to render. Defaults to the mission world. */
   kind?: GameKind;
+  /** Mission whose district the shared WorldScene should load. */
+  missionId?: MissionId | null;
 }
 
 /**
@@ -25,7 +28,7 @@ interface GameCanvasProps {
  * the Fullscreen API live in the surrounding {@link GameplayStage}, so the whole
  * stage — not just the canvas — becomes the fullscreen element.
  */
-export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
+export function GameCanvas({ className, kind = "mission", missionId }: GameCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -34,6 +37,8 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
   const openPanel = useAppStore((state) => state.openPanel);
   const recordGameEvent = useAppStore((state) => state.recordGameEvent);
   const recordVisit = useAppStore((state) => state.recordVisit);
+  const storeMissionId = useAppStore((state) => state.selectedMissionId);
+  const selectedMissionId = missionId ?? storeMissionId;
   const recordDiscovery = useGameStore((state) => state.recordDiscovery);
   const selectDistrict = useAppStore((state) => state.selectDistrict);
   const setObjectiveTotal = useAppStore((state) => state.setObjectiveTotal);
@@ -100,7 +105,7 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
     });
 
     try {
-      gameRef.current = createGame(container, { kind });
+      gameRef.current = createGame(container, { kind, missionId: selectedMissionId });
       if (import.meta.env.DEV || import.meta.env.PREVIEW) {
         window.__ECOQUEST_GAME__ = gameRef.current;
       }
@@ -131,6 +136,7 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
     };
   }, [
     kind,
+    selectedMissionId,
     openPanel,
     recordGameEvent,
     recordVisit,

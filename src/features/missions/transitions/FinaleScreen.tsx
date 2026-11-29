@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+
+interface FinaleScreenProps {
+  open: boolean;
+  /** Returns the player to the world map after the finale. */
+  onFinish: () => void;
+}
+
+/**
+ * Finale (Feature F). Shown after the last mission completes: all three
+ * districts restored, no further mission to unlock. Rendered inside the
+ * fullscreen stage so the ending never drops out of fullscreen.
+ */
+export function FinaleScreen({ open, onFinish }: FinaleScreenProps): ReactNode {
+  const container = useDialogContainer();
+  if (!open || typeof document === "undefined") return null;
+
+  const surface = (
+    <div
+      className="absolute inset-0 z-[90] grid place-items-center overflow-y-auto bg-forest-dark/80 p-3 backdrop-blur-[2px] sm:p-6"
+      role="presentation"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Penutup"
+        className="w-full max-w-lg rounded-card border border-border bg-paper p-7 text-center shadow-2xl sm:p-9"
+      >
+        <p className="font-body text-xs font-bold uppercase tracking-wide text-leaf">ECOQUEST tamat</p>
+        <h2 className="mt-1 font-display text-3xl font-bold text-ink">Kota hijau sudah pulih!</h2>
+        <p className="mt-3 font-body text-sm text-muted">
+          Sungai bersih, kampung minim sampah, dan energi bersih untuk masa depan. Setiap keputusanmu
+          membentuk kota yang lebih tangguh.
+        </p>
+        <p className="mt-3 font-body text-sm text-muted">
+          Kamu bisa kembali kapan saja untuk mengulang misi dan mencoba pilihan lain.
+        </p>
+        <div className="mt-6 flex justify-center">
+          <PrimaryButton size="md" onClick={onFinish}>
+            Kembali ke Peta Dunia
+          </PrimaryButton>
+        </div>
+      </div>
+    </div>
+  );
+
+  return createPortal(surface, container ?? document.body);
+}

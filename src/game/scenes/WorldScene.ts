@@ -4,38 +4,43 @@ import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import type { InteractablePayload } from "@/game/bridge/events";
 import type { InteractableType } from "@/types";
-import { ISO, ISO_COLORS, isoCharacter, isoLabelChip } from "@/game/art/iso";
-import {
-  VILLAGE_GRID,
-  VILLAGE_ORIGIN,
-  VILLAGE_SIZE,
-  buildVillage,
-  buildVillageMap,
-  keyOf,
-  paintVillageTerrain,
-  type Hotspot,
-  type VillageBuild,
-  type VillageMap,
-} from "@/game/art/riverVillage";
+import { ISO, ISO_COLORS, isoCharacter, isoLabelChip, isoToScreen, isoBlock, isoHouse, isoTree, isoFlowers, isoBench, isoInfoBoard, isoBarrels } from "@/game/art/iso";
+import { keyOf, type LevelHotspot, type LevelMap, type LevelBuild } from "@/game/art/districtLayout";
+import { getActiveMissionId, isMissionId, getMissionWorld } from "@/game/config/missionWorldRegistry";
+import { getMissionDefinition } from "@/data/missionDefinitions";
+import { useGameStore } from "@/stores/gameStore";
+import { NavigationPathRenderer, planQuestRoute, findGridPath, type QuestRoute } from "@/game/systems/navigation";
+import type { GridPoint } from "@/game/systems/navigation/gridAStar";
+import { WorldEffectRenderer } from "@/game/systems/world-effects/WorldEffectRenderer";
+import type { WorldEffectPlacement } from "@/game/systems/world-effects/worldEffectTypes";
+import type { WorldEffectDefinition } from "@/domain/types";
+import type { MissionId } from "@/types";
 
 const PLAYER_SPEED = 208; // world px per second
 const PLAYER_ELEVATION = ISO.elevationStep;
 const PLAYER_RADIUS = 9;
 const INTERACT_RADIUS = 96;
 
-const MISSION_ID = "save-our-river" as const;
+const NPC_IDS: Record<string, string> = {
+  "npc-bu-sari": "bu-sari",
+  "market-vendor": "pedagang",
+  "energy-household": "warga-energi",
+};
 
 /**
- * River District — playable Mission 01 world.
- *
- * Renders the same isometric art language as the world map. The scene owns
- * transient runtime state only (position, animation phase, camera, hovered
- * hotspot). Mission progress, panels and pause state are owned by React and
- * exchanged through the typed bridge.
+ * Shared isometric mission world. One scene renders every district; the
+ * mission → district mapping lives in {@link getMissionWorld}. Runtime state
+ * (position, animation, camera, hovered hotspot) is owned here, while progress,
+ * panels and pause live in React and cross the typed bridge.
  */
 export class WorldScene extends Phaser.Scene {
-  private map: VillageMap | null = null;
-  private village: VillageBuild | null = null;
+  private missionId: MissionId = "save-our-river";
+  private requestedMissionId: MissionId | null = null;
+  private grid: { cols: number; rows: number } = { cols: 34, rows: 26 };
+  private origin: { x: number; y: number } = { x: 456, y: 150 };
+  private worldSize: { width: number; height: number } = { width: 1040, height: 1260 };
+  private map: LevelMap | null = null;
+  private village: LevelBuild | null = null;
   private player: Phaser.GameObjects.Container | null = null;
   private playerGraphics: Phaser.GameObjects.Graphics | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
@@ -53,7 +58,7 @@ export class WorldScene extends Phaser.Scene {
   private pauseOverlay: Phaser.GameObjects.Container | null = null;
   private hintText: Phaser.GameObjects.Text | null = null;
   private particles: Phaser.GameObjects.Graphics[] = [];
-  private hovered: Hotspot | null = null;
+  private hovered: LevelHotspot | null = null;
   private reportedTargetId: string | null | undefined = undefined;
   private visited = new Set<string>();
   private paused = false;
@@ -64,9 +69,20 @@ export class WorldScene extends Phaser.Scene {
   private bodyFont = "Nunito, sans-serif";
   private displayFont = "Baloo 2, sans-serif";
   private userFontScale = 1;
+  private navigationRenderer: NavigationPathRenderer | null = null;
+  private currentRoute: QuestRoute | null = null;
+  private navigationFrame = 0;
+  private lastNavTile = "";
+  private effectRenderer: WorldEffectRenderer | null = null;
+  private effectObjects = new Map<string, Phaser.GameObjects.Graphics>();
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD });
+  }
+
+  init(data: { missionId?: string } = {}): void {
+    const candidate = data.missionId ?? getActiveMissionId();
+    this.requestedMissionId = isMissionId(candidate) ? candidate : null;
   }
 
   create(): void {
@@ -84,17 +100,37 @@ export class WorldScene extends Phaser.Scene {
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-    this.map = buildVillageMap();
+    const entry = getMissionWorld(this.requestedMissionId ?? getActiveMissionId());
+    this.missionId = entry.missionId;
+    this.grid = entry.grid;
+    this.origin = entry.origin;
+    this.worldSize = entry.size;
+
+    this.map = entry.buildMap();
     const terrain = this.add.graphics().setDepth(0);
-    paintVillageTerrain(terrain, this.map);
+    entry.paintTerrain(terrain, this.map);
 
     this.waterShine = this.add.graphics().setDepth(3);
-    this.village = buildVillage(this, this.map);
+    this.village = entry.buildLevel(this, this.map);
+    this.navigationRenderer = new NavigationPathRenderer(this, { reducedMotion: this.reducedMotion });
+
+    // World consequences: hydrate every applied effect from persisted state. The
+    // renderer is idempotent, so re-hydrating after each decision never doubles props.
+    this.effectObjects.clear();
+    this.effectRenderer = new WorldEffectRenderer(
+      {
+        has: (id) => this.effectObjects.has(id),
+        render: (effect) => this.renderWorldEffect(effect),
+      },
+      this.worldEffectDefinitions(),
+    );
+    this.effectRenderer.hydrate(useGameStore.getState().worldState);
 
     this.highlightRing = this.add.graphics().setDepth(4);
     this.createHotspotZones();
     this.createParticles();
     this.createPlayer();
+    this.updateNavigationRoute();
     this.createPrompt();
     this.createHud();
     this.createInput();
@@ -102,8 +138,8 @@ export class WorldScene extends Phaser.Scene {
     this.bindBridge();
 
     gameBridge.emit(GAME_EVENTS.MISSION_SCENE_READY, {
-      missionId: MISSION_ID,
-      districtId: "river",
+      missionId: this.missionId,
+      districtId: entry.districtId,
       objectiveTotal: this.village?.hotspots.length,
     });
     gameBridge.emit(GAME_EVENTS.GAME_READY, { sceneKey: SCENE_KEYS.WORLD });
@@ -120,6 +156,12 @@ export class WorldScene extends Phaser.Scene {
     if (!this.paused) {
       this.updateMovement(delta);
       this.updateProximity();
+      const tile = this.screenToGrid(this.player.x, this.player.y);
+      const tileKey = `${Math.round(tile.gx)},${Math.round(tile.gy)}`;
+      if (tileKey !== this.lastNavTile) {
+        this.lastNavTile = tileKey;
+        this.updateNavigationRoute();
+      }
       if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
         this.interact(this.hovered);
       }
@@ -130,6 +172,107 @@ export class WorldScene extends Phaser.Scene {
     this.player.setDepth(this.player.y + 1);
     this.highlightRing?.setAlpha(0.55 + Math.sin(time / 380) * 0.3);
     this.animateParticles(time);
+    this.navigationRenderer?.render(this.currentRoute, time);
+  }
+
+  private updateNavigationRoute(): void {
+    if (!this.map || !this.village || !this.player) return;
+    const definition = getMissionDefinition(this.missionId);
+    if (!definition) return;
+    const progress = useGameStore.getState().progression.missions[this.missionId];
+    const map = this.map;
+    const { cols, rows } = this.grid;
+    // Walkability mirrors player collision: border margin, blocked props, no water.
+    const isWalkable = (point: GridPoint): boolean => {
+      if (point.x < 1 || point.y < 1 || point.x > cols - 2 || point.y > rows - 2) return false;
+      if (map.blocked.has(keyOf(point.x, point.y))) return false;
+      const tile = map.tileAt(point.x, point.y);
+      return tile !== undefined && tile.kind !== "water";
+    };
+    const options = { width: cols, height: rows, allowDiagonal: false, isWalkable };
+    const rawStart = this.screenToGrid(this.player.x, this.player.y);
+    const start: GridPoint = { x: Math.round(rawStart.gx), y: Math.round(rawStart.gy) };
+    this.currentRoute = planQuestRoute({
+      definition,
+      progress,
+      hotspots: this.village.hotspots.map((hotspot) => ({ id: hotspot.id, label: hotspot.label, x: hotspot.x, y: hotspot.y })),
+      start,
+      findPath: (from, to) => findGridPath(from, to, options),
+      toScreen: (point) => isoToScreen(point.x, point.y, this.origin),
+      toGrid: (x, y) => {
+        const grid = this.screenToGrid(x, y);
+        return { x: Math.round(grid.gx), y: Math.round(grid.gy) };
+      },
+      isWalkable,
+      bounds: this.grid,
+    });
+    this.navigationRenderer?.render(this.currentRoute, this.navigationFrame++);
+  }
+
+  // --- world consequences -------------------------------------------------
+
+  private worldEffectDefinitions(): ReadonlyMap<string, WorldEffectDefinition> {
+    const definition = getMissionDefinition(this.missionId);
+    const map = new Map<string, WorldEffectDefinition>();
+    for (const decision of definition?.decisions ?? []) {
+      for (const effect of decision.worldEffects ?? []) map.set(effect.id, effect);
+    }
+    return map;
+  }
+
+  /** Draws one applied consequence at its stable anchor and blocks its footprint. */
+  private renderWorldEffect(effect: WorldEffectPlacement): void {
+    const anchor = effect.collisionAnchor;
+    const point = isoToScreen(anchor.x, anchor.y, this.origin);
+    const g = this.add.graphics().setDepth(point.y + 1);
+
+    switch (effect.kind) {
+      case "structure": {
+        isoBlock(g, point.x, point.y, ISO_COLORS.grassHigh, 12);
+        if (effect.assetKey === "solar-farm") {
+          g.fillStyle(ISO_COLORS.waterDeep, 0.9);
+          g.fillRect(point.x - 34, point.y - 34, 30, 18);
+          g.fillRect(point.x + 4, point.y - 34, 30, 18);
+          g.lineStyle(2, ISO_COLORS.paper, 0.7);
+          g.strokeRect(point.x - 34, point.y - 34, 30, 18);
+          g.strokeRect(point.x + 4, point.y - 34, 30, 18);
+        } else {
+          isoHouse(g, point.x, point.y - 6, {
+            roofStyle: "flat",
+            wall: ISO_COLORS.wallCream,
+            roof: effect.assetKey === "compost-hub" ? ISO_COLORS.leafLight : ISO_COLORS.roofTerracotta,
+          });
+        }
+        break;
+      }
+      case "cleanup": {
+        isoTree(g, point.x - 18, point.y - 6, 0.8);
+        isoFlowers(g, point.x + 10, point.y, 3);
+        isoBench(g, point.x + 22, point.y + 4, 0.8);
+        break;
+      }
+      case "vegetation": {
+        isoTree(g, point.x, point.y - 4, 1);
+        isoFlowers(g, point.x - 20, point.y + 4, 5);
+        break;
+      }
+      case "signage": {
+        isoInfoBoard(g, point.x, point.y - 4, 1);
+        break;
+      }
+      case "npc-reaction": {
+        isoBarrels(g, point.x, point.y, 0.8);
+        break;
+      }
+    }
+
+    // The consequence is physical: its footprint joins the collision set.
+    for (let y = Math.round(anchor.y); y < Math.round(anchor.y + anchor.height); y += 1) {
+      for (let x = Math.round(anchor.x); x < Math.round(anchor.x + anchor.width); x += 1) {
+        this.map?.blocked.add(keyOf(x, y));
+      }
+    }
+    this.effectObjects.set(effect.id, g);
   }
 
   // --- setup -------------------------------------------------------------
@@ -246,7 +389,7 @@ export class WorldScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, VILLAGE_SIZE.width, VILLAGE_SIZE.height);
+    cam.setBounds(0, 0, this.worldSize.width, this.worldSize.height);
     cam.setZoom(this.computeZoom());
     this.applyCameraFollow();
   }
@@ -341,7 +484,7 @@ export class WorldScene extends Phaser.Scene {
     ];
     for (const [px, py] of candidates) {
       const grid = this.screenToGrid(px, py);
-      if (grid.gx < 1 || grid.gy < 1 || grid.gx > VILLAGE_GRID.cols - 2 || grid.gy > VILLAGE_GRID.rows - 2) {
+      if (grid.gx < 1 || grid.gy < 1 || grid.gx > this.grid.cols - 2 || grid.gy > this.grid.rows - 2) {
         return false;
       }
       if (this.map.blocked.has(keyOf(grid.gx, grid.gy))) return false;
@@ -352,8 +495,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private screenToGrid(x: number, y: number): { gx: number; gy: number } {
-    const a = (x - VILLAGE_ORIGIN.x) / (ISO.tileW / 2);
-    const b = (y - VILLAGE_ORIGIN.y + PLAYER_ELEVATION) / (ISO.tileH / 2);
+    const a = (x - this.origin.x) / (ISO.tileW / 2);
+    const b = (y - this.origin.y + PLAYER_ELEVATION) / (ISO.tileH / 2);
     return { gx: (a + b) / 2, gy: (b - a) / 2 };
   }
 
@@ -361,7 +504,7 @@ export class WorldScene extends Phaser.Scene {
 
   private updateProximity(): void {
     if (!this.player || !this.village) return;
-    let nearest: Hotspot | null = null;
+    let nearest: LevelHotspot | null = null;
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (const hotspot of this.village.hotspots) {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y - 10, hotspot.x, hotspot.y);
@@ -430,7 +573,7 @@ export class WorldScene extends Phaser.Scene {
     this.promptText.setPosition(this.hovered.x, chipY).setDepth(this.hovered.y + 21);
   }
 
-  private interact(hotspot: Hotspot | null): void {
+  private interact(hotspot: LevelHotspot | null): void {
     if (!hotspot || !this.village || this.paused) return;
     const firstVisit = !this.visited.has(hotspot.id);
     this.visited.add(hotspot.id);
@@ -439,7 +582,7 @@ export class WorldScene extends Phaser.Scene {
       objectId: hotspot.id,
       objectType: hotspot.type as InteractableType,
       label: hotspot.label,
-      missionId: MISSION_ID,
+      missionId: this.missionId,
       progress: { visited: this.visited.size, total: this.village.hotspots.length },
     };
 
@@ -456,9 +599,9 @@ export class WorldScene extends Phaser.Scene {
     } else if (hotspot.type === "npc" || hotspot.type === "community") {
       gameBridge.emit(GAME_EVENTS.REQUEST_OPEN_DIALOGUE, {
         objectId: hotspot.id,
-        npcId: hotspot.type === "npc" ? "bu-sari" : "warga",
+        npcId: hotspot.type === "npc" ? NPC_IDS[hotspot.id] ?? "warga" : "warga",
         label: hotspot.label,
-        missionId: MISSION_ID,
+        missionId: this.missionId,
       });
     }
   }
@@ -484,7 +627,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Clicking a hotspot walks there first instead of teleporting. */
-  private walkToHotspot(hotspot: Hotspot): void {
+  private walkToHotspot(hotspot: LevelHotspot): void {
     if (!this.player) return;
     this.targetPoint = { x: hotspot.x, y: hotspot.y + 34, hotspotId: hotspot.id };
   }
@@ -566,6 +709,23 @@ export class WorldScene extends Phaser.Scene {
       }),
     );
 
+    // Re-plan guidance whenever mission progress changes (discovery, decision,
+    // completion) and hydrate new world consequences as decisions apply.
+    let lastProgression = useGameStore.getState().progression;
+    let lastWorldState = useGameStore.getState().worldState;
+    this.cleanupFns.push(
+      useGameStore.subscribe((state) => {
+        if (state.progression !== lastProgression) {
+          lastProgression = state.progression;
+          this.updateNavigationRoute();
+        }
+        if (state.worldState !== lastWorldState) {
+          lastWorldState = state.worldState;
+          this.effectRenderer?.hydrate(state.worldState);
+        }
+      }),
+    );
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.dispose());
   }
@@ -573,5 +733,11 @@ export class WorldScene extends Phaser.Scene {
   private dispose(): void {
     for (const fn of this.cleanupFns) fn();
     this.cleanupFns = [];
+    this.navigationRenderer?.destroy();
+    this.navigationRenderer = null;
+    this.currentRoute = null;
+    for (const graphics of this.effectObjects.values()) graphics.destroy();
+    this.effectObjects.clear();
+    this.effectRenderer = null;
   }
 }
