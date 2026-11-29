@@ -28,8 +28,17 @@
   --radius-badge: 10px;
 }
 
+/*
+ * Font family, font scale, line height and letter spacing are all driven by the
+ * user's settings. `applySettingsToDocument()` writes these variables to
+ * <html> from the settings store, which is why every rem-based Tailwind size and
+ * every `font-body`/`font-display` utility updates instantly.
+ */
 :root {
-  font-family: "Nunito", ui-sans-serif, sans-serif;
+  font-family: var(--font-body, "Nunito", ui-sans-serif, sans-serif);
+  font-size: var(--eco-root-font-size, 16px);
+  line-height: var(--eco-line-height, 1.65);
+  letter-spacing: var(--eco-letter-spacing, normal);
   color: #253f31;
   background: #fafbf3;
   font-synthesis: none;
@@ -56,9 +65,64 @@ kbd {
   border-radius: 6px;
   background: #fffffb;
   padding: 0.1rem 0.35rem;
-  font-family: "Nunito", sans-serif;
+  font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 0.85em;
   font-weight: 700;
+}
+
+/* ---- Body copy honours the reading preferences -------------------------- */
+
+.eco-leading-tight p,
+.eco-leading-normal p,
+.eco-leading-relaxed p,
+.eco-leading-tight li,
+.eco-leading-normal li,
+.eco-leading-relaxed li {
+  line-height: var(--eco-line-height, 1.65);
+}
+
+/* ---- High contrast ------------------------------------------------------- */
+
+.eco-contrast {
+  --color-ink: #0d1a11;
+  --color-muted: #38423a;
+  --color-forest: #0d3f27;
+  --color-forest-dark: #072618;
+  --color-leaf: #2f6b36;
+  --color-border: #8c9c88;
+  --color-paper: #ffffff;
+  --color-cream: #ffffff;
+  --color-mint: #dcefd0;
+  --color-yellow-soft: #ffe79c;
+}
+
+.eco-contrast .eco-surface-muted {
+  background-color: #ffffff;
+}
+
+/* ---- Reduce visual effects ---------------------------------------------- */
+
+.eco-reduce-effects [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.eco-reduce-effects .anim-drift,
+.eco-reduce-effects .anim-bob,
+.eco-reduce-effects .anim-sway,
+.eco-reduce-effects .anim-fall {
+  animation: none !important;
+}
+
+/* ---- Larger touch targets ----------------------------------------------- */
+
+.eco-large-controls button:not([data-compact="true"]),
+.eco-large-controls [role="switch"] {
+  min-height: 3rem;
+}
+
+.eco-large-controls input[type="range"] {
+  height: 1.75rem;
 }
 
 /* ---- Landing atmosphere animations -------------------------------------- */
@@ -103,6 +167,8 @@ kbd {
 .anim-reveal { animation: eco-reveal 0.7s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
 .anim-pop { animation: eco-pop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
 
+/* ---- Motion preferences -------------------------------------------------- */
+
 @media (prefers-reduced-motion: reduce) {
   .anim-drift, .anim-bob, .anim-sway, .anim-fall { animation: none !important; }
   .anim-reveal, .anim-pop { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
@@ -112,4 +178,25 @@ kbd {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Explicit in-app preference (In-App Settings → Accessibility). */
+.eco-reduced-motion .anim-drift,
+.eco-reduced-motion .anim-bob,
+.eco-reduced-motion .anim-sway,
+.eco-reduced-motion .anim-fall { animation: none !important; }
+
+.eco-reduced-motion .anim-reveal,
+.eco-reduced-motion .anim-pop {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+.eco-reduced-motion *,
+.eco-reduced-motion *::before,
+.eco-reduced-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

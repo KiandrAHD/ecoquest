@@ -1,9 +1,10 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 interface PrimaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "default" | "outline";
   size?: "md" | "lg" | "sm";
   loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 const SIZES = {
@@ -23,6 +24,7 @@ export function PrimaryButton({
   loading = false,
   className = "",
   disabled,
+  ref,
   ...props
 }: PrimaryButtonProps) {
   const base = `inline-flex select-none items-center justify-center gap-2 font-body font-semibold transition-all duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-50 ${SIZES[size]}`;
@@ -32,7 +34,7 @@ export function PrimaryButton({
       : "border-2 border-forest bg-paper text-forest hover:bg-mint active:translate-y-[1px]";
 
   return (
-    <button className={`${base} ${styles} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+    <button ref={ref} className={`${base} ${styles} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
       {loading ? (
         <span
           aria-hidden="true"

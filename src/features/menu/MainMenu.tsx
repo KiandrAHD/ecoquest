@@ -2,8 +2,11 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { useAppStore } from "@/stores/appStore";
 
+/** Main menu: adventure entry point plus quick access to journal and settings. */
 export function MainMenu() {
   const navigate = useAppStore((state) => state.navigate);
+  const openSettings = useAppStore((state) => state.openSettings);
+  const openJournal = useAppStore((state) => state.openJournal);
 
   return (
     <main className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff0bf_0%,transparent_30%),linear-gradient(180deg,#e7f1df,#fafbf3)] px-4 py-12 sm:px-6">
@@ -17,10 +20,14 @@ export function MainMenu() {
         <div className="mt-8 grid gap-3">
           <PrimaryButton size="lg" onClick={() => navigate("world-map")}>Mulai Petualangan <span aria-hidden="true">→</span></PrimaryButton>
           <SecondaryButton variant="outline" onClick={() => navigate("how-to-play")}>Cara Bermain</SecondaryButton>
+          <div className="grid grid-cols-2 gap-3">
+            <SecondaryButton variant="ghost" onClick={openJournal}>Jurnal Petualangan</SecondaryButton>
+            <SecondaryButton variant="ghost" onClick={openSettings}>Pengaturan</SecondaryButton>
+          </div>
         </div>
         <div className="mt-6 flex items-start gap-3 rounded-panel border border-water/20 bg-water-soft p-4 text-left">
           <span aria-hidden="true" className="text-xl">💾</span>
-          <p className="font-body text-sm leading-relaxed text-ink"><strong>Save lokal:</strong> progres disimpan di browser dan perangkat ini. Progres tidak tersinkron ke cloud.</p>
+          <p className="font-body text-sm leading-relaxed text-ink"><strong>Save lokal:</strong> penemuan di jurnal dan preferensi tersimpan di browser ini. Keputusan misi dan penilaian belum dipersistensikan; tidak ada sinkronisasi cloud.</p>
         </div>
       </div>
     </main>

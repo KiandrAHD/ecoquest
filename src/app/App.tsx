@@ -1,9 +1,12 @@
 import { Suspense, lazy } from "react";
+import { AppProviders } from "@/app/AppProviders";
 import { AppHeader } from "@/components/AppHeader";
 import { HowToPlay } from "@/features/learning/HowToPlay";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { MainMenu } from "@/features/menu/MainMenu";
 import { MissionSelect } from "@/features/missions/MissionSelect";
+import { JournalDialog } from "@/features/journal/JournalDialog";
+import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { useAppStore } from "@/stores/appStore";
 
 /**
@@ -51,5 +54,14 @@ export function App() {
     ),
   }[screen];
 
-  return <div className="min-h-screen bg-cream text-ink">{showHeader ? <AppHeader currentScreen={screen} /> : null}{page}</div>;
+  return (
+    <AppProviders>
+      <div className="min-h-screen bg-cream text-ink">
+        {showHeader ? <AppHeader currentScreen={screen} /> : null}
+        {page}
+      </div>
+      <SettingsDialog />
+      <JournalDialog />
+    </AppProviders>
+  );
 }

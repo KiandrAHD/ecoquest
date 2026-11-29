@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Modal } from "@/components/ui/Modal";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { SecondaryButton } from "@/components/ui/SecondaryButton";
+import { Badge } from "@/components/ui/Badge";
+import { EcoMascot } from "@/components/ui/EcoMascot";
+import { MISSIONS } from "@/data/missions";
+import { useAppStore } from "@/stores/appStore";
+import type { DiscoveryEntry, InteractableType } from "@/types";
+
+const TYPE_META: Record<InteractableType, { label: string; icon: string }> = {
+  clue: { label: "Petunjuk", icon: "⌕" },
+  knowledge: { label: "Pengetahuan", icon: "◈" },
+  npc: { label: "Warga", icon: "☺" },
+  community: { label: "Komunitas", icon: "⌂" },
+  eco: { label: "ECO", icon: "❧" },
+};
+
+function formatDiscoveryTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function DiscoveryRow({ entry }: { entry: DiscoveryEntry }) {
+  const meta = TYPE_META[entry.type] ?? TYPE_META.clue;
+  return (
+    <li className="flex items-start gap-3 rounded-control border border-border bg-paper p-3">
+      <span
+        aria-hidden="true"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mint font-display text-lg text-forest"
+      >
+        {meta.icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-body text-sm font-bold text-ink">{entry.label}</p>
+        <p className="font-body text-xs text-muted">
+          {meta.label}
+          {entry.missionId ? " · Misi 01" : ""} · {formatDiscoveryTime(entry.at)}
+        </p>
+      </div>
+      <span className="rounded-badge bg-mint px-2 py-0.5 font-body text-xs font-bold text-forest">Ditemukan</span>
+    </li>
+  );
+}
+
+/**
+ * Adventure journal: a discovery log backed by real exploration state plus an
+ * honest progress/storage summary. It never claims mission completion that the
+ * domain state does not contain.
+ */
+export function JournalDialog() {
+  const open = useAppStore((state) => state.journalOpen);
+  const closeJournal = useAppStore((state) => state.closeJournal);
+  const navigate = useAppStore((state) => state.navigate);
+  const discoveries = useAppStore((state) => state.discoveries);
+  const lastSavedAt = useAppStore((state) => state.lastSavedAt);
+  const resetProgress = useAppStore((state) => state.resetProgress);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+
+  const goToMap = (): void => {
+    closeJournal();
+    navigate("world-map");
+  };
+
+  const savedLabel = lastSavedAt
+    ? `Tersimpan lokal · ${new Date(lastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
+    : "Belum ada penemuan tersimpan";
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={closeJournal}
+        title="Jurnal Petualangan"
+        description="Catatan penemuan dari eksplorasi Nusantara Valley."
+        size="lg"
+        footer={
+          <>
+            <p className="mr-auto font-body text-xs text-muted" aria-live="polite">
+              {savedLabel}
+            </p>
+            {discoveries.length > 0 ? (
+              <SecondaryButton variant="outline" onClick={() => setConfirmingClear(true)}>
+                Hapus jurnal
+              </SecondaryButton>
+            ) : null}
+            <SecondaryButton variant="outline" onClick={closeJournal}>
+              Tutup
+            </SecondaryButton>
+          </>
+        }
+      >
+        <div className="space-y-6">
+          <section aria-labelledby="journal-discoveries-title">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 id="journal-discoveries-title" className="font-display text-lg font-bold text-ink">
+                Log Penemuan
+              </h3>
+              <span className="font-body text-xs font-bold text-muted">{discoveries.length} objek</span>
+            </div>
+
+            {discoveries.length === 0 ? (
+              <div className="mt-3 flex flex-col items-center gap-3 rounded-card border border-dashed border-border bg-cream/60 p-6 text-center sm:flex-row sm:text-left">
+                <EcoMascot size={64} mood="hint" />
+                <div>
+                  <p className="font-body font-bold text-ink">Jurnal masih kosong</p>
+                  <p className="mt-1 font-body text-sm text-muted">
+                    Dekati warga, saluran air, atau papan ECO di dunia misi. Setiap objek yang diperiksa akan
+                    tercatat di sini dan tersimpan lokal.
+                  </p>
+                  <PrimaryButton className="mt-3" size="sm" onClick={goToMap}>
+                    Buka Peta Dunia <span aria-hidden="true">→</span>
+                  </PrimaryButton>
+                </div>
+              </div>
+            ) : (
+              <ul className="mt-3 grid gap-2">
+                {discoveries.map((entry) => (
+                  <DiscoveryRow key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="journal-missions-title">
+            <h3 id="journal-missions-title" className="font-display text-lg font-bold text-ink">
+              Ringkasan Misi
+            </h3>
+            <p className="mt-1 font-body text-xs text-muted">
+              Status ini menunjukkan ketersediaan rancangan misi. Progres penyelesaian misi belum diimplementasikan,
+              jadi tidak ada klaim “selesai”.
+            </p>
+            <ul className="mt-3 grid gap-2">
+              {MISSIONS.map((mission) => (
+                <li
+                  key={mission.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-paper p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-body text-xs font-bold text-muted">MISI 0{mission.number}</p>
+                    <p className="font-body text-sm font-bold text-ink">{mission.titleIndonesia}</p>
+                  </div>
+                  <Badge status={mission.status === "active" ? "active" : mission.status} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={confirmingClear}
+        title="Hapus seluruh jurnal?"
+        body="Semua catatan penemuan akan dihapus dari perangkat ini."
+        warning="Tindakan ini tidak dapat dibatalkan. Pengaturan aplikasi tidak terpengaruh."
+        confirmLabel="Ya, hapus jurnal"
+        tone="danger"
+        onConfirm={() => {
+          resetProgress();
+          setConfirmingClear(false);
+        }}
+        onCancel={() => setConfirmingClear(false)}
+      />
+    </>
+  );
+}

@@ -1,8 +1,9 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 interface SecondaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "ghost" | "outline";
   size?: "md" | "lg" | "sm";
+  ref?: Ref<HTMLButtonElement>;
 }
 
 const SIZES = {
@@ -18,6 +19,7 @@ export function SecondaryButton({
   size = "md",
   className = "",
   disabled,
+  ref,
   ...props
 }: SecondaryButtonProps) {
   const base = `inline-flex select-none items-center justify-center gap-2 font-body font-semibold transition-all duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-50 ${SIZES[size]}`;
@@ -27,7 +29,7 @@ export function SecondaryButton({
       : "border border-border bg-paper text-ink hover:border-forest/40 hover:bg-mint active:translate-y-[1px]";
 
   return (
-    <button className={`${base} ${styles} ${className}`} disabled={disabled} {...props}>
+    <button ref={ref} className={`${base} ${styles} ${className}`} disabled={disabled} {...props}>
       {children}
     </button>
   );
