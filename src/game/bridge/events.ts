@@ -45,6 +45,10 @@ export const GAME_EVENTS = {
   REQUEST_INTERACT: "REQUEST_INTERACT",
   /** React -> Phaser: walk to a specific hotspot (mission list shortcut). */
   FOCUS_HOTSPOT: "FOCUS_HOTSPOT",
+  /** React -> Phaser: apply user preferences (prompts, camera, motion, fonts). */
+  SET_WORLD_PREFS: "SET_WORLD_PREFS",
+  /** React -> Phaser: restart the active mission world. */
+  RESTART_MISSION: "RESTART_MISSION",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -108,6 +112,8 @@ export interface MapZoomPayload {
 export interface MissionSceneReadyPayload {
   missionId: MissionId;
   districtId: DistrictId;
+  /** Number of interactable objectives in the scene (drives the HUD denominator). */
+  objectiveTotal?: number;
 }
 
 export interface PlayerInputPayload {
@@ -119,6 +125,26 @@ export interface PlayerInputPayload {
 
 export interface FocusHotspotPayload {
   objectId: string;
+}
+
+/**
+ * Preferences the Phaser layer must honour to stay consistent with the React
+ * settings UI. Sent whenever the relevant preferences change and re-sent on
+ * GAME_READY/MAP_READY, because a scene may mount after the first push.
+ */
+export interface WorldPreferencesPayload {
+  /** Show the in-world "E ·" interaction chip. */
+  interactionPrompts: boolean;
+  /** Camera follows the player instead of staying fixed. */
+  cameraFollow: boolean;
+  /** Disable decorative motion inside the scene. */
+  reducedMotion: boolean;
+  /** CSS font stack for body/label text. */
+  bodyFont: string;
+  /** CSS font stack for headings. */
+  displayFont: string;
+  /** Multiplier applied to in-canvas font sizes. */
+  fontScale: number;
 }
 
 export interface EmptyPayload {
@@ -149,4 +175,6 @@ export interface GameEventMap {
   PLAYER_INPUT: PlayerInputPayload;
   REQUEST_INTERACT: EmptyPayload;
   FOCUS_HOTSPOT: FocusHotspotPayload;
+  SET_WORLD_PREFS: WorldPreferencesPayload;
+  RESTART_MISSION: EmptyPayload;
 }

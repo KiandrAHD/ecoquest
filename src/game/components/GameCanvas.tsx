@@ -5,6 +5,7 @@ import { createGame } from "@/game/config/gameConfig";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import type { GameKind } from "@/game/config/sceneKeys";
 
 interface GameCanvasProps {
@@ -62,6 +63,9 @@ export function GameCanvas({
   const recordGameEvent = useAppStore((state) => state.recordGameEvent);
   const recordVisit = useAppStore((state) => state.recordVisit);
   const selectDistrict = useAppStore((state) => state.selectDistrict);
+  const setObjectiveTotal = useAppStore((state) => state.setObjectiveTotal);
+  const touchControls = useSettingsStore((state) => state.touchControls);
+  const largerControls = useSettingsStore((state) => state.largerControls);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -81,8 +85,16 @@ export function GameCanvas({
       setGameStatus("error", payload.message);
       setFailure(payload.message);
     });
+    const offMissionReady = gameBridge.on(GAME_EVENTS.MISSION_SCENE_READY, (payload) => {
+      if (typeof payload.objectiveTotal === "number") setObjectiveTotal(payload.objectiveTotal);
+    });
     const offInteracted = gameBridge.on(GAME_EVENTS.PLAYER_INTERACTED, (payload) => {
-      recordVisit(payload.objectId);
+      recordVisit(payload.objectId, {
+        label: payload.label,
+        type: payload.objectType,
+        missionId: payload.missionId,
+      });
+      setObjectiveTotal(payload.progress.total);
       recordGameEvent(
         `PLAYER_INTERACTED — ${payload.label} (${payload.progress.visited}/${payload.progress.total})`,
       );
@@ -116,6 +128,7 @@ export function GameCanvas({
       offReady();
       offMapReady();
       offError();
+      offMissionReady();
       offInteracted();
       offLearning();
       offDistrict();
@@ -127,7 +140,7 @@ export function GameCanvas({
         if (window.__ECOQUEST_GAME__ === game) window.__ECOQUEST_GAME__ = undefined;
       }
     };
-  }, [kind, openPanel, recordGameEvent, recordVisit, selectDistrict, setGameStatus]);
+  }, [kind, openPanel, recordGameEvent, recordVisit, selectDistrict, setGameStatus, setObjectiveTotal]);
 
   // --- fullscreen --------------------------------------------------------
 
@@ -202,7 +215,7 @@ export function GameCanvas({
   }, []);
 
   const padButton =
-    "pointer-events-auto grid h-12 w-12 select-none touch-none place-items-center rounded-full border border-white/40 bg-ink/60 text-lg font-bold text-white backdrop-blur-sm active:bg-ink/80";
+    `pointer-events-auto grid ${largerControls ? "h-14 w-14" : "h-12 w-12"} select-none touch-none place-items-center rounded-full border border-white/40 bg-ink/60 text-lg font-bold text-white backdrop-blur-sm active:bg-ink/80`;
 
   return (
     <div ref={wrapperRef} className={`relative ${className ?? ""}`}>
@@ -228,8 +241,8 @@ export function GameCanvas({
           </svg>
         </button>
       ) : null}
-      {showControls ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 p-4 [@media(pointer:fine)]:hidden">
+      {showControls && touchControls !== "never" ? (
+        <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 p-4 ${touchControls === "auto" ? "[@media(pointer:fine)]:hidden" : ""}`}>
           <div className="grid grid-cols-3 grid-rows-3 gap-1">
             <button type="button" aria-label="Gerak ke atas" className={`${padButton} col-start-2 row-start-1`} onPointerDown={setDirection("up", true)} onPointerUp={setDirection("up", false)} onPointerLeave={setDirection("up", false)} onPointerCancel={setDirection("up", false)}>▲</button>
             <button type="button" aria-label="Gerak ke kiri" className={`${padButton} col-start-1 row-start-2`} onPointerDown={setDirection("left", true)} onPointerUp={setDirection("left", false)} onPointerLeave={setDirection("left", false)} onPointerCancel={setDirection("left", false)}>◀</button>

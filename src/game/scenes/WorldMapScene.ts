@@ -76,6 +76,8 @@ export class WorldMapScene extends Phaser.Scene {
   private zoomAnchorWorld: { x: number; y: number } | null = null;
   private fitCenter: { x: number; y: number } | null = null;
   private isFittedView = true;
+  private bodyFont = "Nunito, sans-serif";
+  private userFontScale = 1;
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD_MAP });
@@ -221,8 +223,8 @@ export class WorldMapScene extends Phaser.Scene {
 
       const label = this.add
         .text(anchor.x, this.labelY(anchor), anchor.name, {
-          fontFamily: "Nunito, sans-serif",
-          fontSize: "17px",
+          fontFamily: this.bodyFont,
+          fontSize: `${Math.round(17 * this.userFontScale)}px`,
           fontStyle: "bold",
           color: "#20302b",
         })
@@ -559,7 +561,20 @@ export class WorldMapScene extends Phaser.Scene {
         this.zoomAnchorScreen = null;
         this.zoomAnchorWorld = null;
         this.setCameraZoom(1, false);
-        this.focusCamera(this.fitCenter ?? this.getFocusedPoint(this.selectedId), true);
+        this.focusCamera(this.fitCenter ?? this.getFocusedPoint(this.selectedId), !this.reducedMotion);
+      }),
+      gameBridge.on(GAME_EVENTS.SET_WORLD_PREFS, (payload) => {
+        this.reducedMotion = payload.reducedMotion;
+        this.bodyFont = payload.bodyFont;
+        this.userFontScale = payload.fontScale;
+        for (const district of this.districts) {
+          district.label.setFontFamily(this.bodyFont).setFontSize(
+            district.anchor.id === this.selectedId
+              ? Math.round(18 * this.userFontScale)
+              : Math.round(17 * this.userFontScale),
+          );
+          this.paintLabel(district);
+        }
       }),
     );
 

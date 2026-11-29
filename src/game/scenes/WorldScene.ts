@@ -58,6 +58,11 @@ export class WorldScene extends Phaser.Scene {
   private paused = false;
   private cleanupFns: Array<() => void> = [];
   private reducedMotion = false;
+  private showInteractionPrompts = true;
+  private cameraFollowEnabled = true;
+  private bodyFont = "Nunito, sans-serif";
+  private displayFont = "Baloo 2, sans-serif";
+  private userFontScale = 1;
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD });
@@ -88,6 +93,7 @@ export class WorldScene extends Phaser.Scene {
     gameBridge.emit(GAME_EVENTS.MISSION_SCENE_READY, {
       missionId: MISSION_ID,
       districtId: "river",
+      objectiveTotal: this.village?.hotspots.length,
     });
     gameBridge.emit(GAME_EVENTS.GAME_READY, { sceneKey: SCENE_KEYS.WORLD });
 
@@ -175,8 +181,8 @@ export class WorldScene extends Phaser.Scene {
     this.promptChip = this.add.graphics().setDepth(9000).setVisible(false);
     this.promptText = this.add
       .text(0, 0, "", {
-        fontFamily: "Nunito, sans-serif",
-        fontSize: "13px",
+        fontFamily: this.bodyFont,
+        fontSize: `${Math.round(13 * this.userFontScale)}px`,
         fontStyle: "bold",
         color: "#20302b",
       })
@@ -188,8 +194,8 @@ export class WorldScene extends Phaser.Scene {
   private createHud(): void {
     this.hintText = this.add
       .text(14, this.scale.height - 26, "WASD / panah · E interaksi", {
-        fontFamily: "Nunito, sans-serif",
-        fontSize: "13px",
+        fontFamily: this.bodyFont,
+        fontSize: `${Math.round(13 * this.userFontScale)}px`,
         color: "#164a32",
         backgroundColor: "rgba(255,255,251,0.86)",
         padding: { x: 10, y: 6 },
@@ -200,8 +206,8 @@ export class WorldScene extends Phaser.Scene {
     const overlay = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x164a32, 0.42).setOrigin(0);
     const label = this.add
       .text(this.scale.width / 2, this.scale.height / 2, "Jeda — dunia dihentikan", {
-        fontFamily: "Baloo 2, sans-serif",
-        fontSize: "26px",
+        fontFamily: this.displayFont,
+        fontSize: `${Math.round(26 * this.userFontScale)}px`,
         color: "#fffffb",
       })
       .setOrigin(0.5);
@@ -231,10 +237,17 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, VILLAGE_SIZE.width, VILLAGE_SIZE.height);
     cam.setZoom(this.computeZoom());
-    if (this.player) {
+    this.applyCameraFollow();
+  }
+
+  private applyCameraFollow(): void {
+    const cam = this.cameras.main;
+    if (this.cameraFollowEnabled && this.player) {
       cam.startFollow(this.player, true, 0.1, 0.1);
       cam.setFollowOffset(0, 46);
+      return;
     }
+    cam.stopFollow();
   }
 
   private computeZoom(): number {
@@ -364,7 +377,7 @@ export class WorldScene extends Phaser.Scene {
 
   private updatePrompt(): void {
     if (!this.promptChip || !this.promptText) return;
-    if (!this.hovered || this.paused) {
+    if (!this.hovered || this.paused || !this.showInteractionPrompts) {
       this.promptChip.setVisible(false);
       this.promptText.setVisible(false);
       return;
@@ -481,6 +494,20 @@ export class WorldScene extends Phaser.Scene {
       gameBridge.on(GAME_EVENTS.SET_GAME_STATE, (payload) => {
         if (typeof payload.paused === "boolean") this.setPaused(payload.paused);
       }),
+      gameBridge.on(GAME_EVENTS.SET_WORLD_PREFS, (payload) => {
+        this.showInteractionPrompts = payload.interactionPrompts;
+        this.cameraFollowEnabled = payload.cameraFollow;
+        this.reducedMotion = payload.reducedMotion;
+        this.bodyFont = payload.bodyFont;
+        this.displayFont = payload.displayFont;
+        this.userFontScale = payload.fontScale;
+        this.promptText?.setFontFamily(this.bodyFont).setFontSize(`${Math.round(13 * this.userFontScale)}px`);
+        this.hintText?.setFontFamily(this.bodyFont).setFontSize(`${Math.round(13 * this.userFontScale)}px`);
+        const pauseLabel = this.pauseOverlay?.list[1] as Phaser.GameObjects.Text | undefined;
+        pauseLabel?.setFontFamily(this.displayFont).setFontSize(`${Math.round(26 * this.userFontScale)}px`);
+        this.applyCameraFollow();
+      }),
+      gameBridge.on(GAME_EVENTS.RESTART_MISSION, () => this.scene.restart()),
       gameBridge.on(GAME_EVENTS.PLAYER_INPUT, (payload) => {
         this.touchInput = {
           up: Boolean(payload.up),
