@@ -94,7 +94,43 @@ export interface DecisionDefinition {
 export interface MissionCompletionRequirements {
   learningIds?: string[];
   decisionIds?: string[];
+  miniGame?: boolean;
   reflection?: boolean;
+}
+
+/** Persistent outcome of the mission mini-game assessment. */
+export interface MiniGameProgress {
+  attempts: number;
+  bestScore: number;
+  passed: boolean;
+}
+
+export const EMPTY_MINI_GAME: MiniGameProgress = { attempts: 0, bestScore: 0, passed: false };
+
+/** One answer choice inside a mini-game question. */
+export interface MiniGameOption {
+  id: string;
+  label: string;
+}
+
+/** Declarative, deterministic matching question (data-owned answers). */
+export interface MiniGameQuestion {
+  id: string;
+  prompt: string;
+  options: MiniGameOption[];
+  correctOptionId: string;
+  explanation: string;
+}
+
+/** A mission's authored mini-game assessment. */
+export interface MiniGameDefinition {
+  id: string;
+  missionId: MissionId;
+  title: string;
+  instructions: string;
+  /** Minimum score (0-100) required to pass. */
+  passThreshold: number;
+  questions: MiniGameQuestion[];
 }
 
 /** Static, testable definition of a mission. Stable IDs. */
@@ -160,6 +196,7 @@ export interface GameDomainState {
   city: CityState;
   progression: ProgressionState;
   learning: LearningProgress;
+  miniGames: Partial<Record<MissionId, MiniGameProgress>>;
   reflections: ReflectionEntry[];
   decisionHistory: DecisionHistoryEntry[];
   missionCompletions: MissionCompletionRecord[];

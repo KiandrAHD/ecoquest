@@ -149,6 +149,7 @@ const ENERGY_DECISIONS: DecisionDefinition[] = defineDecisions([
 const RIVER_COMPLETION = {
   learningIds: ["clue-drain", "clue-waste", "knowledge-eco"],
   decisionIds: RIVER_DECISIONS.map((decision) => decision.id),
+  miniGame: true,
   reflection: true,
 };
 
@@ -170,6 +171,7 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     completionRequirements: {
       learningIds: ["market-sorting", "market-organic"],
       decisionIds: MARKET_DECISIONS.map((decision) => decision.id),
+      miniGame: true,
       reflection: true,
     },
     unlocks: "power-the-future",
@@ -182,6 +184,7 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     completionRequirements: {
       learningIds: ["energy-grid", "energy-solar"],
       decisionIds: ENERGY_DECISIONS.map((decision) => decision.id),
+      miniGame: true,
       reflection: true,
     },
   },

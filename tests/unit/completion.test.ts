@@ -135,6 +135,11 @@ describe("gameStore exact-once completion and reward", () => {
     }
     const decision = defRiver.decisions[0];
     useGameStore.getState().applyDecision(decision.id);
+    useGameStore.getState().submitMiniGame("save-our-river", {
+      "river-q1": "river-q1-a",
+      "river-q2": "river-q2-b",
+      "river-q3": "river-q3-c",
+    });
     useGameStore.getState().addReflection("Refleksi misi sungai", "save-our-river");
   }
 

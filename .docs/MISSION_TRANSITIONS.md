@@ -22,7 +22,7 @@ Location: `src/engine/mission.ts`.
 | `completeObjective` | → `completed` when current is `in-progress` |
 | `resetMissionProgress` | non-completed mission back to active objectives; completed untouched |
 | `isMissionComplete` | legacy: every required objective `completed` |
-| `evaluateMissionCompletion` | full gate: required objectives + learning + decision + reflection; returns missing requirements and `nextMissionId` |
+| `evaluateMissionCompletion` | full gate: required objectives + learning + decision + mini-game + reflection; returns missing requirements and `nextMissionId` |
 | `finalizeMission` | completes and unlocks `unlocks` when still `locked`; uses full evaluation when given learning/reflections |
 | `summarizeInspection` | `inspected`, `completed`, `total` |
 
@@ -34,6 +34,7 @@ Declared per mission in `src/data/missionDefinitions.ts` via `completionRequirem
 
 - `learningIds`: learning content that must be in `learning.completedIds`;
 - `decisionIds`: at least one applied decision from this list (mission-scoped `appliedDecisionIds`);
+- `miniGame`: `true` requires `miniGames[missionId].passed` from a passed assessment;
 - `reflection`: a `reflections` entry for the mission.
 
 Optional objectives never block completion.
@@ -43,7 +44,7 @@ Optional objectives never block completion.
 `settleMissionCompletion(state)` runs on every autosave (`src/stores/gameStore.ts`):
 
 1. For each mission definition in order, skip `completed` missions.
-2. Run `evaluateMissionCompletion` with the draft learning and reflections.
+2. Run `evaluateMissionCompletion` with the draft learning, mini-game progress, and reflections.
 3. If complete, `finalizeMission` completes it and unlocks the next mission.
 4. If no ledger record exists, append `MissionCompletionRecord { missionId, completedAt, rewardGranted: true }` and add `MISSION_COMPLETE_REWARD` (60) once.
 

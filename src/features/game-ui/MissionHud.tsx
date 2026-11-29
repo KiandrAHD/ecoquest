@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, ScaleIcon, SettingsIcon } from "@/components/ui/Icons";
+import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, QuizIcon, ScaleIcon, SettingsIcon } from "@/components/ui/Icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { summarizeInspection } from "@/engine/mission";
 import { getMissionDefinition } from "@/data/missionDefinitions";
@@ -24,6 +24,10 @@ interface MissionHudProps {
   onOpenJournal?: () => void;
   /** Open the city decision panel from the HUD (normal and fullscreen). */
   onOpenDecision?: () => void;
+  /** Open the mission mini-game from the HUD (normal and fullscreen). */
+  onOpenMiniGame?: () => void;
+  miniGameOpen?: boolean;
+  miniGamePassed?: boolean;
   /** Active state for the decision button while the panel is open. */
   decisionOpen?: boolean;
   paused: boolean;
@@ -55,6 +59,9 @@ export function MissionHud({
   controllerVisible = false,
   onOpenJournal,
   onOpenDecision,
+  onOpenMiniGame,
+  miniGameOpen = false,
+  miniGamePassed = false,
   decisionOpen = false,
 }: MissionHudProps) {
   const [expanded, setExpanded] = useState(true);
@@ -159,6 +166,18 @@ export function MissionHud({
             onClick={onOpenDecision}
           >
             <ScaleIcon />
+          </button>
+        ) : null}
+        {onOpenMiniGame ? (
+          <button
+            type="button"
+            className={`${HUD_BUTTON} ${miniGameOpen ? "bg-mint" : ""} ${miniGamePassed ? "ring-2 ring-leaf" : ""}`}
+            aria-label={miniGamePassed ? "Mini-game (lulus)" : "Mini-game pembelajaran"}
+            aria-pressed={miniGameOpen}
+            title={miniGamePassed ? "Mini-game (lulus)" : "Mini-game"}
+            onClick={onOpenMiniGame}
+          >
+            <QuizIcon />
           </button>
         ) : null}
         {onOpenJournal ? (

@@ -14,6 +14,7 @@ import { summarizeInspection } from "@/engine/mission";
 import { DISTRICTS } from "@/data/districts";
 import { LearningPanel, DialoguePanel } from "@/features/learning/LearningPanel";
 import { DecisionPanel } from "@/features/decisions/DecisionPanel";
+import { MiniGamePanel } from "@/features/assessment/MiniGamePanel";
 import { ExpeditionDashboard } from "@/features/game-ui/ExpeditionDashboard";
 import { GameplayStage } from "@/features/game-ui/GameplayStage";
 import { toggleStageFullscreen, useFullscreenStage } from "@/features/game-ui/fullscreenStage";
@@ -61,14 +62,17 @@ export function GamePrototype() {
   const objectives = useGameStore((state) => state.progression.missions[mission.id]?.objectives);
   const missionStatus = useGameStore((state) => state.progression.missions[mission.id]?.status);
   const decisionCount = useGameStore((state) => state.progression.missions[mission.id]?.appliedDecisionIds.length ?? 0);
-  const touchControls = useSettingsStore((state) => state.touchControls);
+  const miniGamePassed = useGameStore((s) => s.miniGames[mission.id]?.passed ?? false);
   const showTutorialHints = useSettingsStore((state) => state.showTutorialHints);
   const showInteractionPrompts = useSettingsStore((state) => state.showInteractionPrompts);
   const keyboardHints = useSettingsStore((state) => state.keyboardHints);
+  const touchControls = useSettingsStore((state) => state.touchControls);
   const [controllerVisible, setControllerVisible] = useState(
     () => touchControls !== "never" && (touchControls === "always" || prefersCoarsePointer()),
   );
   const [prevTouchMode, setPrevTouchMode] = useState(touchControls);
+  // True while a completion/intro/finale surface is up; keeps the pause menu hidden.
+  const [transitionActive, setTransitionActive] = useState(false);
 
   // Adjust-stating-during-render: the settings choice re-seeds visibility.
   if (touchControls !== prevTouchMode) {
@@ -109,6 +113,7 @@ export function GamePrototype() {
   // reads them without the simulation running behind the overlay.
   const handleTransitionActive = useCallback(
     (active: boolean) => {
+      setTransitionActive(active);
       setPaused(active);
       gameBridge.emit(active ? GAME_EVENTS.PAUSE_GAME : GAME_EVENTS.RESUME_GAME, {
         reason: "mission-transition",
@@ -195,7 +200,9 @@ export function GamePrototype() {
               controllerVisible={controllerVisible}
               onOpenJournal={openJournal}
               onOpenDecision={() => openPanel("decision")}
-              decisionOpen={activePanel === "decision"}
+              onOpenMiniGame={() => openPanel("minigame")}
+              miniGameOpen={activePanel === "minigame"}
+              miniGamePassed={miniGamePassed}
             />
             <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-end justify-between gap-3">
               <VirtualController visible={touchVisible} compact={isFullscreen} disabled={paused} />
@@ -204,10 +211,11 @@ export function GamePrototype() {
             <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-24">
               <InteractionPrompt target={interactTarget} paused={paused} />
             </div>
-            <PauseMenu open={paused && !settingsOpen && !journalOpen && !activePanel} visited={visited} total={objectiveTotalCount} onResume={resume} onRestart={restartMission} onExit={exitMission} />
+            <PauseMenu open={paused && !transitionActive && !settingsOpen && !journalOpen && !activePanel} visited={visited} total={objectiveTotalCount} onResume={resume} onRestart={restartMission} onExit={exitMission} />
             <LearningPanel />
             <DialoguePanel />
             <DecisionPanel />
+            <MiniGamePanel />
             <MissionTransitionOverlay
               missionId={mission.id}
               onStartMission={startNextMission}

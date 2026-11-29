@@ -1,4 +1,5 @@
 import type {
+  GameDomainState,
   LearningProgress,
   MissionDefinition,
   MissionLifecycle,
@@ -157,6 +158,7 @@ export function evaluateMissionCompletion(
   definition: MissionDefinition,
   learning: LearningProgress,
   reflections: ReflectionEntry[],
+  miniGames?: GameDomainState["miniGames"],
 ): MissionCompletionEvaluation {
   const missingRequirements: string[] = [];
   const learningDone = new Set(learning.completedIds);
@@ -185,6 +187,11 @@ export function evaluateMissionCompletion(
     missingRequirements.push("Terapkan setidaknya satu keputusan kota yang valid.");
   }
 
+  const needsMiniGame = definition.completionRequirements?.miniGame === true;
+  if (needsMiniGame && miniGames && miniGames[mission.missionId]?.passed !== true) {
+    missingRequirements.push("Selesaikan mini-game pembelajaran misi ini.");
+  }
+
   const needsReflection = definition.completionRequirements?.reflection !== false;
   const hasReflection = !needsReflection || reflections.some((entry) => entry.missionId === mission.missionId);
   if (!hasReflection) {
@@ -201,6 +208,7 @@ export function evaluateMissionCompletion(
 export interface MissionFinalizationContext {
   learning: LearningProgress;
   reflections: ReflectionEntry[];
+  miniGames?: GameDomainState["miniGames"];
 }
 
 /** Completes a mission and unlocks the next one in the GDD chain. */
@@ -225,7 +233,13 @@ export function finalizeMission(
     }
     return { missions };
   }
-  const evaluation = evaluateMissionCompletion(current, definition, context.learning, context.reflections);
+  const evaluation = evaluateMissionCompletion(
+    current,
+    definition,
+    context.learning,
+    context.reflections,
+    context.miniGames,
+  );
   if (!evaluation.completed) return progression;
 
   const missions: Record<MissionId, MissionProgress> = { ...progression.missions };

@@ -62,7 +62,24 @@ export function JournalDialog() {
   const progression = useGameStore((state) => state.progression);
   const gameLastSavedAt = useGameStore((state) => state.lastSavedAt);
   const decisionHistory = useGameStore((state) => state.decisionHistory);
+  const reflections = useGameStore((state) => state.reflections);
+  const addReflection = useGameStore((state) => state.addReflection);
+  const selectedMissionId = useAppStore((state) => state.selectedMissionId);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [reflectionText, setReflectionText] = useState("");
+
+  const activeMissionId =
+    selectedMissionId ??
+    (Object.values(progression.missions).find((mission) => mission.status === "in-progress")?.missionId ?? null);
+  const missionReflections = activeMissionId
+    ? reflections.filter((entry) => entry.missionId === activeMissionId)
+    : [];
+
+  const submitReflection = (): void => {
+    if (!activeMissionId) return;
+    addReflection(reflectionText, activeMissionId);
+    setReflectionText("");
+  };
 
   const goToMap = (): void => {
     closeJournal();
@@ -178,6 +195,48 @@ export function JournalDialog() {
                 ))}
               </ul>
             )}
+          </section>
+
+          <section aria-labelledby="journal-reflection-title">
+            <h3 id="journal-reflection-title" className="font-display text-lg font-bold text-ink">
+              Refleksi Misi
+            </h3>
+            <p className="mt-1 font-body text-xs text-muted">
+              Tulis apa yang kamu pelajari dari misi ini. Refleksi adalah salah satu syarat menyelesaikan misi.
+            </p>
+            {missionReflections.length > 0 ? (
+              <ul className="mt-3 grid gap-2">
+                {missionReflections.map((entry) => (
+                  <li key={entry.id} className="rounded-control border border-border bg-paper p-3">
+                    <p className="font-body text-sm text-ink">{entry.text}</p>
+                    <p className="mt-1 font-body text-xs text-muted">{formatDiscoveryTime(entry.createdAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 font-body text-sm text-muted">Belum ada refleksi untuk misi ini.</p>
+            )}
+            <label htmlFor="journal-reflection-input" className="mt-3 block font-body text-xs font-bold text-ink">
+              Tulis refleksi
+            </label>
+            <textarea
+              id="journal-reflection-input"
+              value={reflectionText}
+              onChange={(event) => setReflectionText(event.target.value)}
+              rows={3}
+              disabled={!activeMissionId}
+              placeholder="Contoh: Aku belajar bahwa mencegah sampah masuk sungai lebih efektif daripada hanya membersihkannya."
+              className="mt-1 w-full rounded-control border border-border bg-paper px-3 py-2 font-body text-sm text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
+            />
+            <div className="mt-2 flex justify-end">
+              <PrimaryButton
+                size="sm"
+                onClick={submitReflection}
+                disabled={!activeMissionId || reflectionText.trim().length === 0}
+              >
+                Simpan Refleksi
+              </PrimaryButton>
+            </div>
           </section>
         </div>
       </Modal>

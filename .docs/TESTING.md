@@ -10,7 +10,8 @@ ECOQUEST memisahkan tes pure domain, store/persistence, React overlay, dan brows
 - `tests/unit/questRoute.test.ts` — planner path, obstacle, unreachable, missing hotspot, simplifikasi waypoint.
 - `tests/unit/worldEffects.test.ts` — anchor validation, registry idempotensi, hydration, permanent effect.
 - `tests/unit/missionWorldRegistry.test.ts` — routing tiga mission ke River, Market, Energy; objective hotspot ID.
-- `tests/unit/completion.test.ts` — evaluator objective/learning/decision/reflection, Mission 03 tanpa next mission, reward/unlock exactly-once, save migration.
+- `tests/unit/completion.test.ts` — evaluator objective/learning/decision/mini-game/reflection, Mission 03 tanpa next mission, reward/unlock exactly-once, save migration.
+- Mini-game engine (`src/engine/miniGame.ts`) — deterministic score, pass threshold, unanswered answers, best-score merge. Browser QA wajib: buka mini-game tiap misi, jawab benar/salah, reload, cek pass dan best score tersimpan.
 - `tests/integration/decisionPanel.test.tsx` — panel, fullscreen portal, preview/confirm/apply, pause/resume.
 - `tests/integration/gameCanvas.test.tsx` — Phaser lifecycle factory mock.
 

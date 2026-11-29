@@ -42,6 +42,15 @@ export function JournalIcon(props: IconProps) {
   );
 }
 
+export function QuizIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </Svg>
+  );
+}
+
 export function MusicIcon({ muted, ...props }: IconProps & { muted?: boolean }) {
   return (
     <Svg {...props}>

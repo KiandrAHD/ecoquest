@@ -23,12 +23,13 @@ import { createInitialProgression } from "@/engine/mission";
  * migration can branch on `version`.
  */
 export const GAME_SAVE_KEY = "ecoquest.save.v1";
-export const GAME_SAVE_VERSION = 2;
+export const GAME_SAVE_VERSION = 3;
 
 /**
  * Migrasi v1 -> v2: `worldState` ditambahkan untuk konsekuensi lingkungan.
- * Save v1 tetap valid: `normalizeGameSave` mengisi `worldState` default ketika
- * field tidak ada, jadi pemain lama tidak kehilangan progres.
+ * Migrasi v2 -> v3: `miniGames` ditambahkan untuk skor/passing assessment.
+ * Save lama tetap valid: `normalizeGameSave` mengisi field baru dengan state
+ * aman ketika field tidak ada, jadi pemain lama tidak kehilangan progres.
  */
 
 export interface StoredGameSave {
@@ -52,6 +53,7 @@ export function createDefaultDomainState(): GameDomainState {
     city: { indicators, appliedDecisionIds: [] },
     progression: createInitialProgression(),
     learning: { completedIds: [] },
+    miniGames: {},
     reflections: [],
     decisionHistory: [],
     missionCompletions: [],
@@ -93,6 +95,21 @@ function normalizeIndicatorsInput(raw: unknown, fallback: CityIndicators): CityI
 function normalizeLearning(raw: unknown): LearningProgress {
   if (!isRecord(raw)) return { completedIds: [] };
   return { completedIds: pickStringArray(raw.completedIds) };
+}
+
+function normalizeMiniGames(raw: unknown): GameDomainState["miniGames"] {
+  if (!isRecord(raw)) return {};
+  const result: GameDomainState["miniGames"] = {};
+  for (const id of MISSION_IDS) {
+    const entry = isRecord(raw[id]) ? raw[id] : null;
+    if (!entry) continue;
+    result[id] = {
+      attempts: Math.max(0, Math.floor(pickNumber(entry.attempts, 0))),
+      bestScore: Math.max(0, Math.min(100, pickNumber(entry.bestScore, 0))),
+      passed: entry.passed === true,
+    };
+  }
+  return result;
 }
 
 /** Normalisasi world state lama: field baru aman ditambahkan tanpa merusak save. */
@@ -226,6 +243,7 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
     },
     progression,
     learning: normalizeLearning(source.learning),
+    miniGames: normalizeMiniGames(source.miniGames),
     reflections: normalizeReflections(source.reflections),
     decisionHistory: normalizeDecisionHistory(source.decisionHistory),
     missionCompletions: normalizeMissionCompletions(source.missionCompletions, progression, completionTimestamp),

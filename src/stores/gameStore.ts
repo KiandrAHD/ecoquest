@@ -18,6 +18,13 @@ import {
 } from "@/engine/mission";
 import { applyDecision as simulateDecision, validateDecision } from "@/engine/simulation";
 import {
+  evaluateMiniGame,
+  mergeMiniGameProgress,
+  type MiniGameAnswers,
+  type MiniGameResult,
+} from "@/engine/miniGame";
+import { getMiniGameDefinition } from "@/data/miniGameDefinitions";
+import {
   findMissionByDecision,
   findMissionByObjective,
   getDecisionDefinition,
@@ -57,6 +64,8 @@ export interface GameStoreState extends GameDomainState {
   /** Validates without mutating: budget, duplicates, and objective prerequisites. */
   previewDecision: (decisionId: string) => DecisionResult | null;
   applyDecision: (decisionId: string) => DecisionResult | null;
+  /** Evaluates the mission mini-game and persists attempts/best score/pass. */
+  submitMiniGame: (missionId: MissionId, answers: MiniGameAnswers) => MiniGameResult | null;
   addReflection: (text: string, missionId: MissionId | null) => void;
 }
 
@@ -87,12 +96,19 @@ function settleMissionCompletion(state: GameDomainState): GameDomainState {
   for (const definition of MISSION_DEFINITIONS) {
     const mission = getMissionProgress(progression, definition.id);
     if (!mission || mission.status === "completed") continue;
-    const evaluation = evaluateMissionCompletion(mission, definition, state.learning, state.reflections);
+    const evaluation = evaluateMissionCompletion(
+      mission,
+      definition,
+      state.learning,
+      state.reflections,
+      state.miniGames,
+    );
     if (!evaluation.completed) continue;
 
     progression = finalizeMission(progression, definition.id, {
       learning: state.learning,
       reflections: state.reflections,
+      miniGames: state.miniGames,
     });
     changed = true;
 
@@ -127,6 +143,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       city: partial.city ?? current.city,
       progression: partial.progression ?? current.progression,
       learning: partial.learning ?? current.learning,
+      miniGames: partial.miniGames ?? current.miniGames,
       reflections: partial.reflections ?? current.reflections,
       decisionHistory: partial.decisionHistory ?? current.decisionHistory,
       missionCompletions: partial.missionCompletions ?? current.missionCompletions,
@@ -139,6 +156,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       city: state.city,
       progression: state.progression,
       learning: state.learning,
+      miniGames: state.miniGames,
       reflections: state.reflections,
       decisionHistory: state.decisionHistory,
       missionCompletions: state.missionCompletions,
@@ -172,13 +190,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set((state) => autosave({ progression: withMission(state.progression, missionId, startMission) })),
 
     resetMission: (missionId) =>
-      set((state) =>
-        autosave({
+      set((state) => {
+        const miniGames = { ...state.miniGames };
+        delete miniGames[missionId];
+        return autosave({
           progression: withMission(state.progression, missionId, resetMissionProgress),
-          // Replay: konsekuensi global permanen tetap ada, efek sementara dibersihkan.
+          // Replay: mini-game harus diselesaikan ulang, konsekuensi global permanen tetap.
+          miniGames,
           worldState: retainPermanentWorldEffects(state.worldState),
-        }),
-      ),
+        });
+      }),
 
     recordDiscovery: (objectId) =>
       set((state) => {
@@ -269,6 +290,22 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         }),
       );
       return outcome.result;
+    },
+
+    submitMiniGame: (missionId, answers) => {
+      const definition = getMiniGameDefinition(missionId);
+      if (!definition) return null;
+      const result = evaluateMiniGame(definition, answers);
+      set((state) => {
+        const previous = state.miniGames[missionId];
+        return autosave({
+          miniGames: {
+            ...state.miniGames,
+            [missionId]: mergeMiniGameProgress(previous, result),
+          },
+        });
+      });
+      return result;
     },
 
     addReflection: (text, missionId) => {
