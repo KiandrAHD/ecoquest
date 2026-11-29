@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, QuizIcon, ScaleIcon, SettingsIcon } from "@/components/ui/Icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { summarizeInspection } from "@/engine/mission";
@@ -30,6 +30,8 @@ interface MissionHudProps {
   miniGamePassed?: boolean;
   /** Active state for the decision button while the panel is open. */
   decisionOpen?: boolean;
+  /** Quest guidance slot, stacked under mission identity so it never covers controls. */
+  guide?: ReactNode;
   paused: boolean;
   onPause: () => void;
 }
@@ -63,8 +65,9 @@ export function MissionHud({
   miniGameOpen = false,
   miniGamePassed = false,
   decisionOpen = false,
+  guide = null,
 }: MissionHudProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const openSettings = useAppStore((state) => state.openSettings);
   const progress = useGameStore((state) => state.progression.missions[missionId]);
   const musicEnabled = useSettingsStore((state) => state.musicEnabled);
@@ -79,16 +82,17 @@ export function MissionHud({
   const missionCompleted = progress?.status === "completed";
 
   return (
-    <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2">
-      <div className="pointer-events-auto min-w-0 space-y-2">
-        <div className="hidden rounded-control border border-border/70 bg-paper/92 px-3 py-2 shadow-sm backdrop-blur-sm sm:block">
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col gap-2 pb-[12rem] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="flex min-h-0 flex-1 items-start justify-between gap-2">
+      <div className="pointer-events-auto flex min-h-0 max-h-full min-w-0 flex-col gap-2 overflow-hidden pb-1">
+        <div className="hidden shrink-0 rounded-control border border-border/70 bg-paper/92 px-3 py-2 shadow-sm backdrop-blur-sm sm:block">
           <p className="font-body text-[0.68rem] font-extrabold tracking-[0.12em] text-leaf">
             MISI 0{missionNumber} · {districtLabel.toUpperCase()}
           </p>
           <h2 className="mt-0.5 font-display text-base font-bold leading-tight text-ink">{title}</h2>
         </div>
 
-        <div className="w-fit max-w-[60vw] overflow-hidden rounded-control border border-border/70 bg-paper/92 shadow-sm backdrop-blur-sm sm:max-w-xs">
+        <div className="w-fit max-w-[60vw] shrink-0 overflow-hidden rounded-control border border-border/70 bg-paper/92 shadow-sm backdrop-blur-sm sm:max-w-xs">
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
@@ -153,9 +157,10 @@ export function MissionHud({
             </div>
           ) : null}
         </div>
+        {guide}
       </div>
 
-      <div className="pointer-events-auto mr-0 flex max-w-[calc(100vw-1.5rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-control border border-border/70 bg-paper/92 p-1 shadow-sm backdrop-blur-sm">
+      <div className="pointer-events-auto mr-0 flex max-w-[calc(100vw-8.5rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-control border border-border/70 bg-paper/92 p-1 shadow-sm backdrop-blur-sm sm:max-w-[calc(100vw-1.5rem)]">
         {onOpenDecision ? (
           <button
             type="button"
@@ -216,6 +221,7 @@ export function MissionHud({
         <button type="button" className={HUD_BUTTON} aria-label={paused ? "Buka menu jeda" : "Jeda permainan"} aria-pressed={paused} title={paused ? "Menu jeda" : "Jeda"} onClick={onPause}>
           <PauseIcon />
         </button>
+      </div>
       </div>
     </div>
   );

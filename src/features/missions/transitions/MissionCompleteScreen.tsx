@@ -16,6 +16,8 @@ export interface MissionCompleteSummary {
 interface MissionCompleteScreenProps {
   open: boolean;
   summary: MissionCompleteSummary;
+  nextMissionTitle?: string;
+  nextDistrictName?: string;
   onOpenJournal: () => void;
   onContinue: () => void;
 }
@@ -46,6 +48,8 @@ function Stat({ label, value, hint }: StatProps): ReactNode {
 export function MissionCompleteScreen({
   open,
   summary,
+  nextMissionTitle,
+  nextDistrictName,
   onOpenJournal,
   onContinue,
 }: MissionCompleteScreenProps) {
@@ -84,6 +88,12 @@ export function MissionCompleteScreen({
           <Stat label="Keputusan" value={`${summary.decisionsApplied}`} hint="diterapkan" />
           <Stat label="Eco Coins" value={`+${summary.reward}`} hint="hadiah misi" />
         </div>
+
+        {nextMissionTitle && nextDistrictName ? (
+          <p className="mt-5 rounded-control border border-leaf/30 bg-mint p-3 font-body text-sm text-forest">
+            Distrik berikutnya: <b>{nextMissionTitle}</b> · {nextDistrictName}. Lanjutkan untuk menerima briefing misi baru.
+          </p>
+        ) : null}
 
         <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           <SecondaryButton variant="outline" size="md" onClick={onOpenJournal}>

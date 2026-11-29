@@ -89,6 +89,7 @@ export function paintMarketTerrain(g: Phaser.GameObjects.Graphics, map: LevelMap
 export function buildMarket(scene: Phaser.Scene, map: LevelMap): LevelBuild {
   const hotspots: LevelHotspot[] = [];
 
+  let obstacleSequence = 0;
   const addProp = (
     gx: number,
     gy: number,
@@ -97,6 +98,8 @@ export function buildMarket(scene: Phaser.Scene, map: LevelMap): LevelBuild {
   ): Phaser.GameObjects.Graphics => {
     const p = map.groundAt(gx, gy);
     const g = scene.add.graphics().setDepth(p.y);
+    g.setName(`market-obstacle-${++obstacleSequence}`);
+    g.setData("gridPosition", { x: gx, y: gy });
     draw(g, p.x, p.y);
     if (block) blockArea(map, gx, gy, block.rx, block.ry ?? block.rx);
     return g;

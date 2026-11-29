@@ -130,6 +130,16 @@ export function buildVillageMap(): VillageMap {
       return isoToScreen(gx, gy, origin, (tile?.height ?? 1) * ISO.elevationStep);
     },
     tileAt: (gx, gy) => tiles[Math.round(gy)]?.[Math.round(gx)],
+    // Collision, spawn validation, and A* all read this same rule.
+    isWalkable: (gx, gy, border = 1) => {
+      const x = Math.round(gx);
+      const y = Math.round(gy);
+      if (x < border || y < border || x > VILLAGE_GRID.cols - 1 - border || y > VILLAGE_GRID.rows - 1 - border) {
+        return false;
+      }
+      const tile = tiles[y]?.[x];
+      return Boolean(tile && !blocked.has(keyOf(x, y)));
+    },
   };
 
   for (const row of tiles) {

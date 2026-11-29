@@ -17,6 +17,8 @@ Status: **domain, data, persistence, Phaser hydration, and NPC reaction display 
 
 All three mission decision sets declare effects and reactions. Each effect has a stable ID plus a placement anchor; `placementDefinitions.ts` validates anchor existence, positive dimensions, and anchor-id agreement.
 
+Applied effects also join `LevelMap.blocked`, the same collision geometry used by player footprint checks, safe spawn/recovery, and A*. Rehydration is idempotent, so reload cannot duplicate visuals or collision footprints.
+
 ## Persisted world state
 
 ```ts

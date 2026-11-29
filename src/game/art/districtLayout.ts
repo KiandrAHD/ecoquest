@@ -34,10 +34,12 @@ export interface LevelMap {
   origin: LevelOrigin;
   grid: LevelGrid;
   size: { width: number; height: number };
+  /** Satu sumber collision untuk renderer, pemain, spawn, dan A*. */
   blocked: Set<string>;
   project: (gx: number, gy: number) => { x: number; y: number };
   groundAt: (gx: number, gy: number) => { x: number; y: number };
   tileAt: (gx: number, gy: number) => LevelTile | undefined;
+  isWalkable: (gx: number, gy: number, border?: number) => boolean;
 }
 
 export interface LevelHotspot {
@@ -129,6 +131,13 @@ export function createLevelMap({ grid, origin, classify, isBlocked }: CreateLeve
       return isoToScreen(gx, gy, origin, (tile?.height ?? 1) * ISO.elevationStep);
     },
     tileAt: (gx, gy) => tiles[Math.round(gy)]?.[Math.round(gx)],
+    isWalkable: (gx, gy, border = 1) => {
+      const x = Math.round(gx);
+      const y = Math.round(gy);
+      if (x < border || y < border || x > grid.cols - 1 - border || y > grid.rows - 1 - border) return false;
+      const tile = tiles[y]?.[x];
+      return Boolean(tile && tile.kind !== "water" && !blocked.has(keyOf(x, y)));
+    },
   };
 }
 

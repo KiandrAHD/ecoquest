@@ -39,7 +39,7 @@ export function MissionTransitionOverlay({
   onActiveChange,
 }: MissionTransitionOverlayProps) {
   const reducedMotion = useReducedMotion();
-  const openJournal = useAppStore((state) => state.openJournal);
+  const openJournalAtReflection = useAppStore((state) => state.openJournalAtReflection);
   const record = useGameStore(
     (state) => state.missionCompletions.find((entry) => entry.missionId === missionId) ?? null,
   );
@@ -48,15 +48,16 @@ export function MissionTransitionOverlay({
   const handled = useRef<Set<MissionId>>(new Set());
   const seeded = useRef(false);
 
-  // Seed the "already handled" set with missions completed before this mount so
-  // replaying a finished mission does not re-trigger the completion screen.
+  // Seed only *other* completed missions. The mission currently open keeps its
+  // completion surface after a reload, so the player still sees the summary and
+  // the next-mission intro instead of returning to a completed world silently.
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
     for (const completion of useGameStore.getState().missionCompletions) {
-      handled.current.add(completion.missionId);
+      if (completion.missionId !== missionId) handled.current.add(completion.missionId);
     }
-  }, []);
+  }, [missionId]);
 
   // Pause the world while a transition surface is visible.
   useEffect(() => {
@@ -111,7 +112,9 @@ export function MissionTransitionOverlay({
       <MissionCompleteScreen
         open={stage === "complete"}
         summary={summary}
-        onOpenJournal={openJournal}
+        nextMissionTitle={nextMission?.titleIndonesia}
+        nextDistrictName={nextDistrict?.name}
+        onOpenJournal={openJournalAtReflection}
         onContinue={handleContinue}
       />
       <NextMissionIntro

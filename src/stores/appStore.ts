@@ -47,6 +47,8 @@ export interface AppState {
   settingsOpen: boolean;
   /** Adventure journal (discovery log) visibility. */
   journalOpen: boolean;
+  /** Section the journal should focus when opened from mission guidance. */
+  journalFocus: "reflection" | null;
   /** Mission currently being previewed or played (domain selection). */
   selectedMissionId: MissionId | null;
   /** District currently selected on the world map. */
@@ -80,6 +82,7 @@ export interface AppState {
   openSettings: () => void;
   closeSettings: () => void;
   openJournal: () => void;
+  openJournalAtReflection: () => void;
   closeJournal: () => void;
   selectMission: (missionId: MissionId) => void;
   selectDistrict: (districtId: string | null) => void;
@@ -110,6 +113,7 @@ const initialState = {
   activePanel: null as PanelId | null,
   settingsOpen: false,
   journalOpen: false,
+  journalFocus: null as "reflection" | null,
   selectedMissionId: null as MissionId | null,
   selectedDistrictId: null as string | null,
   gameStatus: "idle" as GameStatus,
@@ -146,8 +150,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   closePanel: () => set({ activePanel: null }),
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
-  openJournal: () => set({ journalOpen: true }),
-  closeJournal: () => set({ journalOpen: false }),
+  openJournal: () => set({ journalOpen: true, journalFocus: null }),
+  openJournalAtReflection: () => set({ journalOpen: true, journalFocus: "reflection" }),
+  closeJournal: () => set({ journalOpen: false, journalFocus: null }),
   selectMission: (missionId) => set({ selectedMissionId: missionId }),
   selectDistrict: (districtId) => set({ selectedDistrictId: districtId }),
   setGameStatus: (status, error = null) => set({ gameStatus: status, gameError: error }),

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -55,6 +55,7 @@ function DiscoveryRow({ entry }: { entry: DiscoveryEntry }) {
  */
 export function JournalDialog() {
   const open = useAppStore((state) => state.journalOpen);
+  const journalFocus = useAppStore((state) => state.journalFocus);
   const closeJournal = useAppStore((state) => state.closeJournal);
   const navigate = useAppStore((state) => state.navigate);
   const discoveries = useAppStore((state) => state.discoveries);
@@ -69,6 +70,8 @@ export function JournalDialog() {
   const selectedMissionId = useAppStore((state) => state.selectedMissionId);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [reflectionText, setReflectionText] = useState("");
+  const [reflectionSaved, setReflectionSaved] = useState(false);
+  const reflectionRef = useRef<HTMLTextAreaElement>(null);
 
   const activeMissionId =
     selectedMissionId ??
@@ -81,11 +84,33 @@ export function JournalDialog() {
     ? getMissionDefinition(activeMissionId)?.guidance?.reflection
     : undefined;
 
+  // Guidance opens the journal at the reflection form instead of the (long) log.
+  useEffect(() => {
+    if (!open || journalFocus !== "reflection") return;
+    const frame = requestAnimationFrame(() => {
+      reflectionRef.current?.scrollIntoView({ block: "center" });
+      reflectionRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, journalFocus]);
+
   const submitReflection = (): void => {
     if (!activeMissionId) return;
     addReflection(reflectionText, activeMissionId);
     setReflectionText("");
+    setReflectionSaved(true);
   };
+
+  // Close shortly after saving so a completion surface (if the mission is now
+  // eligible) is visible instead of hiding behind the journal modal.
+  useEffect(() => {
+    if (!reflectionSaved) return;
+    const timer = setTimeout(() => {
+      setReflectionSaved(false);
+      closeJournal();
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [reflectionSaved, closeJournal]);
 
   const goToMap = (): void => {
     closeJournal();
@@ -203,7 +228,11 @@ export function JournalDialog() {
             )}
           </section>
 
-          <section aria-labelledby="journal-reflection-title">
+          <section
+            id="journal-reflection"
+            aria-labelledby="journal-reflection-title"
+            className={`rounded-control ${journalFocus === "reflection" ? "border border-yellow/70 bg-yellow-soft/40 p-3" : ""}`}
+          >
             <h3 id="journal-reflection-title" className="font-display text-lg font-bold text-ink">
               Refleksi Misi
             </h3>
@@ -211,6 +240,11 @@ export function JournalDialog() {
               {reflectionGuidance?.instructions ??
                 "Tulis apa yang kamu pelajari dari misi ini. Refleksi adalah salah satu syarat menyelesaikan misi."}
             </p>
+            {journalFocus === "reflection" ? (
+              <p className="mt-2 rounded-control bg-paper px-2 py-1.5 font-body text-[0.68rem] font-bold text-market">
+                Tahap refleksi misi ini belum selesai. Jawab pertanyaan di atas untuk membuka penyelesaian misi.
+              </p>
+            ) : null}
             {missionReflections.length > 0 ? (
               <ul className="mt-3 grid gap-2">
                 {missionReflections.map((entry) => (
@@ -228,6 +262,7 @@ export function JournalDialog() {
             </label>
             <textarea
               id="journal-reflection-input"
+              ref={reflectionRef}
               value={reflectionText}
               onChange={(event) => setReflectionText(event.target.value)}
               rows={3}
@@ -235,13 +270,16 @@ export function JournalDialog() {
               placeholder="Tulis refleksimu: apa yang kamu pelajari dan bagaimana kamu akan menerapkannya?"
               className="mt-1 w-full rounded-control border border-border bg-paper px-3 py-2 font-body text-sm text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
             />
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+              <p className="mr-auto font-body text-xs font-bold text-forest" role="status" aria-live="polite">
+                {reflectionSaved ? "Refleksi tersimpan. Memeriksa syarat misi..." : ""}
+              </p>
               <PrimaryButton
                 size="sm"
                 onClick={submitReflection}
-                disabled={!activeMissionId || reflectionText.trim().length === 0}
+                disabled={!activeMissionId || reflectionSaved || reflectionText.trim().length === 0}
               >
-                Simpan Refleksi
+                {reflectionSaved ? "Tersimpan ✓" : "Simpan Refleksi"}
               </PrimaryButton>
             </div>
           </section>

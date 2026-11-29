@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GameDomainState } from "@/domain/types";
 import { getMissionDefinition } from "@/data/missionDefinitions";
-import { evaluateMissionCompletion, createInitialProgression, startMission, completeObjective, recordObjectiveDiscovery } from "@/engine/mission";
+import { evaluateMissionCompletion, createInitialProgression, startMission, completeObjective, recordObjectiveDiscovery, finalizeMission } from "@/engine/mission";
 import { createDefaultDomainState, normalizeGameSave, type StoredGameSave } from "@/services/storage/gameSave";
 import { useGameStore } from "@/stores/gameStore";
 import type { LearningProgress, ReflectionEntry } from "@/domain/types";
@@ -161,6 +161,50 @@ describe("gameStore exact-once completion and reward", () => {
     const again = useGameStore.getState();
     expect(again.player.ecoCoins).toBe(once);
     expect(again.missionCompletions.filter((record) => record.missionId === "save-our-river")).toHaveLength(1);
+  });
+});
+
+describe("rantai misi 02 -> 03", () => {
+  it("menyelesaikan misi 02 hanya setelah refleksi lalu membuka misi 03", () => {
+    const market = getMissionDefinition("zero-waste-neighborhood")!;
+    let progression = createInitialProgression();
+    // Mission 02 becomes available after Mission 01, as it does in the save chain.
+    progression = {
+      missions: {
+        ...progression.missions,
+        "zero-waste-neighborhood": { ...progression.missions["zero-waste-neighborhood"], status: "available" },
+      },
+    };
+
+    let mission = startMission(progression.missions["zero-waste-neighborhood"]);
+    for (const objective of market.objectives) {
+      mission = completeObjective(recordObjectiveDiscovery(mission, objective.id), objective.id);
+    }
+    mission = { ...mission, appliedDecisionIds: [market.decisions[0].id] };
+    progression = {
+      missions: { ...progression.missions, "zero-waste-neighborhood": mission },
+    };
+
+    const learning = learningFor(market);
+    const miniGames = { "zero-waste-neighborhood": { attempts: 1, bestScore: 100, passed: true } };
+    const reflections = reflectionFor("zero-waste-neighborhood");
+
+    const blocked = evaluateMissionCompletion(mission, market, learning, [], miniGames);
+    expect(blocked.completed).toBe(false);
+    expect(blocked.missingRequirements.join(" ")).toContain("refleksi");
+
+    const done = evaluateMissionCompletion(mission, market, learning, reflections, miniGames);
+    expect(done.completed).toBe(true);
+    expect(done.nextMissionId).toBe("power-the-future");
+
+    const finalized = finalizeMission(progression, "zero-waste-neighborhood", { learning, reflections, miniGames });
+    expect(finalized.missions["zero-waste-neighborhood"].status).toBe("completed");
+    expect(finalized.missions["power-the-future"].status).toBe("available");
+
+    // Finalization is idempotent: a second settlement changes nothing.
+    expect(finalizeMission(finalized, "zero-waste-neighborhood", { learning, reflections, miniGames })).toEqual(
+      finalized,
+    );
   });
 });
 

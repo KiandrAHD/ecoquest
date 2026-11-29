@@ -15,6 +15,7 @@ import { WorldEffectRenderer } from "@/game/systems/world-effects/WorldEffectRen
 import type { WorldEffectPlacement } from "@/game/systems/world-effects/worldEffectTypes";
 import type { WorldEffectDefinition } from "@/domain/types";
 import type { MissionId } from "@/types";
+import { nearestWalkableCell } from "@/game/systems/navigation/walkability";
 
 const PLAYER_SPEED = 208; // world px per second
 const PLAYER_ELEVATION = ISO.elevationStep;
@@ -75,6 +76,8 @@ export class WorldScene extends Phaser.Scene {
   private lastNavTile = "";
   private effectRenderer: WorldEffectRenderer | null = null;
   private effectObjects = new Map<string, Phaser.GameObjects.Graphics>();
+  private blockedInputMs = 0;
+  private recoveryCooldownMs = 0;
 
   constructor() {
     super({ key: SCENE_KEYS.WORLD });
@@ -94,6 +97,8 @@ export class WorldScene extends Phaser.Scene {
     this.reportedTargetId = undefined;
     this.targetPoint = null;
     this.paused = false;
+    this.blockedInputMs = 0;
+    this.recoveryCooldownMs = 0;
     this.touchInput = { up: false, down: false, left: false, right: false };
 
     this.reducedMotion =
@@ -183,13 +188,8 @@ export class WorldScene extends Phaser.Scene {
     const progress = useGameStore.getState().progression.missions[this.missionId];
     const map = this.map;
     const { cols, rows } = this.grid;
-    // Walkability mirrors player collision: border margin, blocked props, no water.
-    const isWalkable = (point: GridPoint): boolean => {
-      if (point.x < 1 || point.y < 1 || point.x > cols - 2 || point.y > rows - 2) return false;
-      if (map.blocked.has(keyOf(point.x, point.y))) return false;
-      const tile = map.tileAt(point.x, point.y);
-      return tile !== undefined && tile.kind !== "water";
-    };
+    // A* reads exact same geometry as collision, spawn, and recovery.
+    const isWalkable = (point: GridPoint): boolean => map.isWalkable(point.x, point.y);
     const options = { width: cols, height: rows, allowDiagonal: false, isWalkable };
     const rawStart = this.screenToGrid(this.player.x, this.player.y);
     const start: GridPoint = { x: Math.round(rawStart.gx), y: Math.round(rawStart.gy) };
@@ -292,10 +292,30 @@ export class WorldScene extends Phaser.Scene {
   // --- setup -------------------------------------------------------------
 
   private createPlayer(): void {
-    if (!this.village) return;
+    if (!this.village || !this.map) return;
+    const spawnGrid = this.screenToGrid(this.village.spawn.x, this.village.spawn.y);
+    const safe = nearestWalkableCell(this.map, spawnGrid.gx, spawnGrid.gy, 8, 2);
+    const spawn = safe ? isoToScreen(safe.x, safe.y, this.origin, PLAYER_ELEVATION) : this.village.spawn;
+    if (!safe) console.warn(`[WorldScene] spawn tidak aman untuk ${this.missionId}`);
     this.playerGraphics = this.add.graphics();
-    this.player = this.add.container(this.village.spawn.x, this.village.spawn.y, [this.playerGraphics]);
-    this.player.setDepth(this.village.spawn.y + 1);
+    this.player = this.add.container(spawn.x, spawn.y, [this.playerGraphics]);
+    this.player.setDepth(spawn.y + 1);
+
+    // Validated spawn: never start the mission wedged inside collision.
+    if (!this.canStand(spawn.x, spawn.y)) {
+      const rescue = nearestWalkableCell(this.map, spawnGrid.gx, spawnGrid.gy, 12, 0, (gx, gy) => {
+        const point = isoToScreen(gx, gy, this.origin, PLAYER_ELEVATION);
+        return this.canStand(point.x, point.y);
+      });
+      if (rescue) {
+        const point = isoToScreen(rescue.x, rescue.y, this.origin, PLAYER_ELEVATION);
+        this.player.setPosition(point.x, point.y);
+        this.player.setDepth(point.y + 1);
+        console.warn(`[WorldScene] spawn dipindahkan: ${this.missionId} -> ${rescue.x},${rescue.y}`);
+      } else {
+        console.warn(`[WorldScene] spawn tidak dapat divalidasi: ${this.missionId}`);
+      }
+    }
   }
 
   private drawPlayer(): void {
@@ -466,6 +486,9 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.moving = vx !== 0 || vy !== 0;
+    // Recovery cooldown ticks down even while standing still, so a recovery at
+    // the edge of a corridor cannot immediately re-trigger on the next tap.
+    this.recoveryCooldownMs = Math.max(0, this.recoveryCooldownMs - Math.min(delta, 50));
     if (!this.moving) return;
 
     const length = Math.hypot(vx, vy);
@@ -483,29 +506,53 @@ export class WorldScene extends Phaser.Scene {
     const stepY = vy * PLAYER_SPEED * seconds;
     const nextX = this.player.x + stepX;
     const nextY = this.player.y + stepY;
+    const beforeX = this.player.x;
+    const beforeY = this.player.y;
 
+    // Axis separation preserves sliding around corners; no diagonal tunnelling.
     if (this.canStand(nextX, this.player.y)) this.player.x = nextX;
     if (this.canStand(this.player.x, nextY)) this.player.y = nextY;
+
+    const moved = Math.hypot(this.player.x - beforeX, this.player.y - beforeY);
+    if (moved < 0.5) this.blockedInputMs += Math.min(delta, 50);
+    else this.blockedInputMs = 0;
+    if (this.blockedInputMs >= 900 && this.recoveryCooldownMs === 0) this.recoverFromStuck();
+  }
+
+  private recoverFromStuck(): void {
+    if (!this.map || !this.player || this.paused || this.targetPoint) return;
+    const grid = this.screenToGrid(this.player.x, this.player.y);
+    const safe = nearestWalkableCell(this.map, grid.gx, grid.gy, 8);
+    this.blockedInputMs = 0;
+    this.recoveryCooldownMs = 1800;
+    this.touchInput = { up: false, down: false, left: false, right: false };
+    if (!safe) {
+      console.warn(`[WorldScene] recovery gagal: ${this.missionId}`);
+      return;
+    }
+    const point = isoToScreen(safe.x, safe.y, this.origin, PLAYER_ELEVATION);
+    this.player.setPosition(point.x, point.y);
+    this.targetPoint = null;
+    this.updateNavigationRoute();
+    console.warn(`[WorldScene] player recovery: ${this.missionId} -> ${safe.x},${safe.y}`);
+    this.hintText?.setText("Posisi diamankan · coba jalan lagi");
+    this.time.delayedCall(1800, () => this.hintText?.setText("WASD / panah · E interaksi"));
   }
 
   private canStand(x: number, y: number): boolean {
     if (!this.map) return false;
+    // Footprint only (feet + a small radius around them). The character head is
+    // 18px tall in screen space but props rise higher; including it wedged the
+    // player against buildings when the visual body overlapped a blocked tile.
     const candidates: Array<[number, number]> = [
       [x, y - 4],
       [x - PLAYER_RADIUS, y - 10],
       [x + PLAYER_RADIUS, y - 10],
-      [x, y - 18],
     ];
-    for (const [px, py] of candidates) {
+    return candidates.every(([px, py]) => {
       const grid = this.screenToGrid(px, py);
-      if (grid.gx < 1 || grid.gy < 1 || grid.gx > this.grid.cols - 2 || grid.gy > this.grid.rows - 2) {
-        return false;
-      }
-      if (this.map.blocked.has(keyOf(grid.gx, grid.gy))) return false;
-      const tile = this.map.tileAt(grid.gx, grid.gy);
-      if (!tile || tile.kind === "water") return false;
-    }
-    return true;
+      return this.map?.isWalkable(grid.gx, grid.gy) === true;
+    });
   }
 
   private screenToGrid(x: number, y: number): { gx: number; gy: number } {
@@ -642,8 +689,18 @@ export class WorldScene extends Phaser.Scene {
 
   /** Clicking a hotspot walks there first instead of teleporting. */
   private walkToHotspot(hotspot: LevelHotspot): void {
-    if (!this.player) return;
-    this.targetPoint = { x: hotspot.x, y: hotspot.y + 34, hotspotId: hotspot.id };
+    if (!this.player || !this.map) return;
+    const grid = this.screenToGrid(hotspot.x, hotspot.y + 34);
+    // The authored "stand here" point may sit inside a prop footprint. Resolve
+    // it to the nearest cell whose full player footprint is actually free, so
+    // auto-walk never steers into collision.
+    const safe = nearestWalkableCell(this.map, grid.gx, grid.gy, 8, 0, (gx, gy) => {
+      const point = isoToScreen(gx, gy, this.origin, PLAYER_ELEVATION);
+      return this.canStand(point.x, point.y);
+    });
+    if (!safe) return;
+    const point = isoToScreen(safe.x, safe.y, this.origin, PLAYER_ELEVATION);
+    this.targetPoint = { x: point.x, y: point.y, hotspotId: hotspot.id };
   }
 
   // --- misc --------------------------------------------------------------

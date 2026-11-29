@@ -18,7 +18,12 @@ interface QuestGuideCardProps {
  * bukan dari status UI lokal. Ukuran ringkas agar tidak menutup dunia/D-pad.
  */
 export function QuestGuideCard({ missionId, onOpenDecision, onOpenMiniGame, onOpenJournal }: QuestGuideCardProps) {
-  const [expanded, setExpanded] = useState(true);
+  // Desktop starts expanded; compact screens start as a one-line objective pill.
+  const [expanded, setExpanded] = useState(() =>
+    typeof window === "undefined" || typeof window.matchMedia !== "function"
+      ? false
+      : window.matchMedia("(min-width: 1024px) and (min-height: 860px)").matches,
+  );
   const definition = getMissionDefinition(missionId);
   const progression = useGameStore((state) => state.progression);
   const learning = useGameStore((state) => state.learning);
@@ -43,7 +48,7 @@ export function QuestGuideCard({ missionId, onOpenDecision, onOpenMiniGame, onOp
         : null;
 
   return (
-    <aside className="pointer-events-auto absolute bottom-16 left-3 z-20 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-card border border-yellow/70 bg-paper/95 shadow-lg backdrop-blur-sm sm:bottom-3">
+    <aside className="pointer-events-auto flex min-h-0 w-full max-w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-card border border-yellow/70 bg-paper/95 shadow-lg backdrop-blur-sm">
       <button
         type="button"
         onClick={() => setExpanded((value) => !value)}
@@ -53,26 +58,34 @@ export function QuestGuideCard({ missionId, onOpenDecision, onOpenMiniGame, onOp
         <span className="min-w-0">
           <span className="block font-body text-[0.62rem] font-extrabold uppercase tracking-[0.12em] text-market">ECO · Tahap aktif</span>
           <span className="block truncate font-display text-sm font-bold text-ink">{active.title}</span>
+          {!expanded ? (
+            <span className="mt-0.5 block truncate font-body text-[0.68rem] text-muted">{active.instructions}</span>
+          ) : null}
         </span>
         <ChevronDownIcon open={expanded} className="h-4 w-4 shrink-0 text-muted" />
       </button>
       {expanded ? (
-        <div className="border-t border-border px-3 py-2.5">
-          <p className="font-body text-xs leading-relaxed text-ink">{active.instructions}</p>
-          <p className="mt-1.5 font-body text-[0.7rem] leading-relaxed text-muted">{active.description}</p>
-          {active.destinationLabel ? (
-            <p className="mt-2 rounded-control bg-yellow-soft px-2 py-1.5 font-body text-[0.68rem] font-bold text-market">
-              TUJUAN: {active.destinationLabel}
-              {distance !== null ? ` · ${distance} tile` : ""}
-              {arrived ? " · Kamu sudah dekat — tekan E" : ""}
-            </p>
-          ) : null}
-          {active.progress ? <p className="mt-2 font-body text-[0.7rem] font-bold text-forest">Progres: {active.progress.done}/{active.progress.total}</p> : null}
-          {active.missingRequirements.length > 0 ? <p className="mt-1 font-body text-[0.68rem] text-muted">{active.missingRequirements[0]}</p> : null}
+        <div className="flex min-h-0 flex-1 flex-col border-t border-border">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5">
+            <p className="font-body text-xs leading-relaxed text-ink">{active.instructions}</p>
+            <p className="mt-1 font-body text-[0.68rem] font-semibold text-forest">Tahap: {active.title}</p>
+            <p className="mt-1.5 font-body text-[0.7rem] leading-relaxed text-muted">{active.description}</p>
+            {active.destinationLabel ? (
+              <p className="mt-2 rounded-control bg-yellow-soft px-2 py-1.5 font-body text-[0.68rem] font-bold text-market">
+                TUJUAN: {active.destinationLabel}
+                {distance !== null ? ` · ${distance} tile` : ""}
+                {arrived ? " · Kamu sudah dekat — tekan E" : ""}
+              </p>
+            ) : null}
+            {active.progress ? <p className="mt-2 font-body text-[0.7rem] font-bold text-forest">Progres: {active.progress.done}/{active.progress.total}</p> : null}
+            {active.missingRequirements.length > 0 ? <p className="mt-1 font-body text-[0.68rem] text-muted">{active.missingRequirements[0]}</p> : null}
+          </div>
           {action ? (
-            <button type="button" onClick={action.onClick} className="mt-2 flex min-h-10 items-center gap-2 rounded-control bg-forest px-3 py-2 font-body text-xs font-bold text-paper hover:bg-forest/90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest">
-              {action.icon}{action.label}
-            </button>
+            <div className="shrink-0 border-t border-border px-3 py-2">
+              <button type="button" onClick={action.onClick} className="flex min-h-10 w-full items-center gap-2 rounded-control bg-forest px-3 py-2 font-body text-xs font-bold text-paper hover:bg-forest/90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest">
+                {action.icon}{action.label}
+              </button>
+            </div>
           ) : null}
         </div>
       ) : null}

@@ -26,6 +26,7 @@ import { MissionTransitionOverlay } from "@/features/missions/transitions/Missio
 import { MissionBriefing } from "@/features/missions/guidance/MissionBriefing";
 import { QuestGuideCard } from "@/features/missions/guidance/QuestGuideCard";
 import { EcoToast, type EcoDialogueEvent } from "@/features/missions/guidance/EcoToast";
+import { MissionDiagnosticsPanel } from "@/features/missions/guidance/MissionDiagnosticsPanel";
 import { getObjectiveCompletionInstruction } from "@/engine/missionFlow";
 import type { MissionId } from "@/types";
 
@@ -55,6 +56,7 @@ export function GamePrototype() {
   const resetMissionProgress = useAppStore((state) => state.resetMissionProgress);
 
   const openJournal = useAppStore((state) => state.openJournal);
+  const openJournalAtReflection = useAppStore((state) => state.openJournalAtReflection);
   const settingsOpen = useAppStore((state) => state.settingsOpen);
   const journalOpen = useAppStore((state) => state.journalOpen);
   const activePanel = useAppStore((state) => state.activePanel);
@@ -68,6 +70,9 @@ export function GamePrototype() {
   const decisionCount = useGameStore((state) => state.progression.missions[mission.id]?.appliedDecisionIds.length ?? 0);
   const miniGamePassed = useGameStore((s) => s.miniGames[mission.id]?.passed ?? false);
   const briefingsSeen = useGameStore((s) => s.briefingsSeen);
+  const reflectionCount = useGameStore(
+    (s) => s.reflections.filter((entry) => entry.missionId === mission.id).length,
+  );
   const markBriefingSeen = useGameStore((s) => s.markBriefingSeen);
   const showTutorialHints = useSettingsStore((state) => state.showTutorialHints);
   const showInteractionPrompts = useSettingsStore((state) => state.showInteractionPrompts);
@@ -105,7 +110,19 @@ export function GamePrototype() {
    */
   let ecoToast: { event: EcoDialogueEvent; message: string; key: string } | null = null;
   if (missionDefinition?.guidance && missionProgress && !briefingOpen) {
-    if (decisionCount > 0) {
+    if (missionStatus === "completed") {
+      ecoToast = {
+        event: "mission-complete",
+        message: missionDefinition.guidance.completion.instructions,
+        key: `mission-complete-${mission.id}`,
+      };
+    } else if (reflectionCount > 0) {
+      ecoToast = {
+        event: "reflection-prompt",
+        message: missionDefinition.guidance.completion.instructions,
+        key: `reflection-${mission.id}-${reflectionCount}`,
+      };
+    } else if (decisionCount > 0) {
       ecoToast = {
         event: "world-impact",
         message: missionDefinition.guidance.consequence.instructions,
@@ -158,7 +175,8 @@ export function GamePrototype() {
     (nextMissionId: MissionId) => {
       const app = useAppStore.getState();
       app.selectMission(nextMissionId);
-      app.resetMissionProgress();
+      // Journal discoveries from completed missions are history, not transient
+      // mission state: keep them so the mission-02 log is not erased by Mission 03.
       useGameStore.getState().startMission(nextMissionId);
       setPaused(false);
     },
@@ -218,7 +236,6 @@ export function GamePrototype() {
             fullscreenClassName="h-[100dvh] min-h-0 w-screen rounded-none border-0 shadow-none"
           >
             <GameCanvas className="absolute inset-0 h-full w-full" missionId={mission.id} />
-            <QuestGuideCard missionId={mission.id} onOpenDecision={() => openPanel("decision")} onOpenMiniGame={() => openPanel("minigame")} onOpenJournal={openJournal} />
             <EcoToast missionId={mission.id} event={ecoToast?.event ?? null} message={ecoToast?.message ?? null} messageKey={ecoToast?.key ?? null} />
             {missionDefinition && briefingOpen ? (
               <MissionBriefing
@@ -245,14 +262,27 @@ export function GamePrototype() {
               onOpenMiniGame={() => openPanel("minigame")}
               miniGameOpen={activePanel === "minigame"}
               miniGamePassed={miniGamePassed}
+              guide={
+                <QuestGuideCard
+                  missionId={mission.id}
+                  onOpenDecision={() => openPanel("decision")}
+                  onOpenMiniGame={() => openPanel("minigame")}
+                  onOpenJournal={openJournalAtReflection}
+                />
+              }
             />
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-end justify-between gap-3">
-              <VirtualController visible={touchVisible} compact={isFullscreen} disabled={paused} />
-              <InteractButton target={interactTarget} paused={paused} compact={isFullscreen} />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
+              {touchVisible ? <VirtualController visible compact={isFullscreen} disabled={paused} /> : null}
+              <div className="ml-auto flex items-end">
+                <InteractButton target={interactTarget} paused={paused} compact={isFullscreen} />
+              </div>
             </div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-24">
+            <div className="pointer-events-none absolute inset-x-0 bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+5.25rem))] z-20 flex justify-center px-[6.5rem] sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
               <InteractionPrompt target={interactTarget} paused={paused} />
             </div>
+            {import.meta.env.DEV ? (
+              <MissionDiagnosticsPanel missionId={mission.id} transitionActive={transitionActive} />
+            ) : null}
             <PauseMenu open={paused && !transitionActive && !settingsOpen && !journalOpen && !activePanel} visited={visited} total={objectiveTotalCount} onResume={resume} onRestart={restartMission} onExit={exitMission} />
             <LearningPanel />
             <DialoguePanel />

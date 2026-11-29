@@ -40,6 +40,13 @@ export function NextMissionIntro({
   const container = useDialogContainer();
   const [remaining, setRemaining] = useState(countdownSeconds);
 
+  // Reset on every open so a later intro cannot start at a stale 0.
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => setRemaining(countdownSeconds));
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, countdownSeconds]);
+
   useEffect(() => {
     if (!open || reducedMotion) return;
     const startedAt = Date.now();
@@ -92,7 +99,7 @@ export function NextMissionIntro({
             Tunda
           </SecondaryButton>
           <PrimaryButton size="md" onClick={onStart}>
-            Mulai Sekarang
+            Mulai Mission Berikutnya
           </PrimaryButton>
         </div>
       </div>

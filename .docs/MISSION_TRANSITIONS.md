@@ -56,11 +56,11 @@ Save migration: v1 saves have no `missionCompletions`; `normalizeGameSave` proje
 
 `MissionTransitionOverlay` is mounted inside `GameplayStage` and watches the active mission's ledger record:
 
-1. On a **new** completion, show `MissionCompleteScreen` once (records completed before mount are pre-seeded so replays do not re-trigger it).
+1. On completion of currently open mission, show `MissionCompleteScreen`. Reload keeps this active mission's completion surface available; records for other missions are pre-seeded as handled.
 2. `Lanjutkan` → if a next mission exists, show `NextMissionIntro`; otherwise `FinaleScreen`.
-3. `NextMissionIntro` counts down 5 seconds and auto-starts; `Tunda` closes without starting; reduced motion disables auto-countdown and shows only the explicit button.
-4. Auto/`Mulai Sekarang` selects + starts the next mission and resets the exploration journal.
-5. `FinaleScreen` (Mission 03, no `unlocks`) returns to the world map.
+3. `NextMissionIntro` counts down 5 seconds and auto-starts; `Tunda` closes without starting; reduced motion disables auto-countdown and shows only explicit `Mulai Mission Berikutnya`.
+4. Auto/`Mulai Mission Berikutnya` selects + starts next mission. `GameCanvas` changes mission through its existing lifecycle; no second Phaser instance is created. Historic journal discoveries are retained.
+5. Mission 03 loads through `missionWorldRegistry` into real Energy District. `FinaleScreen` (Mission 03, no `unlocks`) returns to world map.
 
 While any overlay is visible, the world pauses via `PAUSE_GAME`/`RESUME_GAME` (`reason: "mission-transition"`). All overlays portal into the fullscreen stage root via `useDialogContainer`, so the transition never calls `document.exitFullscreen()` and never recreates the Phaser instance.
 
@@ -84,5 +84,5 @@ Initial progression: Mission 01 `available`, others `locked`.
 
 - `MissionSelect` "Buka Lagi" still calls `startMission`, a no-op for completed missions; replaying a completed mission is not supported yet.
 - `resetMissionProgress` leaves completed missions unchanged.
-- Mission 02/03 district content exists and is registry-routed; end-to-end browser evidence is still required.
+- Mission 02/03 district content is registry-routed. Browser QA captures desktop and mobile transition evidence in `.docs/visual-qa/`.
 - `progressAfterLearning` scans all missions (correct today, not constrained to the active mission).

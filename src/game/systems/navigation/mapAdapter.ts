@@ -1,4 +1,4 @@
-import { VILLAGE_GRID, keyOf, type VillageMap } from "@/game/art/riverVillage";
+import { VILLAGE_GRID, type VillageMap } from "@/game/art/riverVillage";
 import { findGridPath, type GridAStarOptions, type GridPoint } from "./gridAStar";
 
 export interface VillageNavigationOptions {
@@ -20,14 +20,7 @@ export function villageGridOptions(map: VillageMap, options: VillageNavigationOp
     width: cols,
     height: rows,
     allowDiagonal: options.allowDiagonal ?? false,
-    isWalkable: (point: GridPoint): boolean => {
-      if (point.x < border || point.y < border || point.x > cols - 1 - border || point.y > rows - 1 - border) {
-        return false;
-      }
-      if (map.blocked.has(keyOf(point.x, point.y))) return false;
-      const tile = map.tileAt(point.x, point.y);
-      return tile !== undefined && tile.kind !== "water";
-    },
+    isWalkable: (point: GridPoint): boolean => map.isWalkable(point.x, point.y, border),
   };
 }
 
