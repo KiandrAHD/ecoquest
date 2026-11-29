@@ -35,3 +35,13 @@ export type MissionStatus =
 export type GameStatus = "idle" | "loading" | "ready" | "error";
 
 export type InteractableType = "npc" | "clue" | "knowledge" | "community" | "eco";
+
+/** A world object the player has inspected. Powers the adventure journal. */
+export interface DiscoveryEntry {
+  id: string;
+  label: string;
+  type: InteractableType;
+  missionId: MissionId | null;
+  /** ISO timestamp of the first inspection. */
+  at: string;
+}
