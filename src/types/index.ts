@@ -11,7 +11,7 @@ export type ScreenId =
   | "mission-select"
   | "game-prototype";
 
-export type PanelId = "learning" | "dialogue";
+export type PanelId = "learning" | "dialogue" | "decision";
 
 export type MissionId =
   | "save-our-river"

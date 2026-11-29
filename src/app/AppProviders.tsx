@@ -11,6 +11,7 @@ import {
   effectiveFontScale,
 } from "@/services/settings/applySettings";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
 import type { ScreenId } from "@/types";
 
@@ -36,6 +37,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const settings = useSettings();
   const screen = useAppStore((state) => state.screen);
   const hydrateProgress = useAppStore((state) => state.hydrateProgress);
+  const hydrateGame = useGameStore((state) => state.hydrate);
 
   // Typography, contrast, motion and control sizing: pure DOM application.
   useEffect(() => {
@@ -45,7 +47,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   // Persisted exploration progress (journal) is restored once per app mount.
   useEffect(() => {
     hydrateProgress();
-  }, [hydrateProgress]);
+    hydrateGame();
+  }, [hydrateGame, hydrateProgress]);
 
   // Audio preferences feed the single engine; it applies them to live gain nodes.
   useEffect(() => {

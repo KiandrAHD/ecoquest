@@ -1,0 +1,225 @@
+import type {
+  CityIndicators,
+  GameDomainState,
+  LearningProgress,
+  MissionProgress,
+  ProgressionState,
+  ReflectionEntry,
+} from "@/domain/types";
+import type { MissionId } from "@/types";
+import { clampEcoCoins, normalizeIndicators } from "@/domain/invariants";
+import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
+import { createInitialProgression } from "@/engine/mission";
+
+/**
+ * Versioned game save for the authoritative domain state.
+ *
+ * Key is fixed (`ecoquest.save.v1`) and never shared with settings
+ * (`ecoquest.settings.v1`) or the transient journal (`ecoquest.progress.v1`).
+ * Reads validate and coerce every field: a corrupt payload degrades to a fresh
+ * default state instead of throwing. The shape is versioned so a future
+ * migration can branch on `version`.
+ */
+export const GAME_SAVE_KEY = "ecoquest.save.v1";
+export const GAME_SAVE_VERSION = 1;
+
+export interface StoredGameSave {
+  version: number;
+  savedAt: string;
+  state: GameDomainState;
+}
+
+const MISSION_IDS: readonly MissionId[] = MISSION_DEFINITIONS.map((mission) => mission.id);
+
+/** Default new-game domain state. */
+export function createDefaultDomainState(): GameDomainState {
+  const indicators: CityIndicators = {
+    environment: 45,
+    community: 55,
+    economy: 60,
+    resourceEfficiency: 40,
+  };
+  return {
+    player: { ecoCoins: 150 },
+    city: { indicators, appliedDecisionIds: [] },
+    progression: createInitialProgression(),
+    learning: { completedIds: [] },
+    reflections: [],
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function pickNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function pickStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && !seen.has(item)) {
+      seen.add(item);
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+function normalizeIndicatorsInput(raw: unknown, fallback: CityIndicators): CityIndicators {
+  if (!isRecord(raw)) return { ...fallback };
+  return normalizeIndicators({
+    environment: pickNumber(raw.environment, fallback.environment),
+    community: pickNumber(raw.community, fallback.community),
+    economy: pickNumber(raw.economy, fallback.economy),
+    resourceEfficiency: pickNumber(raw.resourceEfficiency, fallback.resourceEfficiency),
+  });
+}
+
+function normalizeLearning(raw: unknown): LearningProgress {
+  if (!isRecord(raw)) return { completedIds: [] };
+  return { completedIds: pickStringArray(raw.completedIds) };
+}
+
+function normalizeReflections(raw: unknown): ReflectionEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const result: ReflectionEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (!isRecord(entry) || typeof entry.id !== "string" || typeof entry.text !== "string" || seen.has(entry.id)) {
+      continue;
+    }
+    seen.add(entry.id);
+    result.push({
+      id: entry.id,
+      missionId: MISSION_IDS.includes(entry.missionId as MissionId) ? (entry.missionId as MissionId) : null,
+      text: entry.text,
+      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString(),
+    });
+  }
+  return result;
+}
+
+function normalizeProgression(raw: unknown, fallback: ProgressionState): ProgressionState {
+  if (!isRecord(raw) || !isRecord(raw.missions)) return fallback;
+  const missions = {} as Record<MissionId, MissionProgress>;
+  for (const definition of MISSION_DEFINITIONS) {
+    const stored = isRecord(raw.missions[definition.id]) ? (raw.missions[definition.id] as Record<string, unknown>) : {};
+    const fallbackProgress = fallback.missions[definition.id];
+    const statusCandidate = stored.status;
+    const status =
+      statusCandidate === "locked" ||
+      statusCandidate === "available" ||
+      statusCandidate === "in-progress" ||
+      statusCandidate === "completed"
+        ? statusCandidate
+        : fallbackProgress.status;
+    const objectives: MissionProgress["objectives"] = {};
+    for (const objective of definition.objectives) {
+      const value = isRecord(stored.objectives) ? stored.objectives[objective.id] : undefined;
+      const valid =
+        value === "not-started" || value === "available" || value === "in-progress" || value === "completed";
+      objectives[objective.id] = valid
+        ? (value as MissionProgress["objectives"][string])
+        : fallbackProgress.objectives[objective.id];
+    }
+    missions[definition.id] = {
+      missionId: definition.id,
+      status,
+      objectives,
+      appliedDecisionIds: pickStringArray(stored.appliedDecisionIds),
+    };
+  }
+  return { missions };
+}
+
+/** Coerces arbitrary parsed data into a complete, valid domain state. */
+export function normalizeGameSave(raw: unknown): GameDomainState {
+  const fallback = createDefaultDomainState();
+  const source = isRecord(raw) && isRecord(raw.state) ? raw.state : isRecord(raw) ? raw : {};
+
+  const player = isRecord(source.player) ? source.player : {};
+  const city = isRecord(source.city) ? source.city : {};
+
+  return {
+    player: { ecoCoins: clampEcoCoins(pickNumber(player.ecoCoins, fallback.player.ecoCoins)) },
+    city: {
+      indicators: normalizeIndicatorsInput(city.indicators, fallback.city.indicators),
+      appliedDecisionIds: pickStringArray(city.appliedDecisionIds),
+    },
+    progression: normalizeProgression(source.progression, fallback.progression),
+    learning: normalizeLearning(source.learning),
+    reflections: normalizeReflections(source.reflections),
+  };
+}
+
+function safeStorage(): Storage | null {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the save. Returns null when absent, unreadable, or on a future version. */
+export function loadGameSave(): { state: GameDomainState; savedAt: string | null } | null {
+  const storage = safeStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(GAME_SAVE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (isRecord(parsed) && typeof parsed.version === "number" && parsed.version > GAME_SAVE_VERSION) {
+      // A newer build wrote this save; do not guess its shape.
+      return null;
+    }
+    return {
+      state: normalizeGameSave(parsed),
+      savedAt: isRecord(parsed) && typeof parsed.savedAt === "string" ? parsed.savedAt : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Persists domain state. Returns whether the write succeeded. */
+export function saveGameSave(state: GameDomainState): boolean {
+  const storage = safeStorage();
+  if (!storage) return false;
+  try {
+    const payload: StoredGameSave = {
+      version: GAME_SAVE_VERSION,
+      savedAt: new Date().toISOString(),
+      state,
+    };
+    storage.setItem(GAME_SAVE_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Removes the save entirely (reset progress). */
+export function clearGameSave(): void {
+  const storage = safeStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(GAME_SAVE_KEY);
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
+export function hasGameSave(): boolean {
+  const storage = safeStorage();
+  if (!storage) return false;
+  try {
+    return storage.getItem(GAME_SAVE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}

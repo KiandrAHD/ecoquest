@@ -4,6 +4,7 @@ import { createGame } from "@/game/config/gameConfig";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import type { GameKind } from "@/game/config/sceneKeys";
 
 interface GameCanvasProps {
@@ -33,9 +34,11 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
   const openPanel = useAppStore((state) => state.openPanel);
   const recordGameEvent = useAppStore((state) => state.recordGameEvent);
   const recordVisit = useAppStore((state) => state.recordVisit);
+  const recordDiscovery = useGameStore((state) => state.recordDiscovery);
   const selectDistrict = useAppStore((state) => state.selectDistrict);
   const setObjectiveTotal = useAppStore((state) => state.setObjectiveTotal);
   const setInteractTarget = useAppStore((state) => state.setInteractTarget);
+  const setLearningObjectId = useAppStore((state) => state.setLearningObjectId);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,6 +67,7 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
         type: payload.objectType,
         missionId: payload.missionId,
       });
+      recordDiscovery(payload.objectId);
       setObjectiveTotal(payload.progress.total);
       recordGameEvent(
         `PLAYER_INTERACTED — ${payload.label} (${payload.progress.visited}/${payload.progress.total})`,
@@ -83,6 +87,7 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
     });
     const offLearning = gameBridge.on(GAME_EVENTS.REQUEST_OPEN_LEARNING_PANEL, (payload) => {
       recordGameEvent(`REQUEST_OPEN_LEARNING_PANEL — ${payload.label}`);
+      setLearningObjectId(payload.objectId);
       openPanel("learning");
     });
     const offDistrict = gameBridge.on(GAME_EVENTS.DISTRICT_SELECTED, (payload) => {
@@ -129,9 +134,11 @@ export function GameCanvas({ className, kind = "mission" }: GameCanvasProps) {
     openPanel,
     recordGameEvent,
     recordVisit,
+    recordDiscovery,
     selectDistrict,
     setGameStatus,
     setInteractTarget,
+    setLearningObjectId,
     setObjectiveTotal,
   ]);
 

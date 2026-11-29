@@ -3,13 +3,16 @@ import { GameCanvas } from "@/game/components/GameCanvas";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { ArrowLeftIcon, JournalIcon } from "@/components/ui/Icons";
 import { MISSIONS } from "@/data/missions";
+import { getMissionDefinition } from "@/data/missionDefinitions";
 import { DISTRICTS } from "@/data/districts";
 import { LearningPanel, DialoguePanel } from "@/features/learning/LearningPanel";
+import { DecisionPanel } from "@/features/missions/DecisionPanel";
 import { ExpeditionDashboard } from "@/features/game-ui/ExpeditionDashboard";
 import { GameplayStage } from "@/features/game-ui/GameplayStage";
 import { toggleStageFullscreen, useFullscreenStage } from "@/features/game-ui/fullscreenStage";
@@ -33,6 +36,7 @@ export function GamePrototype() {
   const navigate = useAppStore((state) => state.navigate);
   const selectedMissionId = useAppStore((state) => state.selectedMissionId);
   const mission = MISSIONS.find((item) => item.id === selectedMissionId) ?? MISSIONS[0];
+  const missionDefinition = getMissionDefinition(mission.id);
   const district = DISTRICTS.find((item) => item.id === mission.districtId);
   const gameStatus = useAppStore((state) => state.gameStatus);
   const paused = useAppStore((state) => state.isPaused);
@@ -45,6 +49,14 @@ export function GamePrototype() {
   const settingsOpen = useAppStore((state) => state.settingsOpen);
   const journalOpen = useAppStore((state) => state.journalOpen);
   const activePanel = useAppStore((state) => state.activePanel);
+  const openPanel = useAppStore((state) => state.openPanel);
+  const ecoCoins = useGameStore((state) => state.player.ecoCoins);
+  const indicators = useGameStore((state) => state.city.indicators);
+  const saveStatus = useGameStore((state) => state.saveStatus);
+  const lastSavedAt = useGameStore((state) => state.lastSavedAt);
+  const objectives = useGameStore((state) => state.progression.missions[mission.id]?.objectives);
+  const missionStatus = useGameStore((state) => state.progression.missions[mission.id]?.status);
+  const decisionCount = useGameStore((state) => state.progression.missions[mission.id]?.appliedDecisionIds.length ?? 0);
   const touchControls = useSettingsStore((state) => state.touchControls);
   const showTutorialHints = useSettingsStore((state) => state.showTutorialHints);
   const showInteractionPrompts = useSettingsStore((state) => state.showInteractionPrompts);
@@ -156,6 +168,7 @@ export function GamePrototype() {
             <PauseMenu open={paused && !settingsOpen && !journalOpen && !activePanel} visited={visited} total={objectiveTotal} onResume={resume} onRestart={restartMission} onExit={exitMission} />
             <LearningPanel />
             <DialoguePanel />
+            <DecisionPanel />
           </GameplayStage>
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-control border border-border bg-paper px-3 py-2 font-body text-xs text-muted">
@@ -191,18 +204,50 @@ export function GamePrototype() {
         </section>
 
         <aside className="space-y-3 xl:sticky xl:top-20 xl:self-start">
+          <section className="rounded-card border border-border bg-paper p-4 shadow-sm" aria-label="Ekonomi dan indikator kota">
+            <div className="flex items-center justify-between gap-2"><p className="font-body text-xs font-bold text-leaf">KOTA & EKONOMI</p><span className="rounded-badge bg-cream px-2 py-0.5 font-body text-xs font-bold text-forest" aria-live="polite">{ecoCoins} Eco Coins</span></div>
+            <ul className="mt-3 grid grid-cols-2 gap-2">
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Lingkungan</p><b className="font-display text-lg text-forest">{indicators.environment}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Komunitas</p><b className="font-display text-lg text-forest">{indicators.community}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Ekonomi</p><b className="font-display text-lg text-forest">{indicators.economy}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Efisiensi</p><b className="font-display text-lg text-forest">{indicators.resourceEfficiency}</b></li>
+            </ul>
+            <p className="mt-2 font-body text-[0.7rem] text-muted">
+              {saveStatus === "saved" && lastSavedAt ? `Tersimpan ${new Date(lastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}` : saveStatus === "unavailable" ? "Penyimpanan lokal tidak tersedia." : "Progres tersimpan otomatis."}
+            </p>
+          </section>
+
           <section className="rounded-card border border-border bg-paper p-4 shadow-sm">
-            <p className="font-body text-xs font-bold text-leaf">TUJUAN INVESTIGASI</p>
+            <div className="flex items-center justify-between gap-2"><p className="font-body text-xs font-bold text-leaf">TUJUAN INVESTIGASI</p><span className="rounded-badge bg-mint px-2 py-0.5 font-body text-[0.65rem] font-bold text-forest">{missionStatus ?? "available"}</span></div>
             <h2 className="mt-1 font-display text-lg font-bold text-ink">Temukan petunjuk</h2>
-            <p className="mt-1 font-body text-sm text-muted">Dekati karakter, saluran air, atau papan ECO.</p>
             <div className="mt-3 flex items-center justify-between rounded-control bg-mint p-2"><span className="font-body text-sm">Diperiksa</span><b className="font-display text-xl text-forest">{visited}/{objectiveTotal}</b></div>
+            {missionDefinition ? (
+              <ul className="mt-2 space-y-1">
+                {missionDefinition.objectives.map((objective) => {
+                  const status = objectives?.[objective.id] ?? "not-started";
+                  const done = status === "completed";
+                  return (
+                    <li key={objective.id} className="flex items-center justify-between gap-2 font-body text-xs text-ink">
+                      <span className="min-w-0 truncate">{done ? "✓" : "○"} {objective.title}</span>
+                      <span className={`shrink-0 rounded-badge px-1.5 py-0.5 font-bold ${done ? "bg-mint text-forest" : "bg-cream text-muted"}`}>{status}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
             <p className="mt-2 font-body text-xs text-muted" aria-live="polite">{showInteractionPrompts && interactTarget ? `${interactTarget.prompt} · tekan E` : "Jelajahi area untuk menemukan objek investigasi."}</p>
           </section>
+
           <section className="rounded-card border border-border bg-paper p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2"><p className="font-body text-xs font-bold text-leaf">CATATAN LAPANGAN</p><button type="button" onClick={openJournal} className="rounded-control px-2 py-1 font-body text-xs font-bold text-forest hover:bg-mint focus-visible:outline-3 focus-visible:outline-forest">Jurnal</button></div>
             {missionDiscoveries.length > 0 ? <ul className="mt-2 space-y-1.5">{missionDiscoveries.slice(0, 3).map((entry) => <li key={entry.id} className="flex items-start gap-2 font-body text-sm text-ink"><span aria-hidden="true" className="text-leaf">✓</span><span className="truncate">{entry.label}</span></li>)}</ul> : <p className="mt-2 font-body text-sm text-muted">Belum ada penemuan.</p>}
           </section>
-          <section className="rounded-card border border-border bg-cream/60 p-4"><p className="font-body text-xs font-bold text-leaf">TAHAP KEPUTUSAN</p><p className="mt-1 font-body text-sm text-muted">Alur keputusan dan penilaian belum tersedia pada fase ini.</p><PrimaryButton className="mt-3 w-full opacity-60" disabled>Lanjut ke Keputusan — belum tersedia</PrimaryButton></section>
+
+          <section className="rounded-card border border-border bg-cream/60 p-4">
+            <p className="font-body text-xs font-bold text-leaf">TAHAP KEPUTUSAN</p>
+            <p className="mt-1 font-body text-sm text-muted">{decisionCount} keputusan diterapkan. Pilih rencana kota untuk mengubah indikator secara permanen.</p>
+            <PrimaryButton className="mt-3 w-full" onClick={() => openPanel("decision")}>Buka Keputusan <span aria-hidden="true">→</span></PrimaryButton>
+          </section>
         </aside>
       </div>
     </main>

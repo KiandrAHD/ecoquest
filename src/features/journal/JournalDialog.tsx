@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EcoMascot } from "@/components/ui/EcoMascot";
 import { MISSIONS } from "@/data/missions";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import type { DiscoveryEntry, InteractableType } from "@/types";
 
 const TYPE_META: Record<InteractableType, { label: string; icon: string }> = {
@@ -57,6 +58,9 @@ export function JournalDialog() {
   const discoveries = useAppStore((state) => state.discoveries);
   const lastSavedAt = useAppStore((state) => state.lastSavedAt);
   const resetProgress = useAppStore((state) => state.resetProgress);
+  const resetGameProgress = useGameStore((state) => state.resetProgress);
+  const progression = useGameStore((state) => state.progression);
+  const gameLastSavedAt = useGameStore((state) => state.lastSavedAt);
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   const goToMap = (): void => {
@@ -64,9 +68,11 @@ export function JournalDialog() {
     navigate("world-map");
   };
 
-  const savedLabel = lastSavedAt
-    ? `Tersimpan lokal · ${new Date(lastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
-    : "Belum ada penemuan tersimpan";
+  const savedLabel = gameLastSavedAt
+    ? `Progres game tersimpan · ${new Date(gameLastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
+    : lastSavedAt
+      ? `Jurnal tersimpan lokal · ${new Date(lastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
+      : "Belum ada progres tersimpan";
 
   return (
     <>
@@ -129,22 +135,24 @@ export function JournalDialog() {
               Ringkasan Misi
             </h3>
             <p className="mt-1 font-body text-xs text-muted">
-              Status ini menunjukkan ketersediaan rancangan misi. Progres penyelesaian misi belum diimplementasikan,
-              jadi tidak ada klaim “selesai”.
+              Status misi berasal dari progres game yang tersimpan. Misi terbuka berurutan sesuai pencapaian.
             </p>
             <ul className="mt-3 grid gap-2">
-              {MISSIONS.map((mission) => (
-                <li
-                  key={mission.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-paper p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-body text-xs font-bold text-muted">MISI 0{mission.number}</p>
-                    <p className="font-body text-sm font-bold text-ink">{mission.titleIndonesia}</p>
-                  </div>
-                  <Badge status={mission.status === "active" ? "active" : mission.status} />
-                </li>
-              ))}
+              {MISSIONS.map((mission) => {
+                const status = progression.missions[mission.id]?.status ?? "locked";
+                return (
+                  <li
+                    key={mission.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-paper p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-body text-xs font-bold text-muted">MISI 0{mission.number}</p>
+                      <p className="font-body text-sm font-bold text-ink">{mission.titleIndonesia}</p>
+                    </div>
+                    <Badge status={status === "in-progress" ? "active" : status} />
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </div>
@@ -152,13 +160,14 @@ export function JournalDialog() {
 
       <ConfirmDialog
         open={confirmingClear}
-        title="Hapus seluruh jurnal?"
-        body="Semua catatan penemuan akan dihapus dari perangkat ini."
+        title="Hapus seluruh progres?"
+        body="Semua catatan penemuan, Eco Coins, indikator kota, dan progres misi akan dihapus dari perangkat ini."
         warning="Tindakan ini tidak dapat dibatalkan. Pengaturan aplikasi tidak terpengaruh."
-        confirmLabel="Ya, hapus jurnal"
+        confirmLabel="Ya, reset progres"
         tone="danger"
         onConfirm={() => {
           resetProgress();
+          resetGameProgress();
           setConfirmingClear(false);
         }}
         onCancel={() => setConfirmingClear(false)}

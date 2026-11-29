@@ -1,5 +1,20 @@
 # ECOQUEST — Engineering Changelog
 
+## Phase 2 — Core Game Foundation
+
+### 2026-11-29
+
+- Menambahkan domain model typed (`src/domain/types.ts`): PlayerState, CityState, CityIndicators, MissionDefinition, MissionProgress, MissionObjective, DecisionDefinition, DecisionResult, ProgressionState, LearningProgress, ReflectionEntry.
+- Menambahkan invariant boundary (`src/domain/invariants.ts`): clamp indikator 0–100, Eco Coins non-negatif, budget check.
+- Menambahkan simulation engine deterministik (`src/engine/simulation.ts`): validate/apply decision, before/after snapshot, duplicate prevention, explanation, tanpa random delta.
+- Menambahkan mission engine (`src/engine/mission.ts`): lifecycle mission/objective, required objective gate, unlock Mission 01 → 02 → 03.
+- Menambahkan mission/decision data stabil (`src/data/missionDefinitions.ts`) dengan ID objective yang sama dengan hotspot Phaser.
+- Menambahkan authoritative game store (`src/stores/gameStore.ts`) dan reward 60 Eco Coins sekali per misi selesai.
+- Menambahkan versioned save `ecoquest.save.v1` (`src/services/storage/gameSave.ts`) dengan validasi, corrupt fallback, reset, dan autosave.
+- Menghubungkan discovery Phaser ke progress domain di `GameCanvas`; hydrate save di `AppProviders`.
+- Menambahkan unit test Phase 2 (`tests/unit/phase2.test.ts`).
+- Dokumentasi: `GAME_DOMAIN_MODEL.md`, `SIMULATION_ENGINE.md`, `MISSION_SYSTEM.md`, `PERSISTENCE.md`, `TESTING.md`, `ARCHITECTURE_DECISIONS.md`, `CHANGELOG.md`.
+
 ## Gameplay UI Refinement
 
 ### 2026-11-29

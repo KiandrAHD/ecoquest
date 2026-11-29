@@ -5,6 +5,7 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 
 const LESSONS: Record<string, { title: string; body: string; fact: string }> = {
   "knowledge-eco": {
@@ -34,7 +35,8 @@ export function LearningPanel() {
   const panel = useAppStore((s) => s.activePanel);
   const closePanel = useAppStore((s) => s.closePanel);
   const setPaused = useAppStore((s) => s.setPaused);
-  const lastEvent = useAppStore((s) => s.lastGameEvent);
+  const learningObjectId = useAppStore((s) => s.learningObjectId);
+  const completeLearning = useGameStore((s) => s.completeLearning);
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function LearningPanel() {
   }, [panel, setPaused]);
 
   if (panel !== "learning") return null;
-  const objectId = lastEvent?.split("— ")[1]?.split(" (")[0] ?? "knowledge-eco";
+  const objectId = learningObjectId ?? "knowledge-eco";
   const lesson = LESSONS[objectId] ?? LESSONS["knowledge-eco"];
 
   return (
@@ -62,7 +64,7 @@ export function LearningPanel() {
         <p className="mt-6 font-body leading-relaxed text-ink">{lesson.body}</p>
         <div className="mt-5 rounded-control border border-water/20 bg-water/10 p-4"><p className="font-body text-sm font-bold text-ink">Tahukah kamu?</p><p className="mt-1 font-body text-sm text-ink">{lesson.fact}</p></div>
         <p className="mt-4 font-body text-xs text-muted">Materi memakai konteks dunia fiktif ECOQUEST. Nilai dampak dalam game adalah simulasi pembelajaran.</p>
-        <div className="mt-6 flex flex-wrap justify-end gap-3"><SecondaryButton variant="outline" onClick={closePanel}>Tutup & Lanjutkan</SecondaryButton><PrimaryButton onClick={closePanel}>Saya Mengerti</PrimaryButton></div>
+        <div className="mt-6 flex flex-wrap justify-end gap-3"><SecondaryButton variant="outline" onClick={closePanel}>Tutup & Lanjutkan</SecondaryButton><PrimaryButton onClick={() => { completeLearning(objectId); closePanel(); }}>Saya Mengerti</PrimaryButton></div>
       </section>
     </div>
   );

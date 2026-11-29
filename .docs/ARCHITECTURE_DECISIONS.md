@@ -20,8 +20,8 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | AD-03 | Phaser v4.2.1 sebagai game framework | Disetujui | Hasil technical spike |
 | AD-04 | Zustand sebagai shared state | Disetujui | Technical Architecture |
 | AD-05 | Vitest + Testing Library untuk test | Disetujui | Technical Architecture |
-| AD-06 | LocalStorage untuk persistence | Disetujui | Phase 2 |
-| AD-07 | Simulation engine pure functions | Disetujui | Phase 2 |
+| AD-06 | LocalStorage untuk persistence | Disetujui | Phase 2; game save key `ecoquest.save.v1` |
+| AD-07 | Simulation engine pure functions | Disetujui | Phase 2; implemented in `src/engine/` |
 | AD-08 | World map dan gameplay dunia memakai Phaser 4 secara bersamaan | Disetujui Phase A | Satu renderer, satu peta, konsistensi visual |
 | AD-09 | Aset 2.5D = art module prosedural vector (Phaser Graphics) sebagai placeholder yang konsisten | Disetujui Phase A | Tidak ada asset final, dilarang mengunduh aset tak jelas lisensi |
 | AD-10 | Logo resmi dari product documentation disalin ke `public/assets/branding/` | Disetujui Phase A | Produk documentation read-only |
@@ -38,6 +38,15 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | AD-21 | Geography murni shared module dikonsumsi Phaser map dan static landing SVG | Disetujui refinement | Landing tidak boot Phaser, tetapi river, roads, district anchors, dan island proportions tetap konsisten. |
 | AD-22 | World-map initial framing memakai content bounds, bukan full atmosphere bounds | Disetujui refinement | Island mengisi viewport tanpa memotong landmark; zoom/pan tetap clamped. |
 | AD-23 | Gameplay viewport memakai responsive 75vh desktop, touch controls, dan Fullscreen API fallback | Disetujui refinement | Play area lebih besar tanpa mengubah Phaser stack atau lifecycle tunggal. |
+
+## 1b. Phase 2 — Core Game Foundation
+
+- **Authoritative state:** `useGameStore` (`src/stores/gameStore.ts`) owns player economy, city indicators, mission progression, learning completion, and reflections. `useAppStore` remains UI-only (screen, panel, pause, journal view). Phaser keeps only transient render state.
+- **Engine location:** pure simulation and mission engines live in `src/engine/` (`simulation.ts`, `mission.ts`) per AD-07. Domain types and invariants live in `src/domain/`.
+- **Indicator key naming:** the canonical four indicators (AD-12) are implemented as `environment`, `community`, `economy`, `resourceEfficiency`. `community` is the short implementation key for "communityWellbeing"; no fifth indicator exists.
+- **Initial state:** `environment 45, community 55, economy 60, resourceEfficiency 40`, `ecoCoins 150` per AD-13/D-05.
+- **Reward:** completing a mission grants `60` Eco Coins exactly once, detected by a progression status diff in the store (`MISSION_COMPLETE_REWARD`).
+- **Persistence split:** `ecoquest.save.v1` (domain), `ecoquest.settings.v1` (settings), `ecoquest.progress.v1` (prototype discovery journal). Independent reset paths.
 
 ## 2. Dependency versions
 
