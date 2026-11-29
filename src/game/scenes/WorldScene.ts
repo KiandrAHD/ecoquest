@@ -172,7 +172,8 @@ export class WorldScene extends Phaser.Scene {
     this.player.setDepth(this.player.y + 1);
     this.highlightRing?.setAlpha(0.55 + Math.sin(time / 380) * 0.3);
     this.animateParticles(time);
-    this.navigationRenderer?.render(this.currentRoute, time);
+    // Animasi jalur berhenti saat pause; posisi dunia tetap tidak berubah.
+    if (!this.paused) this.navigationRenderer?.render(this.currentRoute, time);
   }
 
   private updateNavigationRoute(): void {
@@ -207,6 +208,19 @@ export class WorldScene extends Phaser.Scene {
       bounds: this.grid,
     });
     this.navigationRenderer?.render(this.currentRoute, this.navigationFrame++);
+    gameBridge.emit(GAME_EVENTS.NAVIGATION_UPDATED, this.currentRoute
+      ? {
+          objectiveId: this.currentRoute.objectiveId,
+          hotspotId: this.currentRoute.hotspotId,
+          state: this.currentRoute.state,
+          distanceTiles: this.currentRoute.distanceTiles,
+        }
+      : {
+          objectiveId: null,
+          hotspotId: null,
+          state: "missing-hotspot",
+          distanceTiles: 0,
+        });
   }
 
   // --- world consequences -------------------------------------------------

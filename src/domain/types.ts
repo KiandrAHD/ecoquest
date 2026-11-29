@@ -63,6 +63,18 @@ export interface NpcReactionDefinition {
   mood?: "positive" | "concerned" | "neutral";
 }
 
+/** Teks panduan per objective. Semua copy pemain berasal dari data misi. */
+export interface ObjectiveGuidance {
+  /** Instruksi saat objective ini aktif. */
+  hint: string;
+  /** Alasan edukatif: mengapa pemain melakukan ini. */
+  why: string;
+  /** Label tujuan dunia, misalnya "SALURAN AIR LIMBAH". */
+  targetLabel: string;
+  /** Instruksi langkah berikutnya setelah objective ini selesai. */
+  nextInstruction: string;
+}
+
 /** One objective inside a mission. `required` gates mission completion. */
 export interface MissionObjective {
   id: string;
@@ -70,6 +82,8 @@ export interface MissionObjective {
   required: boolean;
   /** Learning content that must be completed before the objective can close. */
   learningId?: string;
+  /** Panduan pemain untuk objective ini. */
+  guidance?: ObjectiveGuidance;
 }
 
 /** A decision the player can spend Eco Coins on. Effects come from data only. */
@@ -96,6 +110,40 @@ export interface MissionCompletionRequirements {
   decisionIds?: string[];
   miniGame?: boolean;
   reflection?: boolean;
+}
+
+/** Briefing sebelum misi dimulai, ditulis penuh per misi. */
+export interface MissionBriefingData {
+  /** Latar belakang masalah. */
+  background: string;
+  /** Tujuan pemain dalam misi. */
+  goal: string;
+  /** Hasil pembelajaran yang diharapkan. */
+  outcomes: string[];
+  /** Karakter NPC yang terlibat. */
+  npc: Array<{ name: string; role: string }>;
+  /** Langkah-langkah misi. */
+  steps: string[];
+  /** Pemetaan SDG. */
+  sdg: string[];
+}
+
+/** Copy untuk satu tahap flow yang bukan objective. */
+export interface StageGuidance {
+  title: string;
+  instructions: string;
+  /** Alasan edukatif opsional. */
+  why?: string;
+}
+
+/** Panduan flow milik data misi (briefing sampai completion). */
+export interface MissionGuidance {
+  briefing: MissionBriefingData;
+  learning: StageGuidance;
+  decision: StageGuidance;
+  consequence: StageGuidance;
+  reflection: StageGuidance;
+  completion: StageGuidance;
 }
 
 /** Persistent outcome of the mission mini-game assessment. */
@@ -141,6 +189,8 @@ export interface MissionDefinition {
   decisions: DecisionDefinition[];
   /** Extra learning, decision, and reflection gates for mission completion. */
   completionRequirements?: MissionCompletionRequirements;
+  /** Panduan pemain: briefing, tahap keputusan, konsekuensi, refleksi, completion. */
+  guidance?: MissionGuidance;
   /** Mission unlocked once this mission completes. */
   unlocks?: MissionId;
 }
@@ -197,6 +247,8 @@ export interface GameDomainState {
   progression: ProgressionState;
   learning: LearningProgress;
   miniGames: Partial<Record<MissionId, MiniGameProgress>>;
+  /** Misi yang briefing-nya sudah ditutup pemain (agar tidak tampil ulang). */
+  briefingsSeen: MissionId[];
   reflections: ReflectionEntry[];
   decisionHistory: DecisionHistoryEntry[];
   missionCompletions: MissionCompletionRecord[];

@@ -29,6 +29,15 @@ export interface InteractTarget {
   objectType: InteractableType;
 }
 
+/** Route info reported by Phaser for the active objective. */
+export interface NavigationTarget {
+  objectiveId: string | null;
+  hotspotId: string | null;
+  state: "path" | "arrived" | "unreachable" | "missing-hotspot";
+  /** Perkiraan jarak tempuh dalam satuan tile. */
+  distanceTiles: number;
+}
+
 export interface AppState {
   /** Active React screen (application UI state). */
   screen: ScreenId;
@@ -56,8 +65,12 @@ export interface AppState {
   objectiveTotal: number;
   /** Object id whose learning panel is open (stable hotspot id). */
   learningObjectId: string | null;
+  /** Object id whose NPC dialogue is open (stable hotspot id). */
+  dialogueObjectId: string | null;
   /** Nearest interactable in the world, or null when nothing is in range. */
   interactTarget: InteractTarget | null;
+  /** Current route to the active objective, reported by Phaser. */
+  navigationTarget: NavigationTarget | null;
   /** ISO timestamp of the last successful local save, or null. */
   lastSavedAt: string | null;
 
@@ -77,8 +90,12 @@ export interface AppState {
   setObjectiveTotal: (total: number) => void;
   /** Records the stable learning id currently shown in the learning panel. */
   setLearningObjectId: (objectId: string | null) => void;
+  /** Records the stable object id for the open NPC dialogue. */
+  setDialogueObjectId: (objectId: string | null) => void;
   /** Records the nearest interactable (or null when none is in range). */
   setInteractTarget: (target: InteractTarget | null) => void;
+  /** Records the current navigation route to the active objective. */
+  setNavigationTarget: (target: NavigationTarget | null) => void;
   /** Clears exploration progress for the active mission (restart). */
   resetMissionProgress: () => void;
   /** Loads persisted exploration progress from local storage. */
@@ -103,7 +120,9 @@ const initialState = {
   discoveries: [] as DiscoveryEntry[],
   objectiveTotal: 0,
   learningObjectId: null as string | null,
+  dialogueObjectId: null as string | null,
   interactTarget: null as InteractTarget | null,
+  navigationTarget: null as NavigationTarget | null,
   lastSavedAt: null as string | null,
 };
 
@@ -161,6 +180,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   setLearningObjectId: (objectId) =>
     set((state) => (state.learningObjectId === objectId ? state : { learningObjectId: objectId })),
 
+  setDialogueObjectId: (objectId) =>
+    set((state) => (state.dialogueObjectId === objectId ? state : { dialogueObjectId: objectId })),
+
   setInteractTarget: (target) =>
     set((state) => {
       const current = state.interactTarget;
@@ -171,6 +193,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       return { interactTarget: target };
     }),
 
+  setNavigationTarget: (target) =>
+    set((state) => {
+      const current = state.navigationTarget;
+      if (!current && !target) return state;
+      if (
+        current &&
+        target &&
+        current.objectiveId === target.objectiveId &&
+        current.hotspotId === target.hotspotId &&
+        current.state === target.state &&
+        current.distanceTiles === target.distanceTiles
+      ) {
+        return state;
+      }
+      return { navigationTarget: target };
+    }),
+
   resetMissionProgress: () => {
     const cleared: AppState = {
       ...get(),
@@ -179,9 +218,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       objectiveTotal: 0,
       interactTarget: null,
       learningObjectId: null,
+      dialogueObjectId: null,
+      navigationTarget: null,
     };
     saveProgress(persistedSnapshot(cleared));
-    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null, learningObjectId: null });
+    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null, learningObjectId: null, dialogueObjectId: null, navigationTarget: null });
   },
 
   hydrateProgress: () => {
@@ -195,7 +236,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   resetProgress: () => {
     clearProgress();
-    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null, learningObjectId: null, lastSavedAt: null });
+    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null, learningObjectId: null, dialogueObjectId: null, navigationTarget: null, lastSavedAt: null });
   },
 
   resetSession: () => set({ ...initialState }),

@@ -23,11 +23,12 @@ import { createInitialProgression } from "@/engine/mission";
  * migration can branch on `version`.
  */
 export const GAME_SAVE_KEY = "ecoquest.save.v1";
-export const GAME_SAVE_VERSION = 3;
+export const GAME_SAVE_VERSION = 4;
 
 /**
  * Migrasi v1 -> v2: `worldState` ditambahkan untuk konsekuensi lingkungan.
  * Migrasi v2 -> v3: `miniGames` ditambahkan untuk skor/passing assessment.
+ * Migrasi v3 -> v4: `briefingsSeen` ditambahkan agar briefing tidak berulang.
  * Save lama tetap valid: `normalizeGameSave` mengisi field baru dengan state
  * aman ketika field tidak ada, jadi pemain lama tidak kehilangan progres.
  */
@@ -54,6 +55,7 @@ export function createDefaultDomainState(): GameDomainState {
     progression: createInitialProgression(),
     learning: { completedIds: [] },
     miniGames: {},
+    briefingsSeen: [],
     reflections: [],
     decisionHistory: [],
     missionCompletions: [],
@@ -244,6 +246,7 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
     progression,
     learning: normalizeLearning(source.learning),
     miniGames: normalizeMiniGames(source.miniGames),
+    briefingsSeen: pickStringArray(source.briefingsSeen).filter((id) => MISSION_IDS.includes(id as MissionId)) as MissionId[],
     reflections: normalizeReflections(source.reflections),
     decisionHistory: normalizeDecisionHistory(source.decisionHistory),
     missionCompletions: normalizeMissionCompletions(source.missionCompletions, progression, completionTimestamp),

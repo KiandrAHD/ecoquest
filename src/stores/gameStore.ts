@@ -67,6 +67,8 @@ export interface GameStoreState extends GameDomainState {
   /** Evaluates the mission mini-game and persists attempts/best score/pass. */
   submitMiniGame: (missionId: MissionId, answers: MiniGameAnswers) => MiniGameResult | null;
   addReflection: (text: string, missionId: MissionId | null) => void;
+  /** Menandai briefing telah dilihat, disimpan satu kali per misi. */
+  markBriefingSeen: (missionId: MissionId) => void;
 }
 
 function withMission(
@@ -144,6 +146,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       progression: partial.progression ?? current.progression,
       learning: partial.learning ?? current.learning,
       miniGames: partial.miniGames ?? current.miniGames,
+      briefingsSeen: partial.briefingsSeen ?? current.briefingsSeen,
       reflections: partial.reflections ?? current.reflections,
       decisionHistory: partial.decisionHistory ?? current.decisionHistory,
       missionCompletions: partial.missionCompletions ?? current.missionCompletions,
@@ -157,6 +160,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       progression: state.progression,
       learning: state.learning,
       miniGames: state.miniGames,
+      briefingsSeen: state.briefingsSeen,
       reflections: state.reflections,
       decisionHistory: state.decisionHistory,
       missionCompletions: state.missionCompletions,
@@ -195,8 +199,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         delete miniGames[missionId];
         return autosave({
           progression: withMission(state.progression, missionId, resetMissionProgress),
-          // Replay: mini-game harus diselesaikan ulang, konsekuensi global permanen tetap.
+          // Replay: mini-game dan briefing harus dijalani ulang; konsekuensi global permanen tetap.
           miniGames,
+          briefingsSeen: state.briefingsSeen.filter((id) => id !== missionId),
           worldState: retainPermanentWorldEffects(state.worldState),
         });
       }),
@@ -319,6 +324,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       };
       set((state) => autosave({ reflections: [...state.reflections, entry] }));
     },
+
+    markBriefingSeen: (missionId) =>
+      set((state) => {
+        if (state.briefingsSeen.includes(missionId)) return {};
+        return autosave({ briefingsSeen: [...state.briefingsSeen, missionId] });
+      }),
   };
 });
 

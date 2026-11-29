@@ -23,6 +23,10 @@ import { MissionHud } from "@/features/game-ui/MissionHud";
 import { PauseMenu } from "@/features/game-ui/PauseMenu";
 import { VirtualController } from "@/features/game-ui/VirtualController";
 import { MissionTransitionOverlay } from "@/features/missions/transitions/MissionTransitionOverlay";
+import { MissionBriefing } from "@/features/missions/guidance/MissionBriefing";
+import { QuestGuideCard } from "@/features/missions/guidance/QuestGuideCard";
+import { EcoToast, type EcoDialogueEvent } from "@/features/missions/guidance/EcoToast";
+import { getObjectiveCompletionInstruction } from "@/engine/missionFlow";
 import type { MissionId } from "@/types";
 
 /** Coarse pointer = phone/tablet, where the D-pad should appear by default. */
@@ -63,6 +67,8 @@ export function GamePrototype() {
   const missionStatus = useGameStore((state) => state.progression.missions[mission.id]?.status);
   const decisionCount = useGameStore((state) => state.progression.missions[mission.id]?.appliedDecisionIds.length ?? 0);
   const miniGamePassed = useGameStore((s) => s.miniGames[mission.id]?.passed ?? false);
+  const briefingsSeen = useGameStore((s) => s.briefingsSeen);
+  const markBriefingSeen = useGameStore((s) => s.markBriefingSeen);
   const showTutorialHints = useSettingsStore((state) => state.showTutorialHints);
   const showInteractionPrompts = useSettingsStore((state) => state.showInteractionPrompts);
   const keyboardHints = useSettingsStore((state) => state.keyboardHints);
@@ -86,6 +92,32 @@ export function GamePrototype() {
   const inspection = missionProgress ? summarizeInspection(missionProgress) : { inspected: 0, completed: 0, total: missionDefinition?.objectives.length ?? 0 };
   const visited = inspection.inspected;
   const objectiveTotalCount = inspection.total;
+  const briefingOpen = Boolean(missionDefinition?.guidance && !briefingsSeen.includes(mission.id));
+
+  // Pesan ECO muncul saat langkah benar-benar selesai, bukan saat panel dibuka.
+  const completedObjectives = missionDefinition
+    ? missionDefinition.objectives.filter((objective) => objectives?.[objective.id] === "completed").length
+    : 0;
+
+  /**
+   * Pesan ECO tidak disimpan di state: diturunkan dari progres authoritative.
+   * `key` unik membuat EcoToast hanya menampilkan pesan baru (bukan saat muat).
+   */
+  let ecoToast: { event: EcoDialogueEvent; message: string; key: string } | null = null;
+  if (missionDefinition?.guidance && missionProgress && !briefingOpen) {
+    if (decisionCount > 0) {
+      ecoToast = {
+        event: "world-impact",
+        message: missionDefinition.guidance.consequence.instructions,
+        key: `decision-${mission.id}-${decisionCount}`,
+      };
+    } else if (completedObjectives > 0) {
+      const instruction = getObjectiveCompletionInstruction(missionDefinition, missionProgress);
+      if (instruction) {
+        ecoToast = { event: "objective-complete", message: instruction, key: `obj-${mission.id}-${completedObjectives}` };
+      }
+    }
+  }
 
   useEffect(() => {
     if (gameStatus === "ready") setPaused(false);
@@ -186,6 +218,16 @@ export function GamePrototype() {
             fullscreenClassName="h-[100dvh] min-h-0 w-screen rounded-none border-0 shadow-none"
           >
             <GameCanvas className="absolute inset-0 h-full w-full" missionId={mission.id} />
+            <QuestGuideCard missionId={mission.id} onOpenDecision={() => openPanel("decision")} onOpenMiniGame={() => openPanel("minigame")} onOpenJournal={openJournal} />
+            <EcoToast missionId={mission.id} event={ecoToast?.event ?? null} message={ecoToast?.message ?? null} messageKey={ecoToast?.key ?? null} />
+            {missionDefinition && briefingOpen ? (
+              <MissionBriefing
+                mission={missionDefinition}
+                onStart={() => markBriefingSeen(mission.id)}
+                onHowToPlay={() => navigate("how-to-play")}
+                onSkip={() => markBriefingSeen(mission.id)}
+              />
+            ) : null}
             <MissionHud
               missionNumber={mission.number}
               title={mission.titleIndonesia}

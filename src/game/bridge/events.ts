@@ -51,6 +51,8 @@ export const GAME_EVENTS = {
   SET_WORLD_PREFS: "SET_WORLD_PREFS",
   /** React -> Phaser: restart the active mission world. */
   RESTART_MISSION: "RESTART_MISSION",
+  /** Phaser -> React: route/waypoint changed (drives distance + direction in the guide). */
+  NAVIGATION_UPDATED: "NAVIGATION_UPDATED",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -165,6 +167,17 @@ export interface EmptyPayload {
   reason?: string;
 }
 
+/** Status rute yang dilaporkan Phaser ke React untuk panduan. */
+export type QuestRouteStatePayload = "path" | "arrived" | "unreachable" | "missing-hotspot";
+
+export interface NavigationUpdatePayload {
+  objectiveId: string | null;
+  hotspotId: string | null;
+  state: QuestRouteStatePayload;
+  /** Perkiraan jarak tempuh dalam satuan tile. */
+  distanceTiles: number;
+}
+
 /**
  * Typed mapping of every event to its payload. Used to make the bridge fully typed.
  */
@@ -192,4 +205,5 @@ export interface GameEventMap {
   FOCUS_HOTSPOT: FocusHotspotPayload;
   SET_WORLD_PREFS: WorldPreferencesPayload;
   RESTART_MISSION: EmptyPayload;
+  NAVIGATION_UPDATED: NavigationUpdatePayload;
 }

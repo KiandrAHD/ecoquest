@@ -13,12 +13,76 @@ const defineDecisions = (decisions: DecisionDefinition[], requiredObjectives: st
  */
 
 const RIVER_OBJECTIVES: MissionObjective[] = [
-  { id: "clue-drain", title: "Periksa saluran air limbah", required: true, learningId: "clue-drain" },
-  { id: "clue-waste", title: "Catat sampah di tepi sungai", required: true, learningId: "clue-waste" },
-  { id: "knowledge-eco", title: "Baca papan pengetahuan ECO", required: true, learningId: "knowledge-eco" },
-  { id: "npc-bu-sari", title: "Bicara dengan Bu Sari", required: true },
-  { id: "community-cleanup", title: "Kunjungi posko aksi warga", required: true },
-  { id: "eco-companion", title: "Dengarkan petunjuk ECO", required: false, learningId: "eco-companion" },
+  {
+    id: "clue-drain",
+    title: "Periksa saluran air limbah",
+    required: true,
+    learningId: "clue-drain",
+    guidance: {
+      hint: "Dekati saluran air limbah di tepi jalan, lalu periksa untuk melihat ke mana air buangan mengalir.",
+      why: "Air limbah rumah tangga bisa membawa pencemar ke sungai. Menemukan sumbernya membantu warga memilih solusi yang tepat.",
+      targetLabel: "SALURAN AIR LIMBAH",
+      nextInstruction: "Bagus! Sekarang catat sampah yang menumpuk di tepi sungai.",
+    },
+  },
+  {
+    id: "clue-waste",
+    title: "Catat sampah di tepi sungai",
+    required: true,
+    learningId: "clue-waste",
+    guidance: {
+      hint: "Telusuri tepi sungai dan catat tumpukan sampah yang mengganggu aliran air.",
+      why: "Sampah yang terbawa hujan menyumbat saluran dan mencemari sungai.",
+      targetLabel: "TEPI SUNGAI",
+      nextInstruction: "Bagus! Selanjutnya baca papan pengetahuan ECO untuk memahami hubungan limbah dan air bersih.",
+    },
+  },
+  {
+    id: "knowledge-eco",
+    title: "Baca papan pengetahuan ECO",
+    required: true,
+    learningId: "knowledge-eco",
+    guidance: {
+      hint: "Temui papan pengetahuan ECO dan baca penjelasannya.",
+      why: "Belajar dulu membantu memilih solusi yang benar, bukan sekadar membersihkan akibat.",
+      targetLabel: "PAPAN PENGETAHUAN ECO",
+      nextInstruction: "Bagus! Sekarang temui Bu Sari untuk mendengar cerita warga.",
+    },
+  },
+  {
+    id: "npc-bu-sari",
+    title: "Bicara dengan Bu Sari",
+    required: true,
+    guidance: {
+      hint: "Cari Bu Sari di permukiman dan dengarkan pengalamannya tentang sungai.",
+      why: "Suara warga menunjukkan dampak nyata pencemaran pada kehidupan sehari-hari.",
+      targetLabel: "BU SARI",
+      nextInstruction: "Bagus! Kunjungi posko aksi warga untuk melihat kesiapan komunitas.",
+    },
+  },
+  {
+    id: "community-cleanup",
+    title: "Kunjungi posko aksi warga",
+    required: true,
+    guidance: {
+      hint: "Datangi posko aksi warga dan cari tahu rencana mereka.",
+      why: "Perubahan bertahan lama bila warga ikut merawat sungai bersama.",
+      targetLabel: "POSKO AKSI WARGA",
+      nextInstruction: "Investigasi selesai! Sekarang saatnya memilih program yang paling sesuai untuk sungai.",
+    },
+  },
+  {
+    id: "eco-companion",
+    title: "Dengarkan petunjuk ECO",
+    required: false,
+    learningId: "eco-companion",
+    guidance: {
+      hint: "Dengarkan petunjuk ECO kapan saja untuk memahami hubungan antar petunjuk.",
+      why: "ECO membantu menghubungkan temuan menjadi pemahaman utuh.",
+      targetLabel: "PETUNJUK ECO",
+      nextInstruction: "Petunjuk ECO tersimpan. Lanjutkan investigasi.",
+    },
+  },
 ];
 
 const RIVER_REQUIRED = ["clue-drain", "clue-waste", "knowledge-eco", "npc-bu-sari", "community-cleanup"];
@@ -70,9 +134,41 @@ const RIVER_DECISIONS: DecisionDefinition[] = defineDecisions([
 ], RIVER_REQUIRED);
 
 const MARKET_OBJECTIVES: MissionObjective[] = [
-  { id: "market-sorting", title: "Amati tempat pemilahan sampah", required: true, learningId: "market-sorting" },
-  { id: "market-organic", title: "Pelajari sampah organik pasar", required: true, learningId: "market-organic" },
-  { id: "market-vendor", title: "Bicara dengan pedagang", required: true },
+  {
+    id: "market-sorting",
+    title: "Amati tempat pemilahan sampah",
+    required: true,
+    learningId: "market-sorting",
+    guidance: {
+      hint: "Datangi area pemilahan sampah pasar dan amati bagaimana sampah dipisahkan.",
+      why: "Pemilahan dari sumber membuat sampah lebih mudah diolah dan mengurangi volume ke TPA.",
+      targetLabel: "AREA PEMILAHAN SAMPAH",
+      nextInstruction: "Bagus! Sekarang pelajari sampah organik di sekitar pasar.",
+    },
+  },
+  {
+    id: "market-organic",
+    title: "Pelajari sampah organik pasar",
+    required: true,
+    learningId: "market-organic",
+    guidance: {
+      hint: "Temui area sampah organik dan pelajari bagaimana sisa sayur dan buah bisa diolah.",
+      why: "Sampah organik pasar bisa menjadi kompos, bukan beban lingkungan.",
+      targetLabel: "AREA PENGOLAHAN ORGANIK",
+      nextInstruction: "Bagus! Sekarang temui Pak Budi dan cari tahu permasalahan pedagang.",
+    },
+  },
+  {
+    id: "market-vendor",
+    title: "Bicara dengan pedagang",
+    required: true,
+    guidance: {
+      hint: "Cari Pak Budi di pasar dan dengarkan masalah sampah dari sudut pandang pedagang.",
+      why: "Pedagang adalah pihak yang paling merasakan dan dapat mengubah kebiasaan pasar.",
+      targetLabel: "PAK BUDI (PEDAGANG)",
+      nextInstruction: "Investigasi selesai! Sekarang bantu warga pasar menentukan solusi pengelolaan sampah.",
+    },
+  },
 ];
 
 const MARKET_REQUIRED = ["market-sorting", "market-organic", "market-vendor"];
@@ -108,9 +204,41 @@ const MARKET_DECISIONS: DecisionDefinition[] = defineDecisions([
 ], MARKET_REQUIRED);
 
 const ENERGY_OBJECTIVES: MissionObjective[] = [
-  { id: "energy-grid", title: "Periksa jaringan listrik", required: true, learningId: "energy-grid" },
-  { id: "energy-solar", title: "Pelajari panel energi terbarukan", required: true, learningId: "energy-solar" },
-  { id: "energy-household", title: "Bicara dengan warga tentang hemat energi", required: true },
+  {
+    id: "energy-grid",
+    title: "Periksa jaringan listrik",
+    required: true,
+    learningId: "energy-grid",
+    guidance: {
+      hint: "Periksa jaringan listrik di distrik energi dan amati sumber energinya.",
+      why: "Sebagian besar listrik kota masih berasal dari sumber yang menghasilkan emisi.",
+      targetLabel: "JARINGAN LISTRIK",
+      nextInstruction: "Bagus! Sekarang pelajari panel energi terbarukan.",
+    },
+  },
+  {
+    id: "energy-solar",
+    title: "Pelajari panel energi terbarukan",
+    required: true,
+    learningId: "energy-solar",
+    guidance: {
+      hint: "Temui panel energi terbarukan dan pelajari cara kerjanya.",
+      why: "Energi terbarukan mengurangi emisi tanpa menghabiskan sumber daya alam.",
+      targetLabel: "PANEL ENERGI TERBARUKAN",
+      nextInstruction: "Bagus! Sekarang bicara dengan warga tentang hemat energi.",
+    },
+  },
+  {
+    id: "energy-household",
+    title: "Bicara dengan warga tentang hemat energi",
+    required: true,
+    guidance: {
+      hint: "Temui warga dan cari tahu bagaimana mereka menggunakan energi setiap hari.",
+      why: "Efisiensi energi dimulai dari kebiasaan rumah tangga.",
+      targetLabel: "WARGA DISTRIK ENERGI",
+      nextInstruction: "Investigasi selesai! Sekarang rencanakan transisi energi yang bersih.",
+    },
+  },
 ];
 
 const ENERGY_REQUIRED = ["energy-grid", "energy-solar", "energy-household"];
@@ -161,6 +289,61 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     objectives: RIVER_OBJECTIVES,
     decisions: RIVER_DECISIONS,
     completionRequirements: RIVER_COMPLETION,
+    guidance: {
+      briefing: {
+        background:
+          "Sungai di Nusantara Valley mulai keruh. Warga menduga ada limbah rumah tangga dan sampah yang masuk ke aliran sungai.",
+        goal: "Cari sumber pencemaran, pelajari dampaknya, lalu pilih solusi yang paling tepat.",
+        outcomes: [
+          "Menjelaskan hubungan limbah rumah tangga dan kualitas air.",
+          "Membandingkan pencegahan di sumber dengan pembersihan.",
+          "Memilih solusi berbasis bukti investigasi.",
+        ],
+        npc: [
+          { name: "Bu Sari", role: "Warga tepi sungai" },
+          { name: "ECO", role: "Pendamping edukasi" },
+        ],
+        steps: [
+          "Periksa saluran air limbah.",
+          "Catat sampah di tepi sungai.",
+          "Baca papan pengetahuan ECO.",
+          "Bicara dengan Bu Sari.",
+          "Kunjungi posko aksi warga.",
+          "Pilih dan terapkan solusi.",
+          "Tulis refleksi.",
+        ],
+        sdg: ["SDG 6.3", "SDG 6.b"],
+      },
+      learning: {
+        title: "Pahami sumber pencemaran",
+        instructions:
+          "Lengkapi materi pada setiap petunjuk, lalu lulus mini-game investigasi untuk memastikan pemahamanmu.",
+        why: "Keputusan yang baik lahir dari pemahaman, bukan tebakan.",
+      },
+      decision: {
+        title: "Pilih solusi sungai",
+        instructions:
+          "Investigasi selesai! Buka Keputusan Kota dan pilih program yang paling sesuai dengan temuanmu.",
+        why: "Setiap solusi punya biaya dan dampak berbeda bagi lingkungan, ekonomi, dan warga.",
+      },
+      consequence: {
+        title: "Lihat perubahan dunia",
+        instructions:
+          "Keputusan diterapkan! Perhatikan fasilitas baru di sekitar sungai dan reaksi warga.",
+        why: "Keputusan kota mengubah dunia nyata di sekitarmu.",
+      },
+      reflection: {
+        title: "Uji pemahaman & refleksi",
+        instructions:
+          "Selesaikan mini-game pembelajaran, lalu buka Jurnal dan tulis apa yang kamu pelajari tentang menjaga sungai.",
+        why: "Refleksi mengubah pengalaman menjadi pemahaman yang bertahan.",
+      },
+      completion: {
+        title: "Misi selesai",
+        instructions: "Semua syarat terpenuhi. Lanjutkan ke misi berikutnya saat siap.",
+        why: "Satu sungai bersih adalah awal dari kota yang lebih sehat.",
+      },
+    },
     unlocks: "zero-waste-neighborhood",
   },
   {
@@ -174,6 +357,59 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
       miniGame: true,
       reflection: true,
     },
+    guidance: {
+      briefing: {
+        background:
+          "Pasar Nusantara Valley menghasilkan banyak sampah setiap hari. Sebagian sampah organik tercampur dan menumpuk.",
+        goal: "Pahami masalah sampah pasar, lalu pilih program pengelolaan yang paling efektif.",
+        outcomes: [
+          "Menjelaskan manfaat pemilahan sampah.",
+          "Membedakan sampah organik dan anorganik.",
+          "Memilih solusi pengurangan sampah dari sumber.",
+        ],
+        npc: [
+          { name: "Pak Budi", role: "Pedagang pasar" },
+          { name: "ECO", role: "Pendamping edukasi" },
+        ],
+        steps: [
+          "Amati tempat pemilahan sampah.",
+          "Pelajari sampah organik pasar.",
+          "Bicara dengan pedagang.",
+          "Selesaikan mini-game.",
+          "Pilih program pengelolaan.",
+          "Lihat perubahan pasar.",
+          "Tulis refleksi.",
+        ],
+        sdg: ["SDG 12.5", "SDG 11.6"],
+      },
+      learning: {
+        title: "Pahami sampah pasar",
+        instructions: "Lengkapi materi pemilahan dan sampah organik, lalu lulus mini-game sortir sampah.",
+        why: "Memilah dengan benar adalah dasar pengelolaan sampah yang efektif.",
+      },
+      decision: {
+        title: "Pilih solusi sampah",
+        instructions:
+          "Investigasi selesai! Buka Keputusan Kota dan bantu warga pasar memilih solusi pengelolaan sampah.",
+        why: "Mengurangi sampah dari sumber lebih efektif daripada hanya membersihkan setelah menumpuk.",
+      },
+      consequence: {
+        title: "Lihat perubahan pasar",
+        instructions: "Keputusan diterapkan! Perhatikan fasilitas baru dan reaksi pedagang di pasar.",
+        why: "Program yang tepat mengubah cara pasar mengelola sampah.",
+      },
+      reflection: {
+        title: "Uji pemahaman & refleksi",
+        instructions:
+          "Selesaikan mini-game pemilahan, lalu buka Jurnal dan jawab: mengapa mengurangi sampah dari sumbernya lebih efektif daripada hanya membersihkan setelah menumpuk?",
+        why: "Refleksi membantu kebiasaan baik bertahan.",
+      },
+      completion: {
+        title: "Misi selesai",
+        instructions: "Semua syarat terpenuhi. Lanjutkan ke misi energi saat siap.",
+        why: "Pasar minim sampah menular ke lingkungan sekitarnya.",
+      },
+    },
     unlocks: "power-the-future",
   },
   {
@@ -186,6 +422,60 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
       decisionIds: ENERGY_DECISIONS.map((decision) => decision.id),
       miniGame: true,
       reflection: true,
+    },
+    guidance: {
+      briefing: {
+        background:
+          "Kebutuhan listrik Nusantara Valley terus naik. Sebagian energi masih dari sumber yang menimbulkan emisi.",
+        goal: "Pahami sumber energi kota dan rencanakan transisi ke energi yang lebih bersih.",
+        outcomes: [
+          "Menjelaskan perbedaan energi terbarukan dan tidak terbarukan.",
+          "Menghubungkan efisiensi energi dengan pengurangan emisi.",
+          "Memilih rencana energi yang seimbang.",
+        ],
+        npc: [
+          { name: "Petugas Energi", role: "Pengelola jaringan listrik" },
+          { name: "Warga Distrik Energi", role: "Pengguna energi harian" },
+          { name: "ECO", role: "Pendamping edukasi" },
+        ],
+        steps: [
+          "Periksa jaringan listrik.",
+          "Pelajari panel energi terbarukan.",
+          "Bicara dengan warga.",
+          "Selesaikan mini-game.",
+          "Pilih rencana energi.",
+          "Lihat perubahan distrik.",
+          "Tulis refleksi.",
+        ],
+        sdg: ["SDG 7.2", "SDG 7.3"],
+      },
+      learning: {
+        title: "Pahami energi bersih",
+        instructions: "Lengkapi materi jaringan dan energi terbarukan, lalu lulus mini-game solusi energi.",
+        why: "Transisi energi butuh pemahaman, bukan sekadar mengganti sumber.",
+      },
+      decision: {
+        title: "Pilih rencana energi",
+        instructions:
+          "Investigasi selesai! Buka Keputusan Kota dan pilih rencana energi yang paling seimbang.",
+        why: "Setiap pilihan energi punya dampak pada emisi, biaya, dan efisiensi.",
+      },
+      consequence: {
+        title: "Lihat perubahan distrik",
+        instructions: "Keputusan diterapkan! Perhatikan fasilitas energi baru dan reaksi warga.",
+        why: "Energi bersih terlihat dari perubahan nyata di distrik.",
+      },
+      reflection: {
+        title: "Uji pemahaman & refleksi",
+        instructions:
+          "Selesaikan mini-game energi, lalu buka Jurnal dan tulis bagaimana pilihan energimu memengaruhi masa depan kota.",
+        why: "Refleksi menutup perjalanan belajar energi.",
+      },
+      completion: {
+        title: "Misi selesai",
+        instructions: "Semua misi utama selesai. Lihat rangkuman perjalananmu di layar penutup.",
+        why: "Kota yang lebih hijau adalah hasil dari banyak keputusan kecil.",
+      },
     },
   },
 ];

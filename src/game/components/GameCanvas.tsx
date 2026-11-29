@@ -44,6 +44,8 @@ export function GameCanvas({ className, kind = "mission", missionId }: GameCanva
   const setObjectiveTotal = useAppStore((state) => state.setObjectiveTotal);
   const setInteractTarget = useAppStore((state) => state.setInteractTarget);
   const setLearningObjectId = useAppStore((state) => state.setLearningObjectId);
+  const setDialogueObjectId = useAppStore((state) => state.setDialogueObjectId);
+  const setNavigationTarget = useAppStore((state) => state.setNavigationTarget);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -101,7 +103,11 @@ export function GameCanvas({ className, kind = "mission", missionId }: GameCanva
     });
     const offDialogue = gameBridge.on(GAME_EVENTS.REQUEST_OPEN_DIALOGUE, (payload) => {
       recordGameEvent(`REQUEST_OPEN_DIALOGUE — ${payload.label}`);
+      setDialogueObjectId(payload.objectId);
       openPanel("dialogue");
+    });
+    const offNavigation = gameBridge.on(GAME_EVENTS.NAVIGATION_UPDATED, (payload) => {
+      setNavigationTarget(payload);
     });
 
     try {
@@ -126,7 +132,10 @@ export function GameCanvas({ className, kind = "mission", missionId }: GameCanva
       offLearning();
       offDistrict();
       offDialogue();
+      offNavigation();
       setInteractTarget(null);
+      setDialogueObjectId(null);
+      setNavigationTarget(null);
       const game = gameRef.current;
       if (game) {
         game.destroy(true);
@@ -145,6 +154,8 @@ export function GameCanvas({ className, kind = "mission", missionId }: GameCanva
     setGameStatus,
     setInteractTarget,
     setLearningObjectId,
+    setDialogueObjectId,
+    setNavigationTarget,
     setObjectiveTotal,
   ]);
 

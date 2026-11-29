@@ -6,6 +6,7 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { Badge } from "@/components/ui/Badge";
 import { EcoMascot } from "@/components/ui/EcoMascot";
 import { MISSIONS } from "@/data/missions";
+import { getMissionDefinition } from "@/data/missionDefinitions";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import type { DiscoveryEntry, InteractableType } from "@/types";
@@ -26,6 +27,7 @@ function formatDiscoveryTime(value: string): string {
 
 function DiscoveryRow({ entry }: { entry: DiscoveryEntry }) {
   const meta = TYPE_META[entry.type] ?? TYPE_META.clue;
+  const mission = entry.missionId ? MISSIONS.find((item) => item.id === entry.missionId) : undefined;
   return (
     <li className="flex items-start gap-3 rounded-control border border-border bg-paper p-3">
       <span
@@ -38,7 +40,7 @@ function DiscoveryRow({ entry }: { entry: DiscoveryEntry }) {
         <p className="font-body text-sm font-bold text-ink">{entry.label}</p>
         <p className="font-body text-xs text-muted">
           {meta.label}
-          {entry.missionId ? " · Misi 01" : ""} · {formatDiscoveryTime(entry.at)}
+          {mission ? ` · Misi 0${mission.number}` : ""} · {formatDiscoveryTime(entry.at)}
         </p>
       </div>
       <span className="rounded-badge bg-mint px-2 py-0.5 font-body text-xs font-bold text-forest">Ditemukan</span>
@@ -74,6 +76,10 @@ export function JournalDialog() {
   const missionReflections = activeMissionId
     ? reflections.filter((entry) => entry.missionId === activeMissionId)
     : [];
+  // Prompt refleksi berasal dari data misi aktif, bukan teks generik misi 01.
+  const reflectionGuidance = activeMissionId
+    ? getMissionDefinition(activeMissionId)?.guidance?.reflection
+    : undefined;
 
   const submitReflection = (): void => {
     if (!activeMissionId) return;
@@ -202,7 +208,8 @@ export function JournalDialog() {
               Refleksi Misi
             </h3>
             <p className="mt-1 font-body text-xs text-muted">
-              Tulis apa yang kamu pelajari dari misi ini. Refleksi adalah salah satu syarat menyelesaikan misi.
+              {reflectionGuidance?.instructions ??
+                "Tulis apa yang kamu pelajari dari misi ini. Refleksi adalah salah satu syarat menyelesaikan misi."}
             </p>
             {missionReflections.length > 0 ? (
               <ul className="mt-3 grid gap-2">
@@ -225,7 +232,7 @@ export function JournalDialog() {
               onChange={(event) => setReflectionText(event.target.value)}
               rows={3}
               disabled={!activeMissionId}
-              placeholder="Contoh: Aku belajar bahwa mencegah sampah masuk sungai lebih efektif daripada hanya membersihkannya."
+              placeholder="Tulis refleksimu: apa yang kamu pelajari dan bagaimana kamu akan menerapkannya?"
               className="mt-1 w-full rounded-control border border-border bg-paper px-3 py-2 font-body text-sm text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
             />
             <div className="mt-2 flex justify-end">
