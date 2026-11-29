@@ -48,6 +48,15 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 - **Reward:** completing a mission grants `60` Eco Coins exactly once, detected by a progression status diff in the store (`MISSION_COMPLETE_REWARD`).
 - **Persistence split:** `ecoquest.save.v1` (domain), `ecoquest.settings.v1` (settings), `ecoquest.progress.v1` (prototype discovery journal). Independent reset paths.
 
+## 1c. Decision System — Fullscreen
+
+- **AD-24** — Decision Panel lives inside `GameplayStage`; while fullscreen it portals to the registered stage root via `useDialogContainer`, never to `document.body`. Reason: the Fullscreen API only paints the fullscreen element and descendants.
+- **AD-25** — Preview and execution share `validateDecision` / `applyDecision` from `src/engine/simulation.ts`. No UI-only preview math.
+- **AD-26** — Applied decisions are appended to `decisionHistory` (`DecisionHistoryEntry`) in the authoritative store and persisted under `ecoquest.save.v1` (schema version 1 accepts the new optional array).
+- **AD-27** — Decision prerequisites are declared in data (`requiredObjectives`) and resolved against `progression`; applying one decision never completes a mission.
+- **AD-28** — Objective completion has one source: `useGameStore.progression`. `summarizeInspection` reports `inspected` and `completed` separately; discovery counters no longer drive objective status.
+- **AD-29** — Fullscreen open/close uses existing `PAUSE_GAME` / `RESUME_GAME`; `document.exitFullscreen()` is never called by the panel. Resume happens only if gameplay was not already paused.
+
 ## 2. Dependency versions
 
 | Package | Version | Alasan |

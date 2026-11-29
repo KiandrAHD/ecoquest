@@ -132,6 +132,16 @@ export function CompassIcon(props: IconProps) {
   );
 }
 
+/** Balance scale — the city decision entry point. */
+export function ScaleIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v18M8 21h8M12 6H5l-3 6a3 3 0 0 0 6 0Z" />
+      <path d="M12 6h7l3 6a3 3 0 0 1-6 0Z" />
+    </Svg>
+  );
+}
+
 /** Checkmark used by completed discovery rows. */
 export function CheckIcon(props: IconProps) {
   return (

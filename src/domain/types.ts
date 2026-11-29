@@ -44,6 +44,12 @@ export interface DecisionDefinition {
   cost: number;
   effects: Partial<Record<IndicatorKey, number>>;
   explanation: string;
+  /** Mission objectives that must be completed before this decision is valid. */
+  requiredObjectives?: string[];
+  /** Educational rationale shown in the detail view. */
+  rationale?: string;
+  /** Honest trade-off copy shown before confirmation. */
+  tradeoffs?: string;
 }
 
 /** Static, testable definition of a mission. Stable IDs. */
@@ -82,6 +88,19 @@ export interface ReflectionEntry {
   createdAt: string;
 }
 
+/** Immutable audit entry for every successfully applied one-time decision. */
+export interface DecisionHistoryEntry {
+  id: string;
+  decisionId: string;
+  title: string;
+  appliedAt: string;
+  cost: number;
+  before: CityIndicators;
+  after: CityIndicators;
+  explanation: string;
+  summary: string;
+}
+
 /** Complete authoritative domain state. React and Phaser never duplicate it. */
 export interface GameDomainState {
   player: PlayerState;
@@ -89,6 +108,7 @@ export interface GameDomainState {
   progression: ProgressionState;
   learning: LearningProgress;
   reflections: ReflectionEntry[];
+  decisionHistory: DecisionHistoryEntry[];
 }
 
 /** Result of validating/applying a decision. Includes before/after snapshot. */

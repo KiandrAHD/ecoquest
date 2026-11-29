@@ -61,6 +61,7 @@ export function JournalDialog() {
   const resetGameProgress = useGameStore((state) => state.resetProgress);
   const progression = useGameStore((state) => state.progression);
   const gameLastSavedAt = useGameStore((state) => state.lastSavedAt);
+  const decisionHistory = useGameStore((state) => state.decisionHistory);
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   const goToMap = (): void => {
@@ -154,6 +155,29 @@ export function JournalDialog() {
                 );
               })}
             </ul>
+          </section>
+
+          <section aria-labelledby="journal-decisions-title">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 id="journal-decisions-title" className="font-display text-lg font-bold text-ink">Jurnal Keputusan</h3>
+              <span className="font-body text-xs font-bold text-muted">{decisionHistory.length} diterapkan</span>
+            </div>
+            {decisionHistory.length === 0 ? (
+              <p className="mt-2 font-body text-sm text-muted">Belum ada keputusan kota yang diterapkan.</p>
+            ) : (
+              <ul className="mt-3 grid gap-2">
+                {decisionHistory.slice().reverse().map((entry) => (
+                  <li key={entry.id} className="rounded-control border border-border bg-paper p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-body text-sm font-bold text-ink">{entry.title}</p>
+                      <span className="rounded-badge bg-cream px-2 py-0.5 font-body text-xs font-bold text-forest">{entry.cost} Eco Coins</span>
+                    </div>
+                    <p className="mt-1 font-body text-xs text-muted">{formatDiscoveryTime(entry.appliedAt)} · {entry.summary}</p>
+                    <p className="mt-1 font-body text-xs text-ink">{entry.explanation}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       </Modal>

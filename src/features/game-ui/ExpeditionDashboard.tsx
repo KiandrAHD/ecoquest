@@ -1,7 +1,10 @@
 import { JournalIcon, TargetIcon } from "@/components/ui/Icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
+import { summarizeInspection } from "@/engine/mission";
+import { getMissionDefinition } from "@/data/missionDefinitions";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import type { MissionId } from "@/types";
 
 interface ExpeditionDashboardProps {
@@ -23,11 +26,14 @@ function statusText(status: string, paused: boolean): string {
 /** Functional below-canvas expedition summary. No duplicated progress values. */
 export function ExpeditionDashboard({ missionId, missionTitle, missionStatus, showInteractionPrompts, onOpenJournal }: ExpeditionDashboardProps) {
   const discoveries = useAppStore((state) => state.discoveries);
-  const objectiveTotal = useAppStore((state) => state.objectiveTotal);
+  const progress = useGameStore((state) => state.progression.missions[missionId]);
   const paused = useAppStore((state) => state.isPaused);
   const lastSavedAt = useAppStore((state) => state.lastSavedAt);
   const entries = discoveries.filter((entry) => !entry.missionId || entry.missionId === missionId);
-  const visited = entries.length;
+  const definition = getMissionDefinition(missionId);
+  const stats = progress ? summarizeInspection(progress) : { inspected: 0, completed: 0, total: definition?.objectives.length ?? 0 };
+  const objectiveTotal = stats.total;
+  const visited = stats.inspected;
   const percent = objectiveTotal > 0 ? Math.round((visited / objectiveTotal) * 100) : 0;
   const saveLabel = lastSavedAt
     ? `Tersimpan ${new Date(lastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`

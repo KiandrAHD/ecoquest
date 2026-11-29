@@ -1,4 +1,4 @@
-import type { DecisionDefinition, MissionDefinition, MissionObjective } from "@/domain/types";
+import type { DecisionDefinition, MissionDefinition, MissionObjective, ProgressionState } from "@/domain/types";
 
 /**
  * Static, testable mission data.
@@ -17,6 +17,8 @@ const RIVER_OBJECTIVES: MissionObjective[] = [
   { id: "community-cleanup", title: "Kunjungi posko aksi warga", required: true },
   { id: "eco-companion", title: "Dengarkan petunjuk ECO", required: false, learningId: "eco-companion" },
 ];
+
+const RIVER_REQUIRED = ["clue-drain", "clue-waste", "knowledge-eco", "npc-bu-sari", "community-cleanup"];
 
 const RIVER_DECISIONS: DecisionDefinition[] = [
   {
@@ -43,13 +45,15 @@ const RIVER_DECISIONS: DecisionDefinition[] = [
     explanation:
       "Pemilahan dari sumber meningkatkan efisiensi sumber daya dan membantu menjaga air tetap bersih.",
   },
-];
+].map((decision) => ({ ...decision, requiredObjectives: RIVER_REQUIRED }));
 
 const MARKET_OBJECTIVES: MissionObjective[] = [
   { id: "market-sorting", title: "Amati tempat pemilahan sampah", required: true, learningId: "market-sorting" },
   { id: "market-organic", title: "Pelajari sampah organik pasar", required: true, learningId: "market-organic" },
   { id: "market-vendor", title: "Bicara dengan pedagang", required: true },
 ];
+
+const MARKET_REQUIRED = ["market-sorting", "market-organic", "market-vendor"];
 
 const MARKET_DECISIONS: DecisionDefinition[] = [
   {
@@ -67,13 +71,15 @@ const MARKET_DECISIONS: DecisionDefinition[] = [
     effects: { community: 8, environment: 6, resourceEfficiency: 5 },
     explanation: "Mengurangi kemasan dari sumber menurunkan volume sampah dan menggerakkan kebiasaan warga.",
   },
-];
+].map((decision) => ({ ...decision, requiredObjectives: MARKET_REQUIRED }));
 
 const ENERGY_OBJECTIVES: MissionObjective[] = [
   { id: "energy-grid", title: "Periksa jaringan listrik", required: true, learningId: "energy-grid" },
   { id: "energy-solar", title: "Pelajari panel energi terbarukan", required: true, learningId: "energy-solar" },
   { id: "energy-household", title: "Bicara dengan warga tentang hemat energi", required: true },
 ];
+
+const ENERGY_REQUIRED = ["energy-grid", "energy-solar", "energy-household"];
 
 const ENERGY_DECISIONS: DecisionDefinition[] = [
   {
@@ -91,7 +97,7 @@ const ENERGY_DECISIONS: DecisionDefinition[] = [
     effects: { resourceEfficiency: 10, economy: 6 },
     explanation: "Audit menemukan pemborosan sehingga energi dan biaya lebih efisien.",
   },
-];
+].map((decision) => ({ ...decision, requiredObjectives: ENERGY_REQUIRED }));
 
 /** All missions, in progression order. `unlocks` encodes the GDD chain. */
 export const MISSION_DEFINITIONS: MissionDefinition[] = [
@@ -150,4 +156,21 @@ export function findMissionByDecision(decisionId: string): MissionDefinition | u
 /** Collects every decision id defined in data. */
 export function allDecisionIds(): string[] {
   return MISSION_DEFINITIONS.flatMap((mission) => mission.decisions.map((decision) => decision.id));
+}
+
+/** Required objective titles the player has not completed yet. */
+export function missingPrerequisites(progression: ProgressionState, decision: DecisionDefinition): string[] {
+  const required = decision.requiredObjectives ?? [];
+  if (required.length === 0) return [];
+  const mission = findMissionByDecision(decision.id);
+  if (!mission) return required;
+  const progress = progression.missions[mission.id];
+  if (!progress) return required;
+  return required
+    .filter((objectiveId) => progress.objectives[objectiveId] !== "completed")
+    .map((objectiveId) => mission.objectives.find((objective) => objective.id === objectiveId)?.title ?? objectiveId);
+}
+
+export function isDecisionAvailable(progression: ProgressionState, decision: DecisionDefinition): boolean {
+  return missingPrerequisites(progression, decision).length === 0;
 }

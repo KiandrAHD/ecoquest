@@ -1,5 +1,6 @@
 import type {
   CityIndicators,
+  DecisionHistoryEntry,
   GameDomainState,
   LearningProgress,
   MissionProgress,
@@ -45,6 +46,7 @@ export function createDefaultDomainState(): GameDomainState {
     progression: createInitialProgression(),
     learning: { completedIds: [] },
     reflections: [],
+    decisionHistory: [],
   };
 }
 
@@ -82,6 +84,26 @@ function normalizeIndicatorsInput(raw: unknown, fallback: CityIndicators): CityI
 function normalizeLearning(raw: unknown): LearningProgress {
   if (!isRecord(raw)) return { completedIds: [] };
   return { completedIds: pickStringArray(raw.completedIds) };
+}
+
+function normalizeDecisionHistory(raw: unknown): DecisionHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): DecisionHistoryEntry[] => {
+    if (!isRecord(entry) || typeof entry.id !== "string" || typeof entry.decisionId !== "string" || typeof entry.title !== "string") return [];
+    const before = normalizeIndicatorsInput(entry.before, createDefaultDomainState().city.indicators);
+    const after = normalizeIndicatorsInput(entry.after, before);
+    return [{
+      id: entry.id,
+      decisionId: entry.decisionId,
+      title: entry.title,
+      appliedAt: typeof entry.appliedAt === "string" ? entry.appliedAt : new Date().toISOString(),
+      cost: Math.max(0, pickNumber(entry.cost, 0)),
+      before,
+      after,
+      explanation: typeof entry.explanation === "string" ? entry.explanation : "",
+      summary: typeof entry.summary === "string" ? entry.summary : "Keputusan diterapkan.",
+    }];
+  });
 }
 
 function normalizeReflections(raw: unknown): ReflectionEntry[] {
@@ -153,6 +175,7 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
     progression: normalizeProgression(source.progression, fallback.progression),
     learning: normalizeLearning(source.learning),
     reflections: normalizeReflections(source.reflections),
+    decisionHistory: normalizeDecisionHistory(source.decisionHistory),
   };
 }
 

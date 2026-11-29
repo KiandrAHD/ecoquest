@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import type { GameDomainState, MissionProgress, ReflectionEntry } from "@/domain/types";
+import type {
+  DecisionHistoryEntry,
+  DecisionResult,
+  GameDomainState,
+  MissionProgress,
+  ReflectionEntry,
+} from "@/domain/types";
 import type { MissionId } from "@/types";
 import {
   completeObjective,
@@ -7,14 +13,16 @@ import {
   getMissionProgress,
   isMissionComplete,
   recordObjectiveDiscovery,
+  resetMissionProgress,
   startMission,
 } from "@/engine/mission";
-import { applyDecision as simulateDecision } from "@/engine/simulation";
+import { applyDecision as simulateDecision, validateDecision } from "@/engine/simulation";
 import {
   findMissionByDecision,
   findMissionByObjective,
   getDecisionDefinition,
   getMissionDefinition,
+  missingPrerequisites,
   MISSION_COMPLETE_REWARD,
 } from "@/data/missionDefinitions";
 import {
@@ -37,9 +45,13 @@ export interface GameStoreState extends GameDomainState {
   resetProgress: () => void;
 
   startMission: (missionId: MissionId) => void;
+  /** Replays a mission: resets its objectives without touching city/history. */
+  resetMission: (missionId: MissionId) => void;
   recordDiscovery: (objectId: string) => void;
   completeLearning: (learningId: string) => void;
-  applyDecision: (decisionId: string) => boolean;
+  /** Validates without mutating: budget, duplicates, and objective prerequisites. */
+  previewDecision: (decisionId: string) => DecisionResult | null;
+  applyDecision: (decisionId: string) => DecisionResult | null;
   addReflection: (text: string, missionId: MissionId | null) => void;
 }
 
@@ -93,6 +105,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       progression: nextProgression,
       learning: partial.learning ?? current.learning,
       reflections: partial.reflections ?? current.reflections,
+      decisionHistory: partial.decisionHistory ?? current.decisionHistory,
     };
     const ok = saveGameSave(state);
     return {
@@ -101,6 +114,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       progression: state.progression,
       learning: state.learning,
       reflections: state.reflections,
+      decisionHistory: state.decisionHistory,
       saveStatus: ok ? "saved" : "unavailable",
       lastSavedAt: ok ? new Date().toISOString() : current.lastSavedAt,
     };
@@ -129,6 +143,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     startMission: (missionId) =>
       set((state) => autosave({ progression: withMission(state.progression, missionId, startMission) })),
 
+    resetMission: (missionId) =>
+      set((state) => autosave({ progression: withMission(state.progression, missionId, resetMissionProgress) })),
+
     recordDiscovery: (objectId) =>
       set((state) => {
         const progression = progressAfterDiscovery(state, objectId);
@@ -148,12 +165,44 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         });
       }),
 
+    previewDecision: (decisionId) => {
+      const decision = getDecisionDefinition(decisionId);
+      if (!decision) return null;
+      const state = get();
+      const missing = missingPrerequisites(state.progression, decision);
+      if (missing.length > 0) {
+        return {
+          ok: false,
+          decisionId,
+          reason: `Selesaikan tujuan berikut: ${missing.join(", ")}.`,
+          explanation: decision.explanation,
+          before: state.city.indicators,
+          after: state.city.indicators,
+          cost: decision.cost,
+        };
+      }
+      return validateDecision(state.city, state.player, decision);
+    },
+
     applyDecision: (decisionId) => {
       const decision = getDecisionDefinition(decisionId);
-      if (!decision) return false;
+      if (!decision) return null;
       const state = get();
+      const missing = missingPrerequisites(state.progression, decision);
+      if (missing.length > 0) {
+        return {
+          ok: false,
+          decisionId,
+          reason: `Selesaikan tujuan berikut: ${missing.join(", ")}.`,
+          explanation: decision.explanation,
+          before: state.city.indicators,
+          after: state.city.indicators,
+          cost: decision.cost,
+        };
+      }
       const outcome = simulateDecision(state.city, state.player, decision);
-      if (!outcome.result.ok) return false;
+      if (!outcome.result.ok) return outcome.result;
+
       const definition = findMissionByDecision(decisionId);
       const missionId = definition?.id;
       const progression = missionId
@@ -163,8 +212,27 @@ export const useGameStore = create<GameStoreState>((set, get) => {
               : { ...mission, appliedDecisionIds: [...mission.appliedDecisionIds, decisionId] },
           )
         : state.progression;
-      set(autosave({ city: outcome.city, player: outcome.player, progression }));
-      return true;
+
+      const history: DecisionHistoryEntry = {
+        id: `decision-${Date.now()}-${state.decisionHistory.length}`,
+        decisionId,
+        title: decision.title,
+        appliedAt: new Date().toISOString(),
+        cost: outcome.result.cost,
+        before: outcome.result.before,
+        after: outcome.result.after,
+        explanation: decision.explanation,
+        summary: summarizeImpact(outcome.result),
+      };
+      set(
+        autosave({
+          city: outcome.city,
+          player: outcome.player,
+          progression,
+          decisionHistory: [...state.decisionHistory, history],
+        }),
+      );
+      return outcome.result;
     },
 
     addReflection: (text, missionId) => {
@@ -180,6 +248,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     },
   };
 });
+
+/** Short, data-derived summary stored with each applied decision. */
+function summarizeImpact(result: DecisionResult): string {
+  const keys = Object.keys(result.after) as (keyof typeof result.after)[];
+  const changed = keys
+    .map((key) => ({ key, delta: result.after[key] - result.before[key] }))
+    .filter((entry) => entry.delta !== 0);
+  if (changed.length === 0) return "Tidak ada perubahan indikator.";
+  return changed.map(({ key, delta }) => `${key} ${delta >= 0 ? "+" : ""}${delta}`).join(", ");
+}
 
 function progressAfterDiscovery(
   state: GameStoreState,

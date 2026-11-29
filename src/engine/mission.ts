@@ -108,6 +108,19 @@ export function recordObjectiveDiscovery(mission: MissionProgress, objectiveId: 
   return next;
 }
 
+/**
+ * Replays a mission: objectives return to "available" and the mission is active
+ * again. A completed mission is left untouched so replays never erase history.
+ */
+export function resetMissionProgress(mission: MissionProgress): MissionProgress {
+  if (mission.status === "completed") return mission;
+  return {
+    ...mission,
+    status: "in-progress",
+    objectives: Object.fromEntries(Object.keys(mission.objectives).map((id) => [id, "available" as ObjectiveLifecycle])),
+  };
+}
+
 /** Moves an objective from in-progress to completed. No-op when not adjacent. */
 export function completeObjective(mission: MissionProgress, objectiveId: string): MissionProgress {
   return transitionObjective(mission, objectiveId, "completed");
@@ -147,6 +160,22 @@ export function finalizeMission(
 export function summarizeObjectives(mission: MissionProgress): { completed: number; total: number } {
   const values = Object.values(mission.objectives);
   return {
+    completed: values.filter((status) => status === "completed").length,
+    total: values.length,
+  };
+}
+
+/**
+ * Single authoritative inspection summary.
+ *
+ * `inspected` counts objectives that moved past "available" (discovery happened).
+ * `completed` counts objectives whose learning/work is actually finished. The UI
+ * must read these instead of mixing journal discoveries with objective state.
+ */
+export function summarizeInspection(mission: MissionProgress): { inspected: number; completed: number; total: number } {
+  const values = Object.values(mission.objectives);
+  return {
+    inspected: values.filter((status) => status === "in-progress" || status === "completed").length,
     completed: values.filter((status) => status === "completed").length,
     total: values.length,
   };

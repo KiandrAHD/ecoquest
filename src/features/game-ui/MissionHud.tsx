@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, SettingsIcon } from "@/components/ui/Icons";
+import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, ScaleIcon, SettingsIcon } from "@/components/ui/Icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { summarizeInspection } from "@/engine/mission";
+import { getMissionDefinition } from "@/data/missionDefinitions";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { MissionId } from "@/types";
 
@@ -18,6 +21,10 @@ interface MissionHudProps {
   controllerVisible?: boolean;
   /** Open journal from fullscreen HUD. */
   onOpenJournal?: () => void;
+  /** Open the city decision panel from the HUD (normal and fullscreen). */
+  onOpenDecision?: () => void;
+  /** Active state for the decision button while the panel is open. */
+  decisionOpen?: boolean;
   paused: boolean;
   onPause: () => void;
 }
@@ -46,16 +53,19 @@ export function MissionHud({
   onToggleController,
   controllerVisible = false,
   onOpenJournal,
+  onOpenDecision,
+  decisionOpen = false,
 }: MissionHudProps) {
   const [expanded, setExpanded] = useState(true);
-  const discoveries = useAppStore((state) => state.discoveries);
-  const total = useAppStore((state) => state.objectiveTotal);
   const openSettings = useAppStore((state) => state.openSettings);
+  const progress = useGameStore((state) => state.progression.missions[missionId]);
   const musicEnabled = useSettingsStore((state) => state.musicEnabled);
   const updateSettings = useSettingsStore((state) => state.update);
 
-  const missionDiscoveries = discoveries.filter((entry) => !entry.missionId || entry.missionId === missionId);
-  const visited = missionDiscoveries.length;
+  const definition = getMissionDefinition(missionId);
+  const stats = progress ? summarizeInspection(progress) : { inspected: 0, completed: 0, total: definition?.objectives.length ?? 0 };
+  const total = stats.total;
+  const visited = stats.inspected;
   const remaining = Math.max(total - visited, 0);
 
   return (
@@ -90,14 +100,22 @@ export function MissionHud({
                 label={`Progres tujuan: ${visited} dari ${total} objek`}
                 barClassName="bg-leaf"
               />
-              {missionDiscoveries.length > 0 ? (
+              {definition && progress ? (
                 <ul className="mt-2 space-y-1">
-                  {missionDiscoveries.map((entry) => (
-                    <li key={entry.id} className="flex items-center gap-1.5 font-body text-xs text-ink">
-                      <span aria-hidden="true" className="text-leaf">✓</span>
-                      <span className="truncate">{entry.label}</span>
-                    </li>
-                  ))}
+                  {definition.objectives.map((objective) => {
+                    const status = progress.objectives[objective.id] ?? "not-started";
+                    const done = status === "completed";
+                    const found = status === "in-progress" || done;
+                    return (
+                      <li key={objective.id} className="flex items-center justify-between gap-2 font-body text-xs text-ink">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span aria-hidden="true" className={found ? "text-leaf" : "text-muted"}>{done ? "✓" : found ? "◐" : "○"}</span>
+                          <span className="truncate">{objective.title}</span>
+                        </span>
+                        <span className="shrink-0 text-[0.65rem] font-bold text-muted">{status}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="mt-2 font-body text-xs text-muted">Belum ada objek diperiksa.</p>
@@ -115,6 +133,18 @@ export function MissionHud({
       </div>
 
       <div className="pointer-events-auto mr-0 flex max-w-[calc(100vw-1.5rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-control border border-border/70 bg-paper/92 p-1 shadow-sm backdrop-blur-sm">
+        {onOpenDecision ? (
+          <button
+            type="button"
+            className={`${HUD_BUTTON} ${decisionOpen ? "bg-mint" : ""}`}
+            aria-label="Keputusan Kota"
+            aria-pressed={decisionOpen}
+            title="Keputusan Kota"
+            onClick={onOpenDecision}
+          >
+            <ScaleIcon />
+          </button>
+        ) : null}
         {onOpenJournal ? (
           <button type="button" className={HUD_BUTTON} aria-label="Buka jurnal" title="Jurnal" onClick={onOpenJournal}>
             <JournalIcon />

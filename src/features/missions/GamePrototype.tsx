@@ -10,9 +10,10 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { ArrowLeftIcon, JournalIcon } from "@/components/ui/Icons";
 import { MISSIONS } from "@/data/missions";
 import { getMissionDefinition } from "@/data/missionDefinitions";
+import { summarizeInspection } from "@/engine/mission";
 import { DISTRICTS } from "@/data/districts";
 import { LearningPanel, DialoguePanel } from "@/features/learning/LearningPanel";
-import { DecisionPanel } from "@/features/missions/DecisionPanel";
+import { DecisionPanel } from "@/features/decisions/DecisionPanel";
 import { ExpeditionDashboard } from "@/features/game-ui/ExpeditionDashboard";
 import { GameplayStage } from "@/features/game-ui/GameplayStage";
 import { toggleStageFullscreen, useFullscreenStage } from "@/features/game-ui/fullscreenStage";
@@ -42,9 +43,10 @@ export function GamePrototype() {
   const paused = useAppStore((state) => state.isPaused);
   const setPaused = useAppStore((state) => state.setPaused);
   const discoveries = useAppStore((state) => state.discoveries);
-  const objectiveTotal = useAppStore((state) => state.objectiveTotal);
+  
   const interactTarget = useAppStore((state) => state.interactTarget);
   const resetMissionProgress = useAppStore((state) => state.resetMissionProgress);
+
   const openJournal = useAppStore((state) => state.openJournal);
   const settingsOpen = useAppStore((state) => state.settingsOpen);
   const journalOpen = useAppStore((state) => state.journalOpen);
@@ -72,8 +74,12 @@ export function GamePrototype() {
     setControllerVisible(touchControls !== "never" && (touchControls === "always" || prefersCoarsePointer()));
   }
 
+  const missionProgress = useGameStore((state) => state.progression.missions[mission.id]);
+  const resetMission = useGameStore((state) => state.resetMission);
   const missionDiscoveries = discoveries.filter((entry) => !entry.missionId || entry.missionId === mission.id);
-  const visited = missionDiscoveries.length;
+  const inspection = missionProgress ? summarizeInspection(missionProgress) : { inspected: 0, completed: 0, total: missionDefinition?.objectives.length ?? 0 };
+  const visited = inspection.inspected;
+  const objectiveTotalCount = inspection.total;
 
   useEffect(() => {
     if (gameStatus === "ready") setPaused(false);
@@ -86,11 +92,12 @@ export function GamePrototype() {
 
   const togglePause = useCallback(() => setPause(!useAppStore.getState().isPaused, "react-pause-button"), [setPause]);
   const resume = useCallback(() => setPause(false, "pause-menu-resume"), [setPause]);
-  const restartMission = useCallback(() => {
+  const restartMission = (): void => {
     resetMissionProgress();
+    resetMission(mission.id);
     setPaused(false);
     gameBridge.emit(GAME_EVENTS.RESTART_MISSION, { reason: "pause-menu-restart" });
-  }, [resetMissionProgress, setPaused]);
+  };
   const exitMission = useCallback(() => {
     setPaused(false);
     navigate("mission-select");
@@ -157,6 +164,8 @@ export function GamePrototype() {
               onToggleController={() => setControllerVisible((value) => !value)}
               controllerVisible={controllerVisible}
               onOpenJournal={openJournal}
+              onOpenDecision={() => openPanel("decision")}
+              decisionOpen={activePanel === "decision"}
             />
             <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-end justify-between gap-3">
               <VirtualController visible={touchVisible} compact={isFullscreen} disabled={paused} />
@@ -165,7 +174,7 @@ export function GamePrototype() {
             <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-24">
               <InteractionPrompt target={interactTarget} paused={paused} />
             </div>
-            <PauseMenu open={paused && !settingsOpen && !journalOpen && !activePanel} visited={visited} total={objectiveTotal} onResume={resume} onRestart={restartMission} onExit={exitMission} />
+            <PauseMenu open={paused && !settingsOpen && !journalOpen && !activePanel} visited={visited} total={objectiveTotalCount} onResume={resume} onRestart={restartMission} onExit={exitMission} />
             <LearningPanel />
             <DialoguePanel />
             <DecisionPanel />
@@ -220,7 +229,7 @@ export function GamePrototype() {
           <section className="rounded-card border border-border bg-paper p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2"><p className="font-body text-xs font-bold text-leaf">TUJUAN INVESTIGASI</p><span className="rounded-badge bg-mint px-2 py-0.5 font-body text-[0.65rem] font-bold text-forest">{missionStatus ?? "available"}</span></div>
             <h2 className="mt-1 font-display text-lg font-bold text-ink">Temukan petunjuk</h2>
-            <div className="mt-3 flex items-center justify-between rounded-control bg-mint p-2"><span className="font-body text-sm">Diperiksa</span><b className="font-display text-xl text-forest">{visited}/{objectiveTotal}</b></div>
+            <div className="mt-3 flex items-center justify-between rounded-control bg-mint p-2"><span className="font-body text-sm">Diperiksa</span><b className="font-display text-xl text-forest">{visited}/{objectiveTotalCount}</b></div>
             {missionDefinition ? (
               <ul className="mt-2 space-y-1">
                 {missionDefinition.objectives.map((objective) => {

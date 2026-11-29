@@ -1,5 +1,20 @@
 # ECOQUEST — Engineering Changelog
 
+## Fullscreen Decision System
+
+### 2026-11-29
+
+- Menambahkan tombol `Keputusan Kota` (ScaleIcon) di `MissionHud`, tersedia normal dan fullscreen, dengan `aria-label`, tooltip, dan `aria-pressed`.
+- Menambahkan `src/features/decisions/DecisionPanel.tsx`: city overview live, katalog keputusan data-driven, detail + preview sebelum/sesudah, konfirmasi, impact result, dan riwayat.
+- Fullscreen: panel portal ke stage root, pause Phaser, lock scroll, fokus panel; resume hanya jika sebelumnya tidak paused; tidak memanggil `document.exitFullscreen()`.
+- Eksekusi keputusan lewat simulation engine yang sama dengan preview; validasi prasyarat, budget, dan duplikasi; Eco Coins tidak negatif.
+- Menambahkan `DecisionHistoryEntry` + `decisionHistory` ke domain state dan save `ecoquest.save.v1`.
+- Decision Journal tampil di `JournalDialog`.
+- Memperbaiki sumber kebenaran status objective: HUD, sidebar, pause menu, dan expedition dashboard memakai `summarizeInspection(progression)`; discovery dan learning completion tetap terpisah.
+- Menambahkan test unit/integrasi decision system.
+- Quality gate: lint, typecheck, 40 test Vitest, production build lulus.
+- Verifikasi browser (Chrome via CDP): tombol `Keputusan Kota` membuka dialog di dalam `[data-testid=gameplay-stage]` saat fullscreen (`document.fullscreenElement`), `document.body` overflow terkunci, keputusan tanpa prasyarat dinonaktifkan, dan menutup panel tidak keluar dari fullscreen.
+
 ## Phase 2 — Core Game Foundation
 
 ### 2026-11-29
