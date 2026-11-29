@@ -1,5 +1,16 @@
 # ECOQUEST — Engineering Changelog
 
+## Gameplay UI Refinement
+
+### 2026-11-29
+
+- Menyatukan canvas Phaser, HUD, kontrol virtual, tombol interaksi, menu jeda, dan panel belajar/dialog ke satu `GameplayStage` sebagai root Fullscreen API.
+- Menambahkan HUD layar penuh: ringkasan misi/progres, jurnal, audio, pengaturan, jeda, tombol layar penuh, dan toggle kontrol virtual.
+- Menambahkan dashboard ekspedisi, bilah informasi gameplay, sidebar tujuan/catatan lapangan, serta tombol interaksi berbasis target Phaser nyata.
+- Menambahkan D-pad sentuh dengan pelepasan input pada pointer up/leave/cancel, blur, tab tersembunyi, jeda, dan unmount.
+- Modal Settings dan Journal kini berportal ke `GameplayStage` saat fullscreen agar tetap terlihat dan dapat dipakai.
+- Validasi: lint, typecheck, 19 test Vitest, production build, browser desktop; fullscreen memakai `gameplay-stage`, HUD/controller tetap ada, Settings fullscreen dan interaksi diuji.
+
 ## Phase 0 — Product Foundation
 
 ### 2026-11-29

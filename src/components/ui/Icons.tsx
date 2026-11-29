@@ -76,3 +76,76 @@ export function ArrowLeftIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Enter/exit fullscreen. `active` switches to the "exit" glyph. */
+export function FullscreenIcon({ active, ...props }: IconProps & { active?: boolean }) {
+  return (
+    <Svg {...props}>
+      {active ? (
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+      ) : (
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      )}
+    </Svg>
+  );
+}
+
+/** Virtual controller shortcut. */
+export function GamepadIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 9h10a4 4 0 0 1 3.9 4.9l-.6 2.6A2.6 2.6 0 0 1 15.4 18l-1-2H9.6l-1 2a2.6 2.6 0 0 1-4.9-1.5l-.6-2.6A4 4 0 0 1 7 9Z" />
+      <path d="M8.5 12v2.5M7.25 13.25h2.5M16 12.6h.01M18 14.2h.01" />
+    </Svg>
+  );
+}
+
+/** Interaction cue used by the on-screen interact button. */
+export function InteractIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11" />
+      <path d="M12 11V7a1.5 1.5 0 0 1 3 0v4" />
+      <path d="M15 11.5V9a1.5 1.5 0 0 1 3 0v5.5a5 5 0 0 1-5 5h-1.6a4 4 0 0 1-2.9-1.2L6 15.6a1.6 1.6 0 0 1 2.3-2.2L9 14.2" />
+    </Svg>
+  );
+}
+
+/** Objective / target marker. */
+export function TargetIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </Svg>
+  );
+}
+
+/** Compass / guidance marker. */
+export function CompassIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.5 8.5-2 5-5 2 2-5z" />
+    </Svg>
+  );
+}
+
+/** Checkmark used by completed discovery rows. */
+export function CheckIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m5 13 4 4L19 7" />
+    </Svg>
+  );
+}
+
+/** Chevron used by expandable rows. */
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m9 6 6 6-6 6" />
+    </Svg>
+  );
+}

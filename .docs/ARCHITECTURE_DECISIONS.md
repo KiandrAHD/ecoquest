@@ -2,6 +2,15 @@
 
 Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan selama implementasi. Dokumen produk di `.ECOQUEST_Project_Documentation/` tetap menjadi sumber kebenaran produk.
 
+## Gameplay UI Refinement — Fullscreen Stage
+
+- **Keputusan:** `GameplayStage` adalah satu-satunya elemen Fullscreen API untuk gameplay. Komponen ini membungkus satu instance `Phaser.Game`, HUD React, D-pad, tombol interaksi, menu jeda, dan panel belajar/dialog.
+- **Dasar:** browser hanya melukis elemen fullscreen beserta keturunannya. Fullscreen pada wrapper canvas membuat HUD dan kontrol React hilang.
+- **Konsekuensi:** `GameCanvas` hanya memiliki lifecycle Phaser; tidak memiliki tombol atau state Fullscreen sendiri. `Phaser.Scale.RESIZE` tetap mengukur container stage saat ukuran fullscreen berubah.
+- **Dialog global:** Settings dan Journal hidup di root aplikasi, sehingga memakai external store `fullscreenStage.ts` untuk menentukan target portal. Saat fullscreen, modal dipindahkan ke node stage; saat normal kembali ke `document.body`.
+- **Input sentuh:** `VirtualController` mengirim `PLAYER_INPUT`; tombol interaksi mengirim `REQUEST_INTERACT`. Semua input arah dilepas pada `pointerup`, `pointerleave`, `pointercancel`, blur, `visibilitychange`, jeda, dan unmount.
+- **Target interaksi:** `WorldScene` mengirim `INTERACT_TARGET_CHANGED` hanya saat hotspot terdekat berubah. Zustand menyimpan target itu agar tombol React punya state aktif/nonaktif dari data dunia nyata, bukan angka atau status hardcode.
+
 ## 1. Status keputusan
 
 | ID | Keputusan | Status | Dasar |

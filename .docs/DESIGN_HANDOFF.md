@@ -2,6 +2,27 @@
 
 Dokumen ini berisi screen inventory, komponen, design token, dan perilaku prototype untuk Phase 1. Semua keputusan desain produk mengacu ke [`.ECOQUEST_Project_Documentation/Desain_EcoQuest.md`](../.ECOQUEST_Project_Documentation/Desain_EcoQuest.md).
 
+## Gameplay UI Refinement — Handoff
+
+### Gameplay normal
+
+- Canvas dominan di kolom utama, dashboard ekspedisi dan bilah informasi di bawahnya.
+- Sidebar desktop: tujuan investigasi, catatan lapangan, status tahap keputusan. Pada layar sempit kolom jatuh vertikal tanpa overflow horizontal.
+- Semua nilai progres berasal dari Zustand: `discoveries`, `objectiveTotal`, `gameStatus`, dan `interactTarget`.
+
+### Fullscreen
+
+- Root fullscreen: `GameplayStage` (`data-testid="gameplay-stage"`), mencakup canvas dan semua kontrol game.
+- HUD: misi/progres kiri atas; jurnal, audio, kontrol virtual, Settings, fullscreen, jeda kanan atas; D-pad kiri bawah; Interaksi kanan bawah; prompt kontekstual bawah tengah.
+- Surface HUD: `bg-paper/92`, border lembut, blur, shadow kecil. Overlay memakai `pointer-events-none`; kontrol interaktif memasang `pointer-events-auto`, sehingga sisa area tetap menuju canvas.
+- Modal Settings/Journal dipindahkan ke stage ketika fullscreen. Panel belajar dan dialog adalah keturunan stage.
+
+### Kontrol dan aksesibilitas
+
+- Keyboard: WASD/panah bergerak, E interaksi, Escape jeda. Bilah info dapat disembunyikan dari Settings.
+- D-pad dapat ditampilkan dengan tombol gamepad; otomatis aktif untuk pointer kasar kecuali Settings memilih `never`.
+- Tombol Interaksi aktif hanya bila Phaser melaporkan hotspot dalam jangkauan. Semua tombol punya label ARIA, tooltip native, focus ring, status `aria-pressed`/disabled yang sesuai.
+
 ## 1. Screen inventory Phase 1
 
 | ID | Nama | Tujuan | Status Phase 1 |

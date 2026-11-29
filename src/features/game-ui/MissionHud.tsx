@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDownIcon, MusicIcon, PauseIcon, SettingsIcon } from "@/components/ui/Icons";
+import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, SettingsIcon } from "@/components/ui/Icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useAppStore } from "@/stores/appStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -10,6 +10,14 @@ interface MissionHudProps {
   title: string;
   districtLabel: string;
   missionId: MissionId;
+  /** Optional fullscreen controls supplied by GameplayStage. */
+  isFullscreen?: boolean;
+  canFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onToggleController?: () => void;
+  controllerVisible?: boolean;
+  /** Open journal from fullscreen HUD. */
+  onOpenJournal?: () => void;
   paused: boolean;
   onPause: () => void;
 }
@@ -25,7 +33,20 @@ const HUD_BUTTON =
  * from the same Zustand state that Phaser reports, so progress is never
  * hardcoded. The tracker can be collapsed to keep the world visible.
  */
-export function MissionHud({ missionNumber, title, districtLabel, missionId, paused, onPause }: MissionHudProps) {
+export function MissionHud({
+  missionNumber,
+  title,
+  districtLabel,
+  missionId,
+  paused,
+  onPause,
+  isFullscreen = false,
+  canFullscreen = false,
+  onToggleFullscreen,
+  onToggleController,
+  controllerVisible = false,
+  onOpenJournal,
+}: MissionHudProps) {
   const [expanded, setExpanded] = useState(true);
   const discoveries = useAppStore((state) => state.discoveries);
   const total = useAppStore((state) => state.objectiveTotal);
@@ -93,7 +114,12 @@ export function MissionHud({ missionNumber, title, districtLabel, missionId, pau
         </div>
       </div>
 
-      <div className="pointer-events-auto mr-12 flex shrink-0 items-center gap-0.5 rounded-control border border-border/70 bg-paper/92 p-1 shadow-sm backdrop-blur-sm">
+      <div className="pointer-events-auto mr-0 flex max-w-[calc(100vw-1.5rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-control border border-border/70 bg-paper/92 p-1 shadow-sm backdrop-blur-sm">
+        {onOpenJournal ? (
+          <button type="button" className={HUD_BUTTON} aria-label="Buka jurnal" title="Jurnal" onClick={onOpenJournal}>
+            <JournalIcon />
+          </button>
+        ) : null}
         <button
           type="button"
           className={HUD_BUTTON}
@@ -106,21 +132,23 @@ export function MissionHud({ missionNumber, title, districtLabel, missionId, pau
         </button>
         <button
           type="button"
-          className={HUD_BUTTON}
-          aria-label="Buka pengaturan"
-          title="Pengaturan"
-          onClick={openSettings}
+          className={`${HUD_BUTTON} ${controllerVisible ? "bg-mint" : ""}`}
+          aria-label={controllerVisible ? "Sembunyikan kontrol virtual" : "Tampilkan kontrol virtual"}
+          aria-pressed={controllerVisible}
+          title="Kontrol virtual"
+          onClick={onToggleController}
         >
+          <GamepadIcon />
+        </button>
+        <button type="button" className={HUD_BUTTON} aria-label="Buka pengaturan" title="Pengaturan" onClick={openSettings}>
           <SettingsIcon />
         </button>
-        <button
-          type="button"
-          className={HUD_BUTTON}
-          aria-label={paused ? "Buka menu jeda" : "Jeda permainan"}
-          aria-pressed={paused}
-          title={paused ? "Menu jeda" : "Jeda"}
-          onClick={onPause}
-        >
+        {canFullscreen && onToggleFullscreen ? (
+          <button type="button" className={HUD_BUTTON} aria-label={isFullscreen ? "Keluar layar penuh" : "Layar penuh"} title={isFullscreen ? "Keluar layar penuh" : "Layar penuh"} onClick={onToggleFullscreen}>
+            <FullscreenIcon active={isFullscreen} />
+          </button>
+        ) : null}
+        <button type="button" className={HUD_BUTTON} aria-label={paused ? "Buka menu jeda" : "Jeda permainan"} aria-pressed={paused} title={paused ? "Menu jeda" : "Jeda"} onClick={onPause}>
           <PauseIcon />
         </button>
       </div>

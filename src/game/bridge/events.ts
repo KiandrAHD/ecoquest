@@ -39,6 +39,8 @@ export const GAME_EVENTS = {
   SET_GAME_STATE: "SET_GAME_STATE",
   /** Phaser -> React: an objective progress marker updated. */
   MISSION_OBJECTIVE_UPDATED: "MISSION_OBJECTIVE_UPDATED",
+  /** Phaser -> React: the nearest interactable changed (drives the interact button). */
+  INTERACT_TARGET_CHANGED: "INTERACT_TARGET_CHANGED",
   /** React -> Phaser: on-screen d-pad / touch movement state. */
   PLAYER_INPUT: "PLAYER_INPUT",
   /** React -> Phaser: the player pressed the interact control. */
@@ -128,6 +130,18 @@ export interface FocusHotspotPayload {
 }
 
 /**
+ * Phaser -> React: nearest interactable. `objectId: null` means nothing is in
+ * range, which is what disables the interact button instead of guessing.
+ */
+export interface InteractTargetPayload {
+  objectId: string | null;
+  label: string;
+  /** Short verb shown on the prompt chip, e.g. "Periksa saluran air". */
+  prompt: string;
+  objectType: InteractableType | null;
+}
+
+/**
  * Preferences the Phaser layer must honour to stay consistent with the React
  * settings UI. Sent whenever the relevant preferences change and re-sent on
  * GAME_READY/MAP_READY, because a scene may mount after the first push.
@@ -172,6 +186,7 @@ export interface GameEventMap {
   RESUME_GAME: ResumeGamePayload;
   SET_GAME_STATE: SetGameStatePayload;
   MISSION_OBJECTIVE_UPDATED: InteractablePayload;
+  INTERACT_TARGET_CHANGED: InteractTargetPayload;
   PLAYER_INPUT: PlayerInputPayload;
   REQUEST_INTERACT: EmptyPayload;
   FOCUS_HOTSPOT: FocusHotspotPayload;

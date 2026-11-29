@@ -23,6 +23,17 @@ Phase 1 mencakup:
 - Responsive layout smoke test.
 - Production build.
 
+## Gameplay UI Refinement — Verifikasi
+
+Manual desktop (agent-browser/Chromium, `http://localhost:5173/`):
+
+- Landing → Menu → Peta Dunia → Pilih Misi → Buka Prototipe.
+- **Fullscreen:** klik Layar penuh; `document.fullscreenElement` = `data-testid="gameplay-stage"`; HUD, D-pad, dan tombol Interaksi tetap tampil di snapshot. Settings yang dibuka di fullscreen berportal ke stage dan terlihat.
+- **Interaksi:** tombol Interaksi memicu `REQUEST_INTERACT`, hotspot posko/karakter membuka panel dialog, `discoveries`/`objectiveTotal` bertambah, panel jeda tidak menumpuk di belakang dialog/modal.
+- **Kontrol virtual:** D-pad dikirim lewat PointerEvent; karakter bergerak saat dicekam dan berhenti saat dilepas (tidak ada gerakan sisa).
+- **Layout:** lebar dokumen == viewport (`scrollWidth` == `clientWidth`), tidak ada overflow horizontal.
+- Regresi: eksplorasi hotspot, panel belajar/dialog, pause/resume, progress ke localStorage, audio, klik-untuk-dekat.
+
 ## Test results — 29 November 2026
 
 | Check | Status | Bukti |

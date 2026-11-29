@@ -54,6 +54,7 @@ export class WorldScene extends Phaser.Scene {
   private hintText: Phaser.GameObjects.Text | null = null;
   private particles: Phaser.GameObjects.Graphics[] = [];
   private hovered: Hotspot | null = null;
+  private reportedTargetId: string | null | undefined = undefined;
   private visited = new Set<string>();
   private paused = false;
   private cleanupFns: Array<() => void> = [];
@@ -69,6 +70,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
+    // A scene restart re-runs create() on the same instance, so per-run state
+    // must be reset explicitly or a restarted mission would still count old
+    // discoveries as visited.
+    this.visited.clear();
+    this.hovered = null;
+    this.reportedTargetId = undefined;
+    this.targetPoint = null;
+    this.paused = false;
+    this.touchInput = { up: false, down: false, left: false, right: false };
+
     this.reducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -360,7 +371,33 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     this.hovered = nearest;
+    this.reportInteractTarget();
     this.drawHighlight();
+  }
+
+  /**
+   * Publishes the nearest interactable to React only when it actually changes,
+   * so the interact button can enable/disable without per-frame event traffic.
+   */
+  private reportInteractTarget(): void {
+    const nextId = this.hovered?.id ?? null;
+    if (this.reportedTargetId === nextId) return;
+    this.reportedTargetId = nextId;
+    if (!this.hovered) {
+      gameBridge.emit(GAME_EVENTS.INTERACT_TARGET_CHANGED, {
+        objectId: null,
+        label: "",
+        prompt: "",
+        objectType: null,
+      });
+      return;
+    }
+    gameBridge.emit(GAME_EVENTS.INTERACT_TARGET_CHANGED, {
+      objectId: this.hovered.id,
+      label: this.hovered.label,
+      prompt: this.hovered.prompt,
+      objectType: this.hovered.type as InteractableType,
+    });
   }
 
   private drawHighlight(): void {
@@ -483,7 +520,13 @@ export class WorldScene extends Phaser.Scene {
     this.paused = paused;
     this.pauseOverlay?.setVisible(paused);
     this.hintText?.setVisible(!paused);
-    if (paused) this.targetPoint = null;
+    if (paused) {
+      this.targetPoint = null;
+      this.hovered = null;
+      this.reportInteractTarget();
+    } else {
+      this.reportInteractTarget();
+    }
     this.moving = false;
   }
 

@@ -21,6 +21,14 @@ export interface VisitMeta {
   missionId?: MissionId | null;
 }
 
+/** Nearest interactable reported by the mission scene. */
+export interface InteractTarget {
+  objectId: string;
+  label: string;
+  prompt: string;
+  objectType: InteractableType;
+}
+
 export interface AppState {
   /** Active React screen (application UI state). */
   screen: ScreenId;
@@ -46,6 +54,8 @@ export interface AppState {
   discoveries: DiscoveryEntry[];
   /** Objective denominator reported by the mission scene. */
   objectiveTotal: number;
+  /** Nearest interactable in the world, or null when nothing is in range. */
+  interactTarget: InteractTarget | null;
   /** ISO timestamp of the last successful local save, or null. */
   lastSavedAt: string | null;
 
@@ -63,6 +73,8 @@ export interface AppState {
   recordGameEvent: (message: string) => void;
   recordVisit: (objectId: string, meta?: VisitMeta) => void;
   setObjectiveTotal: (total: number) => void;
+  /** Records the nearest interactable (or null when none is in range). */
+  setInteractTarget: (target: InteractTarget | null) => void;
   /** Clears exploration progress for the active mission (restart). */
   resetMissionProgress: () => void;
   /** Loads persisted exploration progress from local storage. */
@@ -86,6 +98,7 @@ const initialState = {
   visitedObjects: {} as Record<string, string>,
   discoveries: [] as DiscoveryEntry[],
   objectiveTotal: 0,
+  interactTarget: null as InteractTarget | null,
   lastSavedAt: null as string | null,
 };
 
@@ -140,15 +153,26 @@ export const useAppStore = create<AppState>((set, get) => ({
   setObjectiveTotal: (total) =>
     set((state) => (state.objectiveTotal === total ? state : { objectiveTotal: total })),
 
+  setInteractTarget: (target) =>
+    set((state) => {
+      const current = state.interactTarget;
+      if (!current && !target) return state;
+      if (current && target && current.objectId === target.objectId && current.prompt === target.prompt) {
+        return state;
+      }
+      return { interactTarget: target };
+    }),
+
   resetMissionProgress: () => {
     const cleared: AppState = {
       ...get(),
       visitedObjects: {},
       discoveries: [],
       objectiveTotal: 0,
+      interactTarget: null,
     };
     saveProgress(persistedSnapshot(cleared));
-    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0 });
+    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null });
   },
 
   hydrateProgress: () => {
@@ -162,7 +186,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   resetProgress: () => {
     clearProgress();
-    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, lastSavedAt: null });
+    set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null, lastSavedAt: null });
   },
 
   resetSession: () => set({ ...initialState }),

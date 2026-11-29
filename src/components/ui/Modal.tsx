@@ -4,6 +4,8 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
+import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -53,6 +55,7 @@ export function Modal({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const portalContainer = useDialogContainer();
 
   useEffect(() => {
     if (!open) return;
@@ -104,9 +107,9 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/55 p-3 backdrop-blur-[2px] sm:p-6"
+      className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-ink/55 p-3 backdrop-blur-[2px] sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -152,6 +155,7 @@ export function Modal({
           </footer>
         ) : null}
       </div>
-    </div>
+    </div>,
+    portalContainer ?? document.body,
   );
 }
