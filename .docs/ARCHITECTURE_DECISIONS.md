@@ -45,7 +45,7 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 - **Engine location:** pure simulation and mission engines live in `src/engine/` (`simulation.ts`, `mission.ts`) per AD-07. Domain types and invariants live in `src/domain/`.
 - **Indicator key naming:** the canonical four indicators (AD-12) are implemented as `environment`, `community`, `economy`, `resourceEfficiency`. `community` is the short implementation key for "communityWellbeing"; no fifth indicator exists.
 - **Initial state:** `environment 45, community 55, economy 60, resourceEfficiency 40`, `ecoCoins 150` per AD-13/D-05.
-- **Reward:** completing a mission grants `60` Eco Coins exactly once, detected by a progression status diff in the store (`MISSION_COMPLETE_REWARD`).
+- **Reward:** completing a mission grants `60` Eco Coins exactly once through persisted `missionCompletions` ledger. Existing v1 saves project completed statuses into records with `rewardGranted: true`.
 - **Persistence split:** `ecoquest.save.v1` (domain), `ecoquest.settings.v1` (settings), `ecoquest.progress.v1` (prototype discovery journal). Independent reset paths.
 
 ## 1c. Decision System — Fullscreen

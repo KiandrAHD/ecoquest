@@ -1,15 +1,20 @@
 # Testing
 
-Phase 2 tests live in `tests/unit/phase2.test.ts`. Coverage: indicator bounds, Eco Coin budget, deterministic simulation, duplicate decision rejection, mission lifecycle, required objective completion, sequential mission unlocking, and documented default state. Existing bridge, store, navigation, and canvas tests remain active.
+ECOQUEST memisahkan tes pure domain, store/persistence, React overlay, dan browser QA Phaser.
 
-Decision system tests:
+## Cakupan saat ini
 
-- `tests/unit/decisions.test.ts` — prerequisites, non-mutating preview, budget, application, indicator math, duplicate rejection, negative balance guard, versioned persistence.
-- `tests/integration/decisionPanel.test.tsx` — panel rendering, fullscreen portal into `GameplayStage`, preview/confirm/apply/impact flow, cancelled confirmation, pause/resume bridge, scroll lock, resume-only-when-needed, VirtualController disabling.
+- `tests/unit/phase2.test.ts` — invariant indikator, budget, determinisme, duplicate decision, lifecycle mission.
+- `tests/unit/decisions.test.ts` — prerequisite, preview non-mutating, budget, dampak indikator, persistence.
+- `tests/unit/navigation.test.ts` — active objective dan grid A*.
+- `tests/unit/questRoute.test.ts` — planner path, obstacle, unreachable, missing hotspot, simplifikasi waypoint.
+- `tests/unit/worldEffects.test.ts` — anchor validation, registry idempotensi, hydration, permanent effect.
+- `tests/unit/missionWorldRegistry.test.ts` — routing tiga mission ke River, Market, Energy; objective hotspot ID.
+- `tests/unit/completion.test.ts` — evaluator objective/learning/decision/reflection, Mission 03 tanpa next mission, reward/unlock exactly-once, save migration.
+- `tests/integration/decisionPanel.test.tsx` — panel, fullscreen portal, preview/confirm/apply, pause/resume.
+- `tests/integration/gameCanvas.test.tsx` — Phaser lifecycle factory mock.
 
-Current suite: 7 files / 40 tests.
-
-Quality gate commands:
+## Quality gate
 
 ```text
 npm run lint
@@ -17,3 +22,20 @@ npm run typecheck
 npm run test
 npm run build
 ```
+
+Semua command wajib pass sebelum commit.
+
+## Browser QA wajib
+
+Dengan browser nyata, verifikasi:
+
+1. Mission 01: golden path, chevron, beacon, objective tracker, touch controls.
+2. Discovery → learning → decision: efek dunia muncul sekali dan tetap setelah reload.
+3. NPC menampilkan reaksi setelah keputusan terkait.
+4. Completion screen hanya muncul setelah semua requirement; reward tidak dobel setelah reload.
+5. Continue → intro Mission 02/03, countdown 5 detik, `Tunda`, `Mulai Sekarang`.
+6. Mission 03 → finale; fullscreen tetap aktif sepanjang overlay dan transisi.
+7. Market dan Energy dapat dimainkan; tidak ada hotspot River tersisa.
+8. Reduced motion mematikan animasi chevron/countdown, tetapi path dan informasi tetap terbaca.
+
+Browser QA bukan pengganti unit test. Catat hasil, browser, viewport, dan save state di changelog milestone.
