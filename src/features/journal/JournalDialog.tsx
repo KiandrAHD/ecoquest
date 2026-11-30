@@ -88,7 +88,7 @@ export function JournalDialog() {
   useEffect(() => {
     if (!open || journalFocus !== "reflection") return;
     const frame = requestAnimationFrame(() => {
-      reflectionRef.current?.scrollIntoView({ block: "center" });
+      reflectionRef.current?.scrollIntoView?.({ block: "center" });
       reflectionRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);

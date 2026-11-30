@@ -16,6 +16,7 @@ import type { WorldEffectPlacement } from "@/game/systems/world-effects/worldEff
 import type { WorldEffectDefinition } from "@/domain/types";
 import type { MissionId } from "@/types";
 import { nearestWalkableCell } from "@/game/systems/navigation/walkability";
+import { attachKeyboardFocusGuard } from "@/game/input/keyboardFocusGuard";
 
 const PLAYER_SPEED = 208; // world px per second
 const PLAYER_ELEVATION = ISO.elevationStep;
@@ -414,11 +415,14 @@ export class WorldScene extends Phaser.Scene {
     if (!keyboard) return;
     this.cursors = keyboard.createCursorKeys();
     this.keys = keyboard.addKeys("W,A,S,D,E,SPACE") as Record<string, Phaser.Input.Keyboard.Key>;
-    this.input.keyboard?.on("keydown-ESC", () => {
+    keyboard.on("keydown-ESC", () => {
       gameBridge.emit(this.paused ? GAME_EVENTS.RESUME_GAME : GAME_EVENTS.PAUSE_GAME, {
         reason: "escape",
       });
     });
+    // Typing in the journal/reflection must not be swallowed by Phaser's key
+    // captures (W, A, S, D, E, Space, arrows). See keyboardFocusGuard.
+    this.cleanupFns.push(attachKeyboardFocusGuard(keyboard));
   }
 
   private setupCamera(): void {
