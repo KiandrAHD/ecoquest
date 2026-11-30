@@ -40,6 +40,7 @@ export function MissionTransitionOverlay({
 }: MissionTransitionOverlayProps) {
   const reducedMotion = useReducedMotion();
   const openJournalAtReflection = useAppStore((state) => state.openJournalAtReflection);
+  const navigate = useAppStore((state) => state.navigate);
   const record = useGameStore(
     (state) => state.missionCompletions.find((entry) => entry.missionId === missionId) ?? null,
   );
@@ -64,13 +65,19 @@ export function MissionTransitionOverlay({
     onActiveChange?.(stage !== "hidden");
   }, [stage, onActiveChange]);
 
-  // Show the complete screen once per mission completion.
+  // Show the complete screen once per completion. A replayed mission leaves the
+  // "completed" state first, so the surface becomes eligible again when the
+  // replay is actually finished — the ledger record alone is not enough.
   useEffect(() => {
+    if (missionProgress?.status !== "completed") {
+      handled.current.delete(missionId);
+      return;
+    }
     if (!record) return;
     if (handled.current.has(missionId)) return;
     handled.current.add(missionId);
     setStage("complete");
-  }, [record, missionId]);
+  }, [record, missionId, missionProgress?.status]);
 
   const definition = getMissionDefinition(missionId);
   const summaryData = MISSIONS.find((item) => item.id === missionId);
@@ -107,6 +114,11 @@ export function MissionTransitionOverlay({
     onFinishFinale();
   }, [onFinishFinale]);
 
+  const handleTakePostTest = useCallback(() => {
+    setStage("hidden");
+    navigate("post-test");
+  }, [navigate]);
+
   return (
     <>
       <MissionCompleteScreen
@@ -127,7 +139,7 @@ export function MissionTransitionOverlay({
         onStart={handleStart}
         onDefer={handleDefer}
       />
-      <FinaleScreen open={stage === "finale"} onFinish={handleFinish} />
+      <FinaleScreen open={stage === "finale"} onFinish={handleFinish} onTakePostTest={handleTakePostTest} />
     </>
   );
 }

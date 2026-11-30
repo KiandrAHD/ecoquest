@@ -13,6 +13,21 @@ export function MissionSelect() {
   const navigate = useAppStore((s) => s.navigate);
   const progression = useGameStore((s) => s.progression);
   const startMission = useGameStore((s) => s.startMission);
+  const replayMission = useGameStore((s) => s.replayMission);
+  const preTestDone = useGameStore((s) => s.assessments.pre !== null);
+
+  const openMission = (missionId: (typeof MISSIONS)[number]["id"], completed: boolean): void => {
+    select(missionId);
+    // Phase 5: the pre-test runs before the first mission. Existing saves that
+    // already progressed are not blocked; only a brand-new player is routed.
+    if (!preTestDone && !completed) {
+      navigate("pre-test");
+      return;
+    }
+    if (completed) replayMission(missionId);
+    else startMission(missionId);
+    navigate("game-prototype");
+  };
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -42,7 +57,7 @@ export function MissionSelect() {
                 {locked ? (
                   <p className="mt-4 rounded-badge bg-cream p-3 font-body text-sm text-muted">Terkunci. Selesaikan misi sebelumnya untuk membuka.</p>
                 ) : (
-                  <PrimaryButton className="mt-5 w-full" onClick={() => { select(m.id); startMission(m.id); navigate("game-prototype"); }}>
+                  <PrimaryButton className="mt-5 w-full" onClick={() => openMission(m.id, completed)}>
                     {completed ? "Buka Lagi" : status === "in-progress" ? "Lanjutkan" : "Buka Prototipe"} <span aria-hidden="true">→</span>
                   </PrimaryButton>
                 )}

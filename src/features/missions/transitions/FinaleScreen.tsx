@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { SecondaryButton } from "@/components/ui/SecondaryButton";
 
 interface FinaleScreenProps {
   open: boolean;
   /** Returns the player to the world map after the finale. */
   onFinish: () => void;
+  /** Opens the post-test that closes the learning loop. */
+  onTakePostTest?: () => void;
 }
 
 /**
@@ -14,7 +17,7 @@ interface FinaleScreenProps {
  * districts restored, no further mission to unlock. Rendered inside the
  * fullscreen stage so the ending never drops out of fullscreen.
  */
-export function FinaleScreen({ open, onFinish }: FinaleScreenProps): ReactNode {
+export function FinaleScreen({ open, onFinish, onTakePostTest }: FinaleScreenProps): ReactNode {
   const container = useDialogContainer();
   if (!open || typeof document === "undefined") return null;
 
@@ -36,12 +39,18 @@ export function FinaleScreen({ open, onFinish }: FinaleScreenProps): ReactNode {
           membentuk kota yang lebih tangguh.
         </p>
         <p className="mt-3 font-body text-sm text-muted">
-          Kamu bisa kembali kapan saja untuk mengulang misi dan mencoba pilihan lain.
+          Kamu bisa kembali kapan saja untuk mengulang investigasi misi yang sudah selesai. Bangunan dan
+          dampak kota yang permanen tetap dipertahankan.
         </p>
-        <div className="mt-6 flex justify-center">
-          <PrimaryButton size="md" onClick={onFinish}>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <SecondaryButton variant="outline" size="md" onClick={onFinish}>
             Kembali ke Peta Dunia
-          </PrimaryButton>
+          </SecondaryButton>
+          {onTakePostTest ? (
+            <PrimaryButton size="md" onClick={onTakePostTest}>
+              Kerjakan Post-Test
+            </PrimaryButton>
+          ) : null}
         </div>
       </div>
     </div>

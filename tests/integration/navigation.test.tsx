@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/app/App";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
+import { createDefaultDomainState } from "@/services/storage/gameSave";
+import { PRE_TEST } from "@/data/assessment";
 
 /**
  * Phaser reads canvas/WebGL contexts on module import, which jsdom does not
@@ -14,7 +17,30 @@ vi.mock("@/game/config/gameConfig", () => ({
   createGame: () => ({ destroy: vi.fn() }),
 }));
 
-const reset = (): void => useAppStore.getState().resetSession();
+const reset = (): void => {
+  useAppStore.getState().resetSession();
+  useGameStore.setState({ ...createDefaultDomainState(), saveStatus: "idle", lastSavedAt: null, hydrated: true });
+  localStorage.clear();
+};
+
+/** Seeds a completed pre-test so the mission gate passes. */
+function seedPreTest(): void {
+  const state = useGameStore.getState();
+  useGameStore.setState({
+    assessments: {
+      ...state.assessments,
+      pre: {
+        id: "assessment-pre-test",
+        phase: "pre",
+        answers: {},
+        correct: 0,
+        total: PRE_TEST.questions.length,
+        score: 0,
+        completedAt: new Date().toISOString(),
+      },
+    },
+  });
+}
 
 beforeEach(() => {
   reset();
@@ -84,6 +110,7 @@ describe("Navigasi prototype", () => {
   it("membuka game prototype dan menampilkan container Phaser", async () => {
     const user = userEvent.setup();
     render(<App />);
+    act(() => seedPreTest());
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
     await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
@@ -93,5 +120,18 @@ describe("Navigasi prototype", () => {
     expect(useAppStore.getState().screen).toBe("game-prototype");
     expect(await screen.findByTestId("phaser-container")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /jeda/i })).toBeInTheDocument();
+  });
+
+  it("mengarahkan pemain baru ke pre-test sebelum misi pertama", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
+    await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
+    await user.click(screen.getByRole("button", { name: /pilih misi/i }));
+    await user.click(screen.getByRole("button", { name: /buka prototipe/i }));
+
+    expect(useAppStore.getState().screen).toBe("pre-test");
+    expect(screen.getByRole("heading", { name: /pre-test ecoquest/i })).toBeInTheDocument();
   });
 });
