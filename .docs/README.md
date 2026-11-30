@@ -14,6 +14,12 @@ Repositori ini berisi dokumentasi engineering untuk pengembangan ECOQUEST. Dokum
 | [`DESIGN_HANDOFF.md`](./DESIGN_HANDOFF.md) | Screen inventory, komponen, design token, dan perilaku prototype. |
 | [`TESTING.md`](./TESTING.md) | Perintah test, hasil pengujian, prosedur manual, dan known issues. |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Perubahan engineering dan milestone commit. |
+| [`PHASE_AUDIT.md`](./PHASE_AUDIT.md) | Audit Phase 0–6 dengan status dan bukti. |
+| [`PHASE_PROGRESS.md`](./PHASE_PROGRESS.md) | Log progres per sesi kerja. |
+| [`ACCEPTANCE_MATRIX.md`](./ACCEPTANCE_MATRIX.md) | Pemetaan requirement → status → bukti. |
+| [`PHASE_COMPLETION_MATRIX.md`](./PHASE_COMPLETION_MATRIX.md) | Exit criteria per fase dan Definition of Done. |
+| [`playtesting/PLAYTEST_PLAN.md`](./playtesting/PLAYTEST_PLAN.md) | Rencana QA teknis dan playtest pelajar. |
+| [`playtesting/PLAYTEST_REPORT.md`](./playtesting/PLAYTEST_REPORT.md) | Hasil QA browser dan status playtest. |
 
 ## Catatan penting
 

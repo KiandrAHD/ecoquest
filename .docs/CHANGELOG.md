@@ -1,5 +1,36 @@
 # Changelog
 
+## Phase 5 + Phase 6 — 2026-11-30
+
+### Added
+
+- Pre-test dan post-test (11 soal: air 3, sampah 3, energi 3, SDG 2) dengan outcome yang sama; post-test menggunakan kalimat dan urutan berbeda (`src/data/assessment.ts`).
+- Engine assessment deterministik: skor `correct/total × 100`, kategori transparan, feedback per soal, perbandingan pre/post (gain, per tema, per outcome) — `src/engine/assessment.ts`.
+- Persistensi `assessments` pada save v5; skor selalu dihitung ulang dari kunci jawaban saat load.
+- Store `submitAssessment(phase, answers)` dan `replayMission(missionId)`.
+- Layar `PreTest`, `PostTest`, `LearningReport` dan form bersama `AssessmentForm`.
+- Guard fokus keyboard (`src/game/input/keyboardFocusGuard.ts`) agar input jurnal tidak diblokir Phaser.
+- Dokumen audit: `PHASE_AUDIT.md`, `PHASE_PROGRESS.md`, `ACCEPTANCE_MATRIX.md`, `PHASE_COMPLETION_MATRIX.md`, `playtesting/PLAYTEST_PLAN.md`, `playtesting/PLAYTEST_REPORT.md`.
+
+### Fixed
+
+- Journal typing (Critical): W/A/S/D/E/Space no longer `preventDefault`ed while a text field is focused.
+- Mission replay (Critical): completed missions can be replayed; mission-local state resets, global state and ledger preserved.
+- Completion overlay re-arms after a replay.
+- `scrollIntoView` optional call for jsdom test stability.
+
+### Verification
+
+- `npm run lint` pass (0 errors, 0 warnings).
+- `npm run typecheck` pass.
+- `npm run test` pass: 20 test files, 133 tests.
+- `npm run build` pass.
+
+### Browser QA
+
+- Evidence di `.docs/playtesting/evidence/01..16`.
+- Pre-test 91 → post-test 100 (+9), Learning Report lengkap; replay misi 01 mempertahankan coins/indikator/ledger/refleksi.
+
 ## P0 Mission Systems — 2026-11-29
 
 ### Added

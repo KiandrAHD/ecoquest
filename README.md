@@ -6,17 +6,16 @@ ECOQUEST adalah game edukasi simulasi berbasis web untuk membantu pelajar memaha
 
 ## Status
 
-Phase 0 dan Phase 1 selesai: foundation produk, technical spike React–Phaser, typed event bridge, dan visual prototype.
-
-Prototype saat ini mencakup:
+Phase 0–5 selesai dan Phase 6 QA teknis berjalan. Build saat ini mencakup:
 
 - Landing page, main menu, panduan, peta Nusantara Valley, pilihan misi, dan game prototype.
-- Phaser world placeholder dengan gerak keyboard dan interaksi objek.
-- Typed event bridge Phaser → React untuk membuka Learning Panel.
-- Command React → Phaser untuk pause/resume.
-- Zustand shared application state.
+- Tiga misi inti (air, sampah, energi) dengan briefing, investigasi, learning panel, mini-game, keputusan kota, konsekuensi dunia, dan refleksi.
+- Pre-test dan post-test (11 soal) dengan feedback per jawaban, skor deterministik, dan Learning Report.
+- Jurnal Petualangan yang bisa diketik tanpa diblokir kontrol gerak, dan replay misi tanpa hadiah ganda.
+- Progres tersimpan otomatis di LocalStorage (save schema v5).
+- Kontrol keyboard, mouse, dan kontrol virtual untuk perangkat sentuh.
 
-Gameplay misi lengkap, simulation engine, assessment, dan LocalStorage progression belum tersedia. Itu berada di fase berikutnya.
+Lihat [`.docs/PHASE_AUDIT.md`](./.docs/PHASE_AUDIT.md) untuk status per fase dan bukti. Playtest pelajar dengan 5–10 peserta masih tertunda.
 
 ## Stack
 

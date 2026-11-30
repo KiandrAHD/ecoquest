@@ -15,6 +15,13 @@ ECOQUEST memisahkan tes pure domain, store/persistence, React overlay, dan brows
 - Mini-game engine (`src/engine/miniGame.ts`) — deterministic score, pass threshold, unanswered answers, best-score merge. Browser QA wajib: buka mini-game tiap misi, jawab benar/salah, reload, cek pass dan best score tersimpan.
 - `tests/integration/decisionPanel.test.tsx` — panel, fullscreen portal, preview/confirm/apply, pause/resume.
 - `tests/integration/gameCanvas.test.tsx` — Phaser lifecycle factory mock.
+- `tests/unit/keyboardFocusGuard.test.ts` — fokus editable menangguhkan keyboard manager Phaser, pelepasan saat blur.
+- `tests/integration/journalInput.test.tsx` — pengetikan jurnal saat guard fokus aktif.
+- `tests/unit/assessment.test.ts` — integritas data pre/post, evaluasi deterministik, ambang kategori, perbandingan gain per tema/outcome.
+- `tests/unit/assessmentStorage.test.ts` — migrasi v4→v5, recompute skor dari kunci jawaban, JSON rusak, opsi tak dikenal.
+- `tests/integration/educationFlow.test.tsx` — submit pre-test, gating post-test, render Learning Report.
+- `tests/unit/replayMission.test.ts` — reset state lokal misi, hadiah tidak dobel, no-op untuk misi belum selesai.
+- `tests/integration/navigation.test.tsx` — juga menguji gate pre-test sebelum misi pertama.
 
 ## Quality gate
 
@@ -39,5 +46,8 @@ Dengan browser nyata, verifikasi:
 6. Mission 03 → finale; fullscreen tetap aktif sepanjang overlay dan transisi.
 7. Market dan Energy dapat dimainkan; tidak ada hotspot River tersisa.
 8. Reduced motion mematikan animasi chevron/countdown, tetapi path dan informasi tetap terbaca.
+9. Jurnal: ketik teks berisi `W/A/S/D/E/Space` di textarea — semua karakter masuk, gameplay diam saat mengetik, dan gerak kembali normal setelah dialog ditutup.
+10. Pre-test → misi → post-test → Learning Report: skor dihitung dari jawaban aktual, gain = post − pre, feedback menampilkan alasan, materi, dan sumber.
+11. Replay misi selesai: status kembali `in-progress`, objective `available`, mini-game misi itu terhapus, tetapi Eco Coins, indikator, ledger, refleksi, dan efek dunia permanen tetap.
 
 Browser QA bukan pengganti unit test. Catat hasil, browser, viewport, dan save state di changelog milestone.
