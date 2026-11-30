@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  AssessmentAttempt,
   DecisionHistoryEntry,
   DecisionResult,
   GameDomainState,
@@ -17,6 +18,11 @@ import {
   startMission,
 } from "@/engine/mission";
 import { applyDecision as simulateDecision, validateDecision } from "@/engine/simulation";
+import {
+  createAssessmentAttempt,
+  type AssessmentAnswers,
+} from "@/engine/assessment";
+import { PRE_TEST, POST_TEST } from "@/data/assessment";
 import {
   evaluateMiniGame,
   mergeMiniGameProgress,
@@ -66,6 +72,10 @@ export interface GameStoreState extends GameDomainState {
   applyDecision: (decisionId: string) => DecisionResult | null;
   /** Evaluates the mission mini-game and persists attempts/best score/pass. */
   submitMiniGame: (missionId: MissionId, answers: MiniGameAnswers) => MiniGameResult | null;
+  /** Persists a pre-test/post-test attempt; the score is recomputed from answers. */
+  submitAssessment: (phase: "pre" | "post", answers: AssessmentAnswers) => AssessmentAttempt;
+  /** Replays a completed mission without re-granting rewards or erasing history. */
+  replayMission: (missionId: MissionId) => void;
   addReflection: (text: string, missionId: MissionId | null) => void;
   /** Menandai briefing telah dilihat, disimpan satu kali per misi. */
   markBriefingSeen: (missionId: MissionId) => void;
@@ -146,6 +156,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       progression: partial.progression ?? current.progression,
       learning: partial.learning ?? current.learning,
       miniGames: partial.miniGames ?? current.miniGames,
+      assessments: partial.assessments ?? current.assessments,
       briefingsSeen: partial.briefingsSeen ?? current.briefingsSeen,
       reflections: partial.reflections ?? current.reflections,
       decisionHistory: partial.decisionHistory ?? current.decisionHistory,
@@ -161,6 +172,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       learning: state.learning,
       miniGames: state.miniGames,
       briefingsSeen: state.briefingsSeen,
+      assessments: state.assessments,
       reflections: state.reflections,
       decisionHistory: state.decisionHistory,
       missionCompletions: state.missionCompletions,
@@ -312,6 +324,37 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       });
       return result;
     },
+
+    submitAssessment: (phase, answers) => {
+      const definition = phase === "pre" ? PRE_TEST : POST_TEST;
+      const attempt = createAssessmentAttempt(definition, answers);
+      set((state) => autosave({ assessments: { ...state.assessments, [phase]: attempt } }));
+      return attempt;
+    },
+
+    replayMission: (missionId) =>
+      set((state) => {
+        const mission = state.progression.missions[missionId];
+        if (!mission || mission.status !== "completed") return {};
+        const miniGames = { ...state.miniGames };
+        delete miniGames[missionId];
+        // Replay re-runs investigation, learning, mini-game, and reflection, but
+        // keeps the completion ledger (no double reward), the city indicators,
+        // applied decisions, and journal history. Permanent world effects stay.
+        const progression: GameDomainState["progression"] = withMission(state.progression, missionId, (current) => ({
+          ...current,
+          status: "in-progress",
+          objectives: Object.fromEntries(
+            Object.keys(current.objectives).map((id) => [id, "available" as const]),
+          ),
+        }));
+        return autosave({
+          progression,
+          miniGames,
+          briefingsSeen: state.briefingsSeen.filter((id) => id !== missionId),
+          worldState: retainPermanentWorldEffects(state.worldState),
+        });
+      }),
 
     addReflection: (text, missionId) => {
       const trimmed = text.trim();

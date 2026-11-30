@@ -1,4 +1,5 @@
 import type {
+  AssessmentProgress,
   CityIndicators,
   DecisionHistoryEntry,
   GameDomainState,
@@ -8,9 +9,12 @@ import type {
   ProgressionState,
   ReflectionEntry,
 } from "@/domain/types";
+import { createEmptyAssessmentProgress } from "@/domain/types";
 import type { MissionId } from "@/types";
 import { clampEcoCoins, normalizeIndicators } from "@/domain/invariants";
 import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
+import { PRE_TEST, POST_TEST } from "@/data/assessment";
+import { evaluateAssessment } from "@/engine/assessment";
 import { createInitialProgression } from "@/engine/mission";
 
 /**
@@ -23,12 +27,13 @@ import { createInitialProgression } from "@/engine/mission";
  * migration can branch on `version`.
  */
 export const GAME_SAVE_KEY = "ecoquest.save.v1";
-export const GAME_SAVE_VERSION = 4;
+export const GAME_SAVE_VERSION = 5;
 
 /**
  * Migrasi v1 -> v2: `worldState` ditambahkan untuk konsekuensi lingkungan.
  * Migrasi v2 -> v3: `miniGames` ditambahkan untuk skor/passing assessment.
  * Migrasi v3 -> v4: `briefingsSeen` ditambahkan agar briefing tidak berulang.
+ * Migrasi v4 -> v5: `assessments` ditambahkan untuk pre-test/post-test.
  * Save lama tetap valid: `normalizeGameSave` mengisi field baru dengan state
  * aman ketika field tidak ada, jadi pemain lama tidak kehilangan progres.
  */
@@ -55,6 +60,7 @@ export function createDefaultDomainState(): GameDomainState {
     progression: createInitialProgression(),
     learning: { completedIds: [] },
     miniGames: {},
+    assessments: createEmptyAssessmentProgress(),
     briefingsSeen: [],
     reflections: [],
     decisionHistory: [],
@@ -120,6 +126,42 @@ function normalizeWorldState(raw: unknown): GameDomainState["worldState"] {
   const applied = pickStringArray(raw.appliedEffectIds);
   const permanent = pickStringArray(raw.permanentEffectIds).filter((id) => applied.includes(id));
   return { appliedEffectIds: applied, permanentEffectIds: permanent };
+}
+
+function normalizeAnswers(raw: unknown): Record<string, string> {
+  if (!isRecord(raw)) return {};
+  const answers: Record<string, string> = {};
+  for (const [questionId, value] of Object.entries(raw)) {
+    if (typeof value === "string" && value.length > 0) answers[questionId] = value;
+  }
+  return answers;
+}
+
+/**
+ * Recomputes stored assessment scores from the answer key. A tampered or stale
+ * `score` in LocalStorage can never inflate the learning report.
+ */
+function normalizeAssessments(raw: unknown): AssessmentProgress {
+  const result = createEmptyAssessmentProgress();
+  if (!isRecord(raw)) return result;
+  for (const phase of ["pre", "post"] as const) {
+    const entry = raw[phase];
+    if (!isRecord(entry)) continue;
+    const answers = normalizeAnswers(entry.answers);
+    if (Object.keys(answers).length === 0) continue;
+    const definition = phase === "pre" ? PRE_TEST : POST_TEST;
+    const evaluation = evaluateAssessment(definition, answers);
+    result[phase] = {
+      id: typeof entry.id === "string" ? entry.id : `assessment-${phase}`,
+      phase,
+      answers,
+      correct: evaluation.correct,
+      total: evaluation.total,
+      score: evaluation.score,
+      completedAt: typeof entry.completedAt === "string" ? entry.completedAt : new Date(0).toISOString(),
+    };
+  }
+  return result;
 }
 
 function normalizeDecisionHistory(raw: unknown): DecisionHistoryEntry[] {
@@ -246,6 +288,7 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
     progression,
     learning: normalizeLearning(source.learning),
     miniGames: normalizeMiniGames(source.miniGames),
+    assessments: normalizeAssessments(source.assessments),
     briefingsSeen: pickStringArray(source.briefingsSeen).filter((id) => MISSION_IDS.includes(id as MissionId)) as MissionId[],
     reflections: normalizeReflections(source.reflections),
     decisionHistory: normalizeDecisionHistory(source.decisionHistory),

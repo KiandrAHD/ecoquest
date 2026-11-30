@@ -155,6 +155,31 @@ export interface MiniGameProgress {
 
 export const EMPTY_MINI_GAME: MiniGameProgress = { attempts: 0, bestScore: 0, passed: false };
 
+/**
+ * Persisted pre-test or post-test attempt. `answers` stores the player's actual
+ * selections; `score` is always recomputed from the answer key by the engine, so
+ * a corrupted score cannot inflate a learning report.
+ */
+export interface AssessmentAttempt {
+  id: string;
+  phase: "pre" | "post";
+  answers: Record<string, string>;
+  correct: number;
+  total: number;
+  score: number;
+  completedAt: string;
+}
+
+/** Knowledge assessment progress: at most one active attempt per phase. */
+export interface AssessmentProgress {
+  pre: AssessmentAttempt | null;
+  post: AssessmentAttempt | null;
+}
+
+export function createEmptyAssessmentProgress(): AssessmentProgress {
+  return { pre: null, post: null };
+}
+
 /** One answer choice inside a mini-game question. */
 export interface MiniGameOption {
   id: string;
@@ -247,6 +272,8 @@ export interface GameDomainState {
   progression: ProgressionState;
   learning: LearningProgress;
   miniGames: Partial<Record<MissionId, MiniGameProgress>>;
+  /** Pre-test/post-test attempts; scores are recomputed from answers. */
+  assessments: AssessmentProgress;
   /** Misi yang briefing-nya sudah ditutup pemain (agar tidak tampil ulang). */
   briefingsSeen: MissionId[];
   reflections: ReflectionEntry[];
