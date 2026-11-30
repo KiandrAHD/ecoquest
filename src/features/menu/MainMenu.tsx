@@ -24,10 +24,11 @@ export function MainMenu() {
             <SecondaryButton variant="ghost" onClick={openJournal}>Jurnal Petualangan</SecondaryButton>
             <SecondaryButton variant="ghost" onClick={openSettings}>Pengaturan</SecondaryButton>
           </div>
+          <SecondaryButton variant="outline" onClick={() => navigate("learning-report")}>Laporan Belajar</SecondaryButton>
         </div>
         <div className="mt-6 flex items-start gap-3 rounded-panel border border-water/20 bg-water-soft p-4 text-left">
           <span aria-hidden="true" className="text-xl">💾</span>
-          <p className="font-body text-sm leading-relaxed text-ink"><strong>Save lokal:</strong> penemuan di jurnal dan preferensi tersimpan di browser ini. Keputusan misi dan penilaian belum dipersistensikan; tidak ada sinkronisasi cloud.</p>
+          <p className="font-body text-sm leading-relaxed text-ink"><strong>Save lokal:</strong> penemuan jurnal, progres misi, keputusan, refleksi, dan hasil pre-test/post-test tersimpan di browser ini. Tidak ada sinkronisasi cloud.</p>
         </div>
       </div>
     </main>

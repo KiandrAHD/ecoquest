@@ -9,7 +9,10 @@ export type ScreenId =
   | "how-to-play"
   | "world-map"
   | "mission-select"
-  | "game-prototype";
+  | "game-prototype"
+  | "pre-test"
+  | "post-test"
+  | "learning-report";
 
 export type PanelId = "learning" | "dialogue" | "decision" | "minigame";
 

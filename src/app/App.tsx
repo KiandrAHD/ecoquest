@@ -6,6 +6,9 @@ import { LandingPage } from "@/features/landing/LandingPage";
 import { MainMenu } from "@/features/menu/MainMenu";
 import { MissionSelect } from "@/features/missions/MissionSelect";
 import { JournalDialog } from "@/features/journal/JournalDialog";
+import { PreTest } from "@/features/education/PreTest";
+import { PostTest } from "@/features/education/PostTest";
+import { LearningReport } from "@/features/education/LearningReport";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { useAppStore } from "@/stores/appStore";
 
@@ -47,6 +50,9 @@ export function App() {
       </Suspense>
     ),
     "mission-select": <MissionSelect />,
+    "pre-test": <PreTest />,
+    "post-test": <PostTest />,
+    "learning-report": <LearningReport />,
     "game-prototype": (
       <Suspense fallback={<ScreenLoading label="Memuat dunia misi..." />}>
         <GamePrototype />
