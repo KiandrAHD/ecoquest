@@ -7,9 +7,11 @@ import { Badge } from "@/components/ui/Badge";
 import { EcoMascot } from "@/components/ui/EcoMascot";
 import { MISSIONS } from "@/data/missions";
 import { getMissionDefinition } from "@/data/missionDefinitions";
+import { evaluateMissionCompletion } from "@/engine/mission";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import type { DiscoveryEntry, InteractableType } from "@/types";
+import type { ReflectionEntry } from "@/domain/types";
 
 const TYPE_META: Record<InteractableType, { label: string; icon: string }> = {
   clue: { label: "Petunjuk", icon: "⌕" },
@@ -68,9 +70,12 @@ export function JournalDialog() {
   const reflections = useGameStore((state) => state.reflections);
   const addReflection = useGameStore((state) => state.addReflection);
   const selectedMissionId = useAppStore((state) => state.selectedMissionId);
+  const learning = useGameStore((state) => state.learning);
+  const miniGames = useGameStore((state) => state.miniGames);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [reflectionText, setReflectionText] = useState("");
-  const [reflectionSaved, setReflectionSaved] = useState(false);
+  const [reflectionFeedback, setReflectionFeedback] = useState<string | null>(null);
+  const [closeAfterReflection, setCloseAfterReflection] = useState(false);
   const reflectionRef = useRef<HTMLTextAreaElement>(null);
 
   const activeMissionId =
@@ -96,21 +101,46 @@ export function JournalDialog() {
 
   const submitReflection = (): void => {
     if (!activeMissionId) return;
+    const definition = getMissionDefinition(activeMissionId);
+    const mission = progression.missions[activeMissionId];
+    if (!definition || !mission) return;
+
+    // Evaluate with the pending entry too. Store settlement runs after
+    // addReflection, but this gives useful feedback before the modal closes.
+    const pendingReflection: ReflectionEntry = {
+      id: "pending-reflection",
+      missionId: activeMissionId,
+      text: reflectionText.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    const completion = evaluateMissionCompletion(
+      mission,
+      definition,
+      learning,
+      [...reflections, pendingReflection],
+      miniGames,
+    );
     addReflection(reflectionText, activeMissionId);
     setReflectionText("");
-    setReflectionSaved(true);
+    setCloseAfterReflection(completion.completed);
+    setReflectionFeedback(
+      completion.completed
+        ? "Refleksi tersimpan. Semua syarat terpenuhi; membuka ringkasan misi."
+        : `Refleksi tersimpan. Misi belum selesai: ${completion.missingRequirements.join(" ")}`,
+    );
   };
 
-  // Close shortly after saving so a completion surface (if the mission is now
-  // eligible) is visible instead of hiding behind the journal modal.
+  // Only close automatically when the reflection really completed the mission.
+  // Otherwise keep feedback visible and let the player return to the next task.
   useEffect(() => {
-    if (!reflectionSaved) return;
+    if (!closeAfterReflection) return;
     const timer = setTimeout(() => {
-      setReflectionSaved(false);
+      setCloseAfterReflection(false);
+      setReflectionFeedback(null);
       closeJournal();
     }, 900);
     return () => clearTimeout(timer);
-  }, [reflectionSaved, closeJournal]);
+  }, [closeAfterReflection, closeJournal]);
 
   const goToMap = (): void => {
     closeJournal();
@@ -271,15 +301,15 @@ export function JournalDialog() {
               className="mt-1 w-full rounded-control border border-border bg-paper px-3 py-2 font-body text-sm text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
             />
             <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-              <p className="mr-auto font-body text-xs font-bold text-forest" role="status" aria-live="polite">
-                {reflectionSaved ? "Refleksi tersimpan. Memeriksa syarat misi..." : ""}
+              <p className="mr-auto max-w-xl font-body text-xs font-bold text-forest" role="status" aria-live="polite">
+                {reflectionFeedback ?? ""}
               </p>
               <PrimaryButton
                 size="sm"
                 onClick={submitReflection}
-                disabled={!activeMissionId || reflectionSaved || reflectionText.trim().length === 0}
+                disabled={!activeMissionId || closeAfterReflection || reflectionText.trim().length === 0}
               >
-                {reflectionSaved ? "Tersimpan ✓" : "Simpan Refleksi"}
+                {closeAfterReflection ? "Tersimpan ✓" : "Simpan Refleksi"}
               </PrimaryButton>
             </div>
           </section>

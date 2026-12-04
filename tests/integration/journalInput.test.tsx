@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { JournalDialog } from "@/features/journal/JournalDialog";
 import { useAppStore } from "@/stores/appStore";
@@ -78,6 +78,21 @@ describe("Journal reflection input", () => {
 
     await user.keyboard("{Home}{Delete}");
     expect(textarea.value).toBe("ir bersi");
+  });
+
+  it("tetap terbuka dan menampilkan syarat yang belum lengkap", async () => {
+    const user = userEvent.setup();
+    openJournal();
+    render(<JournalDialog />);
+
+    const textarea = screen.getByLabelText(/tulis refleksi/i);
+    await user.click(textarea);
+    await user.type(textarea, "Refleksi sebelum investigasi selesai.");
+    await user.click(screen.getByRole("button", { name: /simpan refleksi/i }));
+
+    expect(useGameStore.getState().reflections).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/misi belum selesai/i));
+    expect(useAppStore.getState().journalOpen).toBe(true);
   });
 
   it("menyimpan refleksi nyata ke store setelah menekan Simpan Refleksi", async () => {
