@@ -524,7 +524,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private recoverFromStuck(): void {
-    if (!this.map || !this.player || this.paused || this.targetPoint) return;
+    // Recovery must also run while auto-walking: a straight line to a hotspot
+    // can wedge against a prop, and cancelling the walk here is what unsticks
+    // the player instead of freezing the scene on a permanent blocked state.
+    if (!this.map || !this.player || this.paused) return;
     const grid = this.screenToGrid(this.player.x, this.player.y);
     const safe = nearestWalkableCell(this.map, grid.gx, grid.gy, 8);
     this.blockedInputMs = 0;

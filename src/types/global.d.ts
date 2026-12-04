@@ -1,3 +1,5 @@
+import type { GameDomainState } from "@/domain/types";
+
 export {};
 
 declare global {
@@ -13,6 +15,12 @@ declare global {
       selectMission: (id: import("@/types").MissionId) => void;
       /** Drives the active Phaser scene through the typed input bridge. */
       walk: (direction: "up" | "down" | "left" | "right", duration: number) => Promise<void>;
+      /** Walks the player toward a hotspot via the typed bridge (browser QA). */
+      focusHotspot: (objectId: string) => Promise<void>;
+      /** Interacts with the currently hovered hotspot (browser QA). */
+      interact: () => Promise<void>;
+      /** Reads the authoritative domain state (browser QA evidence). */
+      gameState: () => Promise<GameDomainState>;
       /** Objective scene inspection for automated visual QA. */
       diagnostics: () => {
         scenes: Array<{

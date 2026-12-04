@@ -28,6 +28,39 @@ if (import.meta.env.DEV || import.meta.env.PREVIEW) {
         await new Promise((resolve) => setTimeout(resolve, duration));
         gameBridge.emit(GAME_EVENTS.PLAYER_INPUT, idle);
       },
+      // Browser-QA helpers: drive the real Phaser world through the same typed
+      // bridge the UI uses, so a playthrough exercises production code paths.
+      focusHotspot: async (objectId: string) => {
+        const [{ gameBridge }, { GAME_EVENTS }] = await Promise.all([
+          import("@/game/bridge/eventBridge"),
+          import("@/game/bridge/events"),
+        ]);
+        gameBridge.emit(GAME_EVENTS.FOCUS_HOTSPOT, { objectId });
+      },
+      interact: async () => {
+        const [{ gameBridge }, { GAME_EVENTS }] = await Promise.all([
+          import("@/game/bridge/eventBridge"),
+          import("@/game/bridge/events"),
+        ]);
+        gameBridge.emit(GAME_EVENTS.REQUEST_INTERACT, { reason: "browser-qa" });
+      },
+      gameState: async () => {
+        const { useGameStore } = await import("@/stores/gameStore");
+        const state = useGameStore.getState();
+        return {
+          player: state.player,
+          city: state.city,
+          progression: state.progression,
+          learning: state.learning,
+          miniGames: state.miniGames,
+          assessments: state.assessments,
+          briefingsSeen: state.briefingsSeen,
+          reflections: state.reflections,
+          decisionHistory: state.decisionHistory,
+          missionCompletions: state.missionCompletions,
+          worldState: state.worldState,
+        };
+      },
       diagnostics: () => {
         const game = window.__ECOQUEST_GAME__;
         if (!game) return null;
