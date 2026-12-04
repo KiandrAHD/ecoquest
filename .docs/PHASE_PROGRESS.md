@@ -1,6 +1,27 @@
 # ECOQUEST — Phase Progress Log
 
 > Rolling log of work completed against the roadmap. Newest session on top.
+
+---
+
+## Session — 4 December 2026
+
+**Branch:** `main` · **Gate:** lint pass · typecheck pass · test 134/134 (20 files) · build pass.
+
+### Completed
+
+- Audited current baseline `52456b264a0f576cc5dfc445d178776251bc419a`; product docs read-only.
+- Verified browser landing → menu → map → mission select → pre-test → Mission 01 briefing.
+- Verified pre-test with 11 actual UI answers: 10 correct, 1 incorrect, score 91/100, persisted answer map, per-question feedback/source.
+- Fixed Journal reflection behavior in `cb5dfec`: unmet requirements remain visible; no false completion claim. Added integration regression; 134 tests pass.
+- Browser QA exposed blocked hotspot auto-walk. Fixed collision recovery in `43e536d`; targeted navigation tests and production build pass.
+- Added browser-QA protocol, observation template, pending results file. No human playtest data invented.
+
+### Remaining
+
+- Fresh browser completion of all three missions and post-test/report.
+- Mobile current-build QA, accessibility/performance evidence, learner cohort.
+
 > Statuses: `VERIFIED` / `IMPLEMENTED` / `PARTIAL` / `NOT STARTED` / `BLOCKED`.
 > Evidence lives in `.docs/PHASE_AUDIT.md` and `.docs/playtesting/`.
 
