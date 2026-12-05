@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { evaluateEnding, indicatorAverage, strongIndicatorCount } from "@/engine/ending";
 import { createDefaultDomainState, normalizeGameSave } from "@/services/storage/gameSave";
 import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
+import { getMiniGameDefinition } from "@/data/miniGameDefinitions";
+import { evaluateMiniGame } from "@/engine/miniGame";
+import { STORY_FLAG_LABELS } from "@/data/story";
 import { reconcileProgression } from "@/engine/mission";
 import type { CityIndicators, GameDomainState } from "@/domain/types";
 
@@ -72,6 +75,29 @@ describe("ending evaluation", () => {
     expect(indicatorAverage(STRONG)).toBeCloseTo(75.3, 0);
     expect(strongIndicatorCount(STRONG, 72)).toBe(6);
     expect(strongIndicatorCount(MEDIUM, 72)).toBe(0);
+  });
+});
+
+describe("new chapter data contracts", () => {
+  it("defines playable mini-games for education, green, and waste", () => {
+    for (const missionId of ["clean-water-lessons", "grow-the-green", "circular-city"]) {
+      const definition = getMiniGameDefinition(missionId);
+      expect(definition).toBeDefined();
+      expect(definition?.questions.length).toBeGreaterThanOrEqual(3);
+      expect(definition?.passThreshold).toBeGreaterThan(0);
+      const answers = Object.fromEntries(definition!.questions.map((question) => [question.id, question.correctOptionId]));
+      expect(evaluateMiniGame(definition!, answers).passed).toBe(true);
+    }
+  });
+
+  it("defines authored story flags for every new chapter decision", () => {
+    for (const missionId of ["clean-water-lessons", "grow-the-green", "circular-city"]) {
+      const mission = MISSION_DEFINITIONS.find((item) => item.id === missionId)!;
+      expect(mission.decisions.every((decision) => (decision.storyFlags ?? []).length > 0)).toBe(true);
+      for (const decision of mission.decisions) {
+        for (const flag of decision.storyFlags ?? []) expect(STORY_FLAG_LABELS[flag]).toBeTruthy();
+      }
+    }
   });
 });
 

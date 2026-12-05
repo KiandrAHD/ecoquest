@@ -89,12 +89,12 @@ describe("Pre-test flow", () => {
 });
 
 describe("Post-test gating", () => {
-  it("menolak dimulai sebelum ketiga misi selesai", () => {
+  it("menolak dimulai sebelum keenam misi selesai", () => {
     render(<PostTest />);
     expect(screen.getByRole("heading", { name: /belum bisa dimulai/i })).toBeInTheDocument();
   });
 
-  it("menampilkan form setelah ketiga misi selesai", () => {
+  it("menampilkan form setelah keenam misi selesai", () => {
     const state = useGameStore.getState();
     const missions = { ...state.progression.missions };
     for (const id of Object.keys(missions) as Array<keyof typeof missions>) {
