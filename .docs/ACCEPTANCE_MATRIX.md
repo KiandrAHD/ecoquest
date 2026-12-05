@@ -21,7 +21,7 @@
 | B1 | Typing works in textarea/input/contenteditable | `[x]` | `keyboardFocusGuard.test.ts`; browser evidence `10-journal-typing.png` |
 | B2 | Phaser movement shortcuts (WASD/E/Space/arrows) ignored while typing | `[x]` | Keyboard manager suspended on focus; typed text contains `W,A,S,D` with no gameplay side effects |
 | B3 | Gameplay movement returns after journal closes | `[x]` | `11-game-after-journal.png`; HUD back to `Siap menjelajah` |
-| B4 | No regression to movement/inputs | `[x]` | `npm test` 133/133; journal stays functional |
+| B4 | No regression to movement/inputs | `[x]` | `npm test` 217/217 (30 files, 5 December 2026); journal stays functional |
 
 ## C. Missions and replay (P0)
 
@@ -68,7 +68,7 @@
 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
-| F1 | Unit tests pass | `[x]` | 22 files, 149 tests (5 December 2026) |
+| F1 | Unit tests pass | `[x]` | 30 files, 217 tests (5 December 2026) |
 | F2 | Integration tests pass | `[x]` | `navigation`, `educationFlow`, `journalInput`, `decisionPanel`, `gameCanvas` |
 | F3 | Lint clean | `[x]` | `npm run lint` (0 errors, 0 warnings) |
 | F4 | Typecheck clean | `[x]` | `npm run typecheck` |

@@ -9,6 +9,7 @@ import { formatDelta } from "@/engine/simulation";
 import { INDICATOR_KEYS, INDICATOR_LABELS } from "@/domain/invariants";
 import { getMissionDefinition, missingPrerequisites } from "@/data/missionDefinitions";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import type { DecisionDefinition, DecisionResult, IndicatorKey } from "@/domain/types";
@@ -49,6 +50,8 @@ export function DecisionPanel() {
   const panelRef = useRef<HTMLElement>(null);
   const container = useDialogContainer();
 
+  useDialogFocusTrap(panel === "decision", panelRef);
+
   const missionId: MissionId = selectedMissionId ?? "save-our-river";
   const mission = getMissionDefinition(missionId) ?? getMissionDefinition("save-our-river");
 
@@ -72,9 +75,7 @@ export function DecisionPanel() {
     document.body.style.overflow = "hidden";
     gameBridge.emit(GAME_EVENTS.PAUSE_GAME, { reason: "decision-panel-open" });
     setPaused(true);
-    const frame = requestAnimationFrame(() => panelRef.current?.focus());
     return () => {
-      cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
       if (!wasPausedRef.current) {
         gameBridge.emit(GAME_EVENTS.RESUME_GAME, { reason: "decision-panel-close" });

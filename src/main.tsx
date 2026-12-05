@@ -62,6 +62,26 @@ if (import.meta.env.DEV || import.meta.env.PREVIEW) {
           story: state.story,
         };
       },
+      // Visual QA unlocks every authored mission through the app's own module
+      // graph (same instance the UI reads), so district-mission screenshots are
+      // real pages instead of a fallback to the world map. Dev-only, inert in
+      // production builds.
+      makeAllMissionsAvailableForVisualQa: async () => {
+        const [{ useGameStore }, { DISTRICTS }, { useAppStore }] = await Promise.all([
+          import("@/stores/gameStore"),
+          import("@/data/districts"),
+          import("@/stores/appStore"),
+        ]);
+        const progression = useGameStore.getState().progression;
+        const missions = { ...progression.missions };
+        for (const district of DISTRICTS) {
+          if (district.missionId) {
+            missions[district.missionId] = { ...missions[district.missionId], status: "available" };
+          }
+        }
+        useGameStore.setState({ progression: { ...progression, missions } });
+        useAppStore.getState().resetSession();
+      },
       diagnostics: () => {
         const game = window.__ECOQUEST_GAME__;
         if (!game) return null;

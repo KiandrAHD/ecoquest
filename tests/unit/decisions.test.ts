@@ -51,6 +51,28 @@ describe("decision prerequisites", () => {
 });
 
 describe("decision execution", () => {
+  it("rejects a decision belonging to a locked mission even when objectives are forged complete", () => {
+    const locked = MISSION_DEFINITIONS[1];
+    const decision = locked.decisions[0];
+    const state = useGameStore.getState();
+    const mission = state.progression.missions[locked.id];
+    useGameStore.setState({
+      progression: {
+        missions: {
+          ...state.progression.missions,
+          [locked.id]: {
+            ...mission,
+            objectives: Object.fromEntries(locked.objectives.map((objective) => [objective.id, "completed" as const])),
+          },
+        },
+      },
+    });
+
+    const result = useGameStore.getState().applyDecision(decision.id);
+    expect(result?.ok).toBe(false);
+    expect(result?.reason).toMatch(/belum dimulai/i);
+    expect(useGameStore.getState().decisionHistory).toHaveLength(0);
+  });
   it("applies budget, indicators, and history", () => {
     completeRequired();
     const before = useGameStore.getState();

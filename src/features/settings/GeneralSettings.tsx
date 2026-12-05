@@ -4,18 +4,11 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toggle } from "@/components/ui/Toggle";
 import { LANGUAGES, type LanguageId } from "@/data/settings";
+import { translate } from "@/i18n";
 import { SETTINGS_STORAGE_KEY } from "@/services/storage/settingsStorage";
 import { useAppStore } from "@/stores/appStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { SettingsDivider, SettingsSection } from "@/features/settings/SettingsSection";
-
-const LANGUAGE_OPTIONS = LANGUAGES.map((language) => ({
-  id: language.id,
-  label: language.label,
-  note: language.available ? "Tersedia" : "Belum diterjemahkan",
-  disabled: !language.available,
-  disabledReason: language.available ? undefined : "Terjemahan belum tersedia pada versi ini.",
-}));
 
 export function GeneralSettings() {
   const language = useSettingsStore((state) => state.language);
@@ -26,77 +19,70 @@ export function GeneralSettings() {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingErase, setConfirmingErase] = useState(false);
 
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const languageOptions = LANGUAGES.map((item) => ({
+    id: item.id,
+    label: item.label,
+    note: item.available ? t("available") : "",
+    disabled: !item.available,
+  }));
+
   return (
     <div className="space-y-6">
-      <SettingsSection
-        title="Bahasa"
-        description="Bahasa antarmuka. Hanya bahasa yang benar-benar tersedia dapat dipilih."
-      >
+      <SettingsSection title={t("language")} description={t("languageDescription")}>
         <div className="py-2">
           <SegmentedControl<LanguageId>
-            label="Bahasa aplikasi"
+            label={t("appLanguage")}
             value={language}
-            options={LANGUAGE_OPTIONS}
+            options={languageOptions}
             onChange={(value) => update({ language: value })}
             columnsClassName="grid-cols-1 sm:grid-cols-2"
           />
         </div>
       </SettingsSection>
 
-      <SettingsSection
-        title="Konfirmasi"
-        description="Lindungi progres eksplorasi dari keluar yang tidak disengaja."
-      >
+      <SettingsSection title={t("confirmation")} description={t("confirmationDescription")}>
         <Toggle
-          label="Konfirmasi sebelum keluar dari misi aktif"
-          description="Menampilkan dialog konfirmasi saat keluar atau memulai ulang misi."
+          label={t("confirmExit")}
+          description={t("confirmExitDescription")}
           checked={confirmBeforeExit}
           onChange={(value) => update({ confirmBeforeExit: value })}
         />
         <SettingsDivider />
         <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div>
-            <p className="font-body text-sm font-bold text-ink">Kembalikan pengaturan awal</p>
-            <p className="mt-0.5 font-body text-xs text-muted">
-              Hanya preferensi yang dihapus. Progres misi dan jurnal tidak disentuh.
-            </p>
+            <p className="font-body text-sm font-bold text-ink">{t("resetSettings")}</p>
+            <p className="mt-0.5 font-body text-xs text-muted">{t("resetSettingsWarning")}</p>
           </div>
           <SecondaryButton variant="outline" size="sm" onClick={() => setConfirmingReset(true)}>
-            Reset pengaturan
+            {t("resetSettings")}
           </SecondaryButton>
         </div>
       </SettingsSection>
 
-      <SettingsSection
-        title="Zona berbahaya"
-        description="Mulai ulang permainan dari titik nol. Semua data lokal di perangkat ini akan dihapus."
-      >
+      <SettingsSection title={t("dangerousZone")} description={t("dangerousDescription")}>
         <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div>
-            <p className="font-body text-sm font-bold text-ink">Hapus semua data lokal</p>
-            <p className="mt-0.5 font-body text-xs text-muted">
-              Menghapus progres misi, keputusan, skor, jurnal penemuan, dan pengaturan. Permainan dimulai
-              kembali dari awal; tindakan ini tidak dapat dibatalkan.
-            </p>
+            <p className="font-body text-sm font-bold text-ink">{t("eraseAll")}</p>
+            <p className="mt-0.5 font-body text-xs text-muted">{t("eraseAllDescription")}</p>
           </div>
           <SecondaryButton variant="danger" size="sm" onClick={() => setConfirmingErase(true)}>
-            Hapus semua data
+            {t("eraseAll")}
           </SecondaryButton>
         </div>
       </SettingsSection>
 
       <p className="font-body text-xs leading-relaxed text-muted">
-        Preferensi disimpan otomatis di perangkat ini melalui kunci{" "}
-        <code className="rounded bg-cream px-1 py-0.5 font-mono text-[0.8em] text-ink">{SETTINGS_STORAGE_KEY}</code>.
-        Data tidak disinkronkan ke cloud.
+        {t("saved")}{" "}
+        <code className="rounded bg-cream px-1 py-0.5 font-mono text-[0.8em] text-ink">{SETTINGS_STORAGE_KEY}</code>
       </p>
 
       <ConfirmDialog
         open={confirmingReset}
-        title="Reset semua pengaturan?"
-        body="Bahasa, tampilan, tipografi, audio, aksesibilitas, dan gameplay akan kembali ke nilai default."
-        warning="Progres misi, penemuan, dan jurnal tetap tersimpan."
-        confirmLabel="Ya, reset pengaturan"
+        title={t("resetSettingsTitle")}
+        body={t("resetSettingsBody")}
+        warning={t("resetSettingsWarning")}
+        confirmLabel={t("resetSettingsConfirm")}
         onConfirm={() => {
           reset();
           setConfirmingReset(false);
@@ -106,10 +92,10 @@ export function GeneralSettings() {
 
       <ConfirmDialog
         open={confirmingErase}
-        title="Hapus semua data lokal?"
-        body="Progres misi, keputusan kota, skor mini-game, jurnal penemuan, dan pengaturan akan dihapus dari perangkat ini. Permainan akan dimulai kembali dari awal."
-        warning="Tindakan ini tidak dapat dibatalkan."
-        confirmLabel="Ya, hapus semua data"
+        title={t("eraseAllTitle")}
+        body={t("eraseAllBody")}
+        warning={t("eraseAllWarning")}
+        confirmLabel={t("eraseAllConfirm")}
         tone="danger"
         onConfirm={() => {
           setConfirmingErase(false);

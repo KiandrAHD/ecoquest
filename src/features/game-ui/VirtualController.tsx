@@ -75,10 +75,17 @@ export function VirtualController({
   }, [releaseAll]);
 
   const pressDir = useCallback(
-    (direction: Direction, down: boolean, pointerId: number): void => {
+    (direction: Direction, down: boolean, pointerId: number, element?: HTMLElement): void => {
       if (disabled) return;
       if (down) {
         if (directionPointers.current.has(pointerId)) return;
+        // Capture the pointer so dragging a finger off the button still delivers
+        // pointerup to this element, preventing a stuck direction.
+        try {
+          element?.setPointerCapture(pointerId);
+        } catch {
+          /* pointer capture unsupported; fall back to leave/cancel handlers */
+        }
         directionPointers.current.set(pointerId, direction);
       } else {
         directionPointers.current.delete(pointerId);
@@ -94,7 +101,23 @@ export function VirtualController({
   if (!visible) return null;
 
   const btnBase = `pointer-events-auto select-none touch-none grid place-items-center rounded-full border border-white/40 bg-ink/60 font-bold text-white backdrop-blur-sm transition-colors active:bg-ink/80`;
-  const up = compact ? "h-9 w-9 text-sm" : "h-12 w-12 text-lg";
+  // Keep every direction target at least 44x44 CSS px, including the compact
+  // fullscreen layout, so touch accuracy stays acceptable on small phones.
+  const up = compact ? "h-11 w-11 text-base" : "h-12 w-12 text-lg";
+
+  const dirButton = (direction: Direction, positionClass: string) => (
+    <button
+      type="button"
+      aria-label={`Bergerak ke ${direction === "up" ? "atas" : direction === "down" ? "bawah" : direction === "left" ? "kiri" : "kanan"}`}
+      className={`${btnBase} ${up} ${positionClass}`}
+      onPointerDown={(e) => pressDir(direction, true, e.pointerId, e.currentTarget)}
+      onPointerUp={(e) => pressDir(direction, false, e.pointerId)}
+      onPointerLeave={(e) => pressDir(direction, false, e.pointerId)}
+      onPointerCancel={(e) => pressDir(direction, false, e.pointerId)}
+    >
+      {DIR_ARROWS[direction]}
+    </button>
+  );
 
   return (
     <div
@@ -107,55 +130,15 @@ export function VirtualController({
         className={`grid grid-cols-3 grid-rows-3 gap-1 ${compact ? "p-1" : "p-2"} rounded-2xl border border-white/20 bg-ink/40 backdrop-blur-sm`}
       >
         <div />
-        <button
-          type="button"
-          aria-label="Bergerak ke atas"
-          className={`${btnBase} ${up} col-start-2 row-start-1`}
-          onPointerDown={(e) => pressDir("up", true, e.pointerId)}
-          onPointerUp={(e) => pressDir("up", false, e.pointerId)}
-          onPointerLeave={(e) => pressDir("up", false, e.pointerId)}
-          onPointerCancel={(e) => pressDir("up", false, e.pointerId)}
-        >
-          {DIR_ARROWS.up}
-        </button>
+        {dirButton("up", "col-start-2 row-start-1")}
         <div />
-        <button
-          type="button"
-          aria-label="Bergerak ke kiri"
-          className={`${btnBase} ${up} col-start-1 row-start-2`}
-          onPointerDown={(e) => pressDir("left", true, e.pointerId)}
-          onPointerUp={(e) => pressDir("left", false, e.pointerId)}
-          onPointerLeave={(e) => pressDir("left", false, e.pointerId)}
-          onPointerCancel={(e) => pressDir("left", false, e.pointerId)}
-        >
-          {DIR_ARROWS.left}
-        </button>
-        <div className="col-start-2 row-start-2 grid h-8 w-8 place-items-center rounded-full border border-white/20 text-xs text-white/40">
+        {dirButton("left", "col-start-1 row-start-2")}
+        <div className="col-start-2 row-start-2 grid h-11 w-11 place-items-center rounded-full border border-white/20 text-xs text-white/40">
           ⏺
         </div>
-        <button
-          type="button"
-          aria-label="Bergerak ke kanan"
-          className={`${btnBase} ${up} col-start-3 row-start-2`}
-          onPointerDown={(e) => pressDir("right", true, e.pointerId)}
-          onPointerUp={(e) => pressDir("right", false, e.pointerId)}
-          onPointerLeave={(e) => pressDir("right", false, e.pointerId)}
-          onPointerCancel={(e) => pressDir("right", false, e.pointerId)}
-        >
-          {DIR_ARROWS.right}
-        </button>
+        {dirButton("right", "col-start-3 row-start-2")}
         <div />
-        <button
-          type="button"
-          aria-label="Bergerak ke bawah"
-          className={`${btnBase} ${up} col-start-2 row-start-3`}
-          onPointerDown={(e) => pressDir("down", true, e.pointerId)}
-          onPointerUp={(e) => pressDir("down", false, e.pointerId)}
-          onPointerLeave={(e) => pressDir("down", false, e.pointerId)}
-          onPointerCancel={(e) => pressDir("down", false, e.pointerId)}
-        >
-          {DIR_ARROWS.down}
-        </button>
+        {dirButton("down", "col-start-2 row-start-3")}
         <div />
       </div>
 

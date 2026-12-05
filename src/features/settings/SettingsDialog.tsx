@@ -11,6 +11,8 @@ import { SettingsNavigation, type SettingsTabId } from "@/features/settings/Sett
 import { TypographySettings } from "@/features/settings/TypographySettings";
 import { hasSettingsStorage } from "@/services/storage/settingsStorage";
 import { useAppStore } from "@/stores/appStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { translate } from "@/i18n";
 
 /**
  * Single settings dialog for the whole application.
@@ -24,6 +26,8 @@ export function SettingsDialog() {
   const closeSettings = useAppStore((state) => state.closeSettings);
   const [tab, setTab] = useState<SettingsTabId>("general");
   const storageAvailable = hasSettingsStorage();
+  const language = useSettingsStore((state) => state.language);
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
 
   const panel = ((): React.ReactNode => {
     switch (tab) {
@@ -50,18 +54,18 @@ export function SettingsDialog() {
     <Modal
       open={open}
       onClose={closeSettings}
-      title="Pengaturan"
-      description="Sesuaikan kenyamanan, tampilan, dan audio. Perubahan langsung berlaku."
+      title={t("settings")}
+      description={t("settingsDescription")}
       size="lg"
       footer={
         <>
           <p className="mr-auto font-body text-xs text-muted" aria-live="polite">
             {storageAvailable
-              ? "Tersimpan otomatis di perangkat ini."
-              : "Penyimpanan browser tidak tersedia; preferensi hanya berlaku pada sesi ini."}
+              ? t("saved")
+              : t("storageUnavailable")}
           </p>
           <SecondaryButton variant="outline" onClick={closeSettings}>
-            Tutup
+            {t("close")}
           </SecondaryButton>
         </>
       }

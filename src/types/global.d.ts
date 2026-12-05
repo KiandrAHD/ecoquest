@@ -21,6 +21,8 @@ declare global {
       interact: () => Promise<void>;
       /** Reads the authoritative domain state (browser QA evidence). */
       gameState: () => Promise<GameDomainState>;
+      /** Dev-only visual-QA helper: makes authored missions available in one store instance. */
+      makeAllMissionsAvailableForVisualQa: () => Promise<void>;
       /** Objective scene inspection for automated visual QA. */
       diagnostics: () => {
         scenes: Array<{

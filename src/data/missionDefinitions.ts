@@ -251,7 +251,7 @@ const EDUCATION_OBJECTIVES: MissionObjective[] = [
     learningId: "edu-water",
     guidance: {
       hint: "Kunjungi laboratorium air sekolah dan pelajari indikator air bersih yang sederhana.",
-      why: "Data sederhana yang rutin dicatat membantu warga tahu apakah sunggai membaik atau memburuk.",
+      why: "Data sederhana yang rutin dicatat membantu warga tahu apakah sungai membaik atau memburuk.",
       targetLabel: "LABORATORIUM AIR",
       nextInstruction: "Bagus! Sekarang bicara dengan Bu Guru tentang program siswa.",
     },

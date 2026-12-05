@@ -1,5 +1,31 @@
 # Changelog
 
+## Phase 6.6–6.9 + Phase 7 Release Preparation — 2026-12-05
+
+### Added
+
+- **Store-level campaign guards.** Mutation boundary refuses locked/out-of-order chapters; settlement finalizes only the frontier. Regression `tests/unit/lockedMissionGuards.test.ts` (6) plus locked-decision test.
+- **Reconciler frontier repair.** `reconcileProgression` re-locks every unfinished chapter past the first non-completed one.
+- **Accessibility:** shared `useDialogFocusTrap` for learning/dialogue/mini-game/decision overlays; `Card` exposes `role="button"` with Enter/Space (ignores nested controls); compact D-pad 36×36 → 44×44 px with pointer capture.
+- **GitHub Actions CI** at `.github/workflows/ci.yml` using real scripts on push/PR.
+- **Release docs:** `RELEASE_CHECKLIST.md`, `RELEASE_NOTES.md`, `KNOWN_ISSUES.md`, `PRODUCTION_DEPLOYMENT.md`.
+- **Playtest materials:** `PLAYTEST_GUIDE.md`, `OBSERVATION_SHEET.md`, `FEEDBACK_QUESTIONNAIRE.md`, `PLAYTEST_REPORT_TEMPLATE.md`.
+- **Visual-QA dev helper** `makeAllMissionsAvailableForVisualQa` using the app's own module graph.
+
+### Fixed
+
+- Content: `sunggai`→`sungai`, Chinese `种子`→`benih`, `vegetation`→`tanaman`, `lintar`→`lintas`, `Pemasar`→`Kantor`, "karena Ya, karena…" option, compost described only as fermentation.
+- Visual QA district-mission screenshots 02–06 previously captured World Map fallback due to a duplicate Zustand module instance; rerun now captures six real mission pages with no console errors.
+
+### Verification
+
+- `npm run lint` pass · `npm run typecheck` pass · `npm run test` pass: 30 test files, 217 tests · `npm run build` pass.
+- Browser QA rerun: 13 district screenshots, no browser console errors.
+
+### Not done
+
+- No fresh continuous full-campaign browser run, full viewport/AT matrix, runtime profiling, remote CI run, or deploy. Human playtest 5–10 learners still BLOCKED; no results fabricated.
+
 ## District Pages & Navigation — 2026-12-05
 
 ### Added

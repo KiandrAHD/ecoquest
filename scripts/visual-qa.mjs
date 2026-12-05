@@ -376,19 +376,7 @@ async function main() {
       await viewport(1440, 900);
       // Unlock every mission for inspection so each district's own mission page
       // can be captured (locked districts still render a readable detail page).
-      await evaluate(`
-        (async () => {
-          const { useGameStore } = await import("/src/stores/gameStore.ts");
-          const { DISTRICTS } = await import("/src/data/districts.ts");
-          const progression = useGameStore.getState().progression;
-          const missions = { ...progression.missions };
-          for (const district of DISTRICTS) {
-            if (district.missionId) missions[district.missionId] = { ...missions[district.missionId], status: "available" };
-          }
-          useGameStore.setState({ progression: { ...progression, missions } });
-          return true;
-        })()
-      `);
+      await evaluate(`window.__ECOQUEST__?.makeAllMissionsAvailableForVisualQa?.()`);
       const DISTRICTS_QA = [
         ["river", "save-our-river", "01-sungai"],
         ["market", "zero-waste-neighborhood", "02-pasar"],

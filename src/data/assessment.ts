@@ -88,7 +88,7 @@ const WASTE_QUESTIONS: AssessmentQuestion[] = [
     ],
     correctOptionId: "aq-waste-1-a",
     correctFeedback:
-      "Benar. Sampah organik seperti sisa sayur dan buah dapat difermentasi menjadi kompos yang mengembalikan nutrisi ke tanah.",
+      "Benar. Sampah organik seperti sisa sayur dan buah dapat diolah menjadi kompos yang mengembalikan nutrisi ke tanah.",
     incorrectFeedback:
       "Belum tepat. Sisa sayur dan buah adalah sampah organik; mengolahnya menjadi kompos lebih tepat daripada mencampurnya atau membakarnya.",
     explanation:
@@ -283,7 +283,7 @@ const POST_WORDING: Record<string, { prompt: string; options: AssessmentQuestion
     ],
   },
   "aq-waste-2": {
-    prompt: "Pemasar ingin mengurangi sampah dari sumbernya. Tindakan yang paling sesuai adalah…",
+    prompt: "Kantor ingin mengurangi sampah dari sumbernya. Tindakan yang paling sesuai adalah…",
     options: [
       { id: "aq-waste-2-b", label: "Mengurangi penggunaan barang sekali pakai" },
       { id: "aq-waste-2-c", label: "Mengangkut sampah lebih sering" },
@@ -309,7 +309,7 @@ const POST_WORDING: Record<string, { prompt: string; options: AssessmentQuestion
   "aq-energy-2": {
     prompt: "Meski kota memakai energi terbarukan, menghemat energi tetap diperlukan karena…",
     options: [
-      { id: "aq-energy-2-b", label: "Ya, karena sumber daya dan biaya tetap terbatas" },
+      { id: "aq-energy-2-b", label: "Sumber daya dan biaya tetap terbatas" },
       { id: "aq-energy-2-c", label: "Hanya saat tidak ada matahari" },
       { id: "aq-energy-2-a", label: "Tidak, energi terbarukan tidak pernah terbatas" },
     ],

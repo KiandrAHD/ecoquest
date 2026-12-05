@@ -1,0 +1,23 @@
+# ECOQUEST — Known Issues
+
+Last reviewed: 5 December 2026.
+
+This register lists open risks honestly. Closed defects belong in `.docs/PHASE_AUDIT.md` with test evidence.
+
+| ID | Severity | Status | Issue | Impact | Mitigation / owner action |
+|---|---|---|---|---|---|
+| KI-01 | High release risk | Pending verification | No single fresh browser recording yet proves landing → pre-test → all six missions → post-test → Learning Report → City Report/ending. | Segment tests and screenshots cannot replace end-to-end player flow evidence. | Run and record fresh campaign before release. |
+| KI-02 | High release risk | Blocked | Human playtest with 5–10 students not run in this environment. | Navigation clarity and learning outcomes lack real-user evidence. | Run protocol in `.docs/playtesting/PLAYTEST_GUIDE.md`; do not fabricate results. |
+| KI-03 | Medium | Pending | Complete responsive/touch matrix not manually verified on real 360×640, 390×844, 768×1024, 1366×768, 1920×1080 devices/browsers. | Clipping, touch, safe-area, and fullscreen bugs may remain. | Execute checklist; file defects with viewport/device evidence. |
+| KI-04 | Medium | Pending | Screen-reader, keyboard-only, high-contrast, and measured contrast audit incomplete. | Canvas-first interactions may remain inaccessible without equivalent mission controls. | Test NVDA/VoiceOver/TalkBack; add semantic fallback controls for any inaccessible interaction. |
+| KI-05 | Medium | Pending | `GameCanvas` production chunk is 1,451.40 kB (383.21 kB gzip). | Slow first mission load on constrained networks/devices. | Profile transfer/FPS/memory; keep Phaser lazy-loaded; code-split only with gameplay regression tests. |
+| KI-06 | Medium | Pending | GitHub Actions workflow is configured but no remote run can be claimed until pushed. | No hosted CI evidence yet. | Push branch; confirm green workflow on GitHub. |
+| KI-07 | Low | Observed and fixed in QA harness | Earlier district visual-QA harness mutated a separate dev-imported Zustand store, so locked mission pages fell back to World Map. | Screenshot evidence could be misleading, not a player runtime defect. | Fixed with app-owned dev QA helper; six real mission-page captures rerun with no console errors. |
+
+## No known unresolved data-loss defect
+
+Automated tests cover corrupt LocalStorage defaults, legacy migration, progression reconciliation, completion ledger, and replay no-double-reward. This is not proof against every browser/storage failure; backup and rollback guidance remains required before deployment.
+
+## Reporting
+
+Use playtest bug format in `.docs/playtesting/PLAYTEST_GUIDE.md`. Never include player names, school IDs, emails, or credentials in issue reports or screenshots.

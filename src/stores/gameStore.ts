@@ -108,9 +108,17 @@ function settleMissionCompletion(state: GameDomainState): GameDomainState {
   let coins = state.player.ecoCoins;
   let changed = false;
 
+  // Only the frontier chapter (first not-completed mission) may settle.
+  // Anything past it keeps its data untouched until its turn, so fulfilled
+  // requirements for a later chapter can never complete out of order.
+  let frontierOpen = true;
+
   for (const definition of MISSION_DEFINITIONS) {
     const mission = getMissionProgress(progression, definition.id);
     if (!mission || mission.status === "completed") continue;
+    if (!frontierOpen) continue;
+    frontierOpen = false;
+    if (mission.status !== "available" && mission.status !== "in-progress") continue;
     const evaluation = evaluateMissionCompletion(
       mission,
       definition,
@@ -141,6 +149,25 @@ function settleMissionCompletion(state: GameDomainState): GameDomainState {
   if (!changed) return state;
   return { ...state, player: { ecoCoins: coins }, progression, missionCompletions: completions };
 }
+
+/**
+ * A decision may only be applied inside its own active mission. This is the
+ * store boundary mirror of the screen-level lock: even if objectives were
+ * somehow marked complete, a decision for a chapter that is not in progress
+ * (locked, merely available, or already completed) must not move coins,
+ * indicators, or history.
+ */
+function decisionMissionNotActive(
+  state: GameDomainState,
+  decisionId: string,
+): boolean {
+  const definition = findMissionByDecision(decisionId);
+  if (!definition) return false;
+  const mission = state.progression.missions[definition.id];
+  return !mission || mission.status !== "in-progress";
+}
+
+const INACTIVE_DECISION_REASON = "Misi ini belum dimulai. Selesaikan misi yang sedang berjalan terlebih dahulu.";
 
 /**
  * Authoritative game state store.
@@ -212,6 +239,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     resetMission: (missionId) =>
       set((state) => {
+        if (state.progression.missions[missionId]?.status === "locked") return {};
         const miniGames = { ...state.miniGames };
         delete miniGames[missionId];
         return autosave({
@@ -263,6 +291,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           cost: decision.cost,
         };
       }
+      if (decisionMissionNotActive(state, decisionId)) {
+        return {
+          ok: false,
+          decisionId,
+          reason: INACTIVE_DECISION_REASON,
+          explanation: decision.explanation,
+          before: state.city.indicators,
+          after: state.city.indicators,
+          cost: decision.cost,
+        };
+      }
       return validateDecision(state.city, state.player, decision);
     },
 
@@ -276,6 +315,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           ok: false,
           decisionId,
           reason: `Selesaikan tujuan berikut: ${missing.join(", ")}.`,
+          explanation: decision.explanation,
+          before: state.city.indicators,
+          after: state.city.indicators,
+          cost: decision.cost,
+        };
+      }
+      if (decisionMissionNotActive(state, decisionId)) {
+        return {
+          ok: false,
+          decisionId,
+          reason: INACTIVE_DECISION_REASON,
           explanation: decision.explanation,
           before: state.city.indicators,
           after: state.city.indicators,
@@ -325,10 +375,19 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     submitMiniGame: (missionId, answers) => {
       const definition = getMiniGameDefinition(missionId);
       if (!definition) return null;
+      const current = get();
+      const mission = current.progression.missions[missionId];
+      // Locked or already-completed chapters accept no mini-game progress;
+      // replay re-opens the chapter first, so this never blocks legitimate play.
+      if (!mission || mission.status === "locked" || mission.status === "completed") return null;
       const result = evaluateMiniGame(definition, answers);
       set((state) => {
         const previous = state.miniGames[missionId];
         return autosave({
+          progression:
+            mission.status === "available"
+              ? withMission(state.progression, missionId, startMission)
+              : state.progression,
           miniGames: {
             ...state.miniGames,
             [missionId]: mergeMiniGameProgress(previous, result),
@@ -372,6 +431,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     addReflection: (text, missionId) => {
       const trimmed = text.trim();
       if (!trimmed) return;
+      // A journal note cannot be filed against a chapter the player has not
+      // reached; general (missionId null) and completed-mission notes stay allowed.
+      if (missionId && get().progression.missions[missionId]?.status === "locked") return;
       const entry: ReflectionEntry = {
         id: `reflection-${Date.now()}-${get().reflections.length}`,
         missionId,
@@ -437,6 +499,11 @@ function progressAfterDiscovery(
   let mission = getMissionProgress(progression, definition.id);
   if (!mission) return null;
 
+  // Campaign-order guard: a locked mission must never be mutated through the
+  // store API, so a stale event or a direct call cannot advance a mission the
+  // player has not reached yet.
+  if (mission.status === "locked" || mission.status === "completed") return null;
+
   if (mission.status === "available") {
     progression = withMission(progression, definition.id, startMission);
     mission = getMissionProgress(progression, definition.id) ?? mission;
@@ -464,6 +531,9 @@ function progressAfterLearning(
     const definition = getMissionDefinition(missionId);
     const mission = getMissionProgress(progression, missionId);
     if (!definition || !mission) continue;
+    // Locked missions cannot be advanced by finishing learning content for a
+    // chapter the player has not reached yet.
+    if (mission.status === "locked") continue;
     const gated = definition.objectives.filter((objective) => objective.learningId === learningId);
     if (gated.length === 0) continue;
     next = withMission(next, missionId, (current) => {

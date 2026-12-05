@@ -9,6 +9,7 @@ import { useGameStore } from "@/stores/gameStore";
 import { getNpcReactionsForDecision } from "@/data/npcReactions";
 import { getLesson, getLessonMissionLabel, resolveLearningId } from "@/data/learningContent";
 import { getDialogue } from "@/data/dialogueContent";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 
 /** React-owned learning overlay. Opening it pauses Phaser; closing resumes it. */
 export function LearningPanel() {
@@ -19,17 +20,15 @@ export function LearningPanel() {
   const completeLearning = useGameStore((s) => s.completeLearning);
   const panelRef = useRef<HTMLElement>(null);
 
+  useDialogFocusTrap(panel === "learning", panelRef);
+
   useEffect(() => {
     if (panel !== "learning") return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = requestAnimationFrame(() => panelRef.current?.focus());
     gameBridge.emit(GAME_EVENTS.PAUSE_GAME, { reason: "learning-panel-open" });
     setPaused(true);
     return () => {
-      cancelAnimationFrame(frame);
       gameBridge.emit(GAME_EVENTS.RESUME_GAME, { reason: "learning-panel-close" });
       setPaused(false);
-      previouslyFocused?.focus();
     };
   }, [panel, setPaused]);
 
@@ -67,13 +66,13 @@ export function DialoguePanel() {
   );
   const panelRef = useRef<HTMLElement>(null);
 
+  useDialogFocusTrap(panel === "dialogue", panelRef);
+
   useEffect(() => {
     if (panel !== "dialogue") return;
-    const frame = requestAnimationFrame(() => panelRef.current?.focus());
     gameBridge.emit(GAME_EVENTS.PAUSE_GAME, { reason: "dialogue-open" });
     setPaused(true);
     return () => {
-      cancelAnimationFrame(frame);
       gameBridge.emit(GAME_EVENTS.RESUME_GAME, { reason: "dialogue-close" });
       setPaused(false);
     };

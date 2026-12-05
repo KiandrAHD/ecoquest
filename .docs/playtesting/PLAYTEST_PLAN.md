@@ -7,7 +7,7 @@
 
 | Track | What | Status |
 |---|---|---|
-| Automated QA | unit + integration tests | Done — 133/133 |
+| Automated QA | unit + integration tests | Done - 217/217 (30 files, 5 December 2026) |
 | Technical browser QA | drive the live app in Chromium, screenshot each stage | Done |
 | Human learner playtest | 5–10 students, observe + collect pre/post + feedback | Pending (blocked) |
 

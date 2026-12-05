@@ -232,7 +232,7 @@ export const MINI_GAME_DEFINITIONS: MiniGameDefinition[] = [
         options: [
           { id: "green-q2-a", label: "Hanya produksi tanaman hias berbuah untuk estetika" },
           { id: "green-q2-b", label: "Pilih tanaman pangan, obat tradisional, dan peneduh yang sesuai iklim lokal" },
-          { id: "green-q2-c", label: "Impor种子 dari luar negeri yang hasilnya lebih menarik" },
+          { id: "green-q2-c", label: "Impor benih dari luar negeri yang hasilnya lebih menarik" },
         ],
         correctOptionId: "green-q2-b",
         explanation:
@@ -240,7 +240,7 @@ export const MINI_GAME_DEFINITIONS: MiniGameDefinition[] = [
       },
       {
         id: "green-q3",
-        prompt: "Taman kota sudah penuh sampah dan vegetation yang mati.",
+        prompt: "Taman kota sudah penuh sampah dan tanaman yang mati.",
         options: [
           { id: "green-q3-a", label: "Ganti semua dengan beton agar mudah dibersihkan" },
           { id: "green-q3-b", label: "Bersihkan sampah, ganti tanaman mati dengan spesies lokal, dan libatkan warga merawat" },

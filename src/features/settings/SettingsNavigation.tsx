@@ -1,11 +1,6 @@
-export type SettingsTabId =
-  | "general"
-  | "appearance"
-  | "typography"
-  | "audio"
-  | "accessibility"
-  | "gameplay"
-  | "about";
+import { translate, translateTab, type TranslationSection } from "@/i18n";import { useSettingsStore } from "@/stores/settingsStore";
+
+export type SettingsTabId = TranslationSection;
 
 export interface SettingsTab {
   id: SettingsTabId;
@@ -13,14 +8,14 @@ export interface SettingsTab {
   hint: string;
 }
 
-const SETTINGS_TABS: ReadonlyArray<SettingsTab> = [
-  { id: "general", label: "Umum", hint: "Bahasa dan konfirmasi" },
-  { id: "appearance", label: "Tampilan", hint: "Skala antarmuka" },
-  { id: "typography", label: "Tipografi", hint: "Font dan ukuran teks" },
-  { id: "audio", label: "Audio", hint: "Musik dan efek suara" },
-  { id: "accessibility", label: "Aksesibilitas", hint: "Gerak, kontras, kontrol" },
-  { id: "gameplay", label: "Gameplay", hint: "Petunjuk dan kamera" },
-  { id: "about", label: "Tentang", hint: "Versi dan lisensi" },
+const SETTINGS_TAB_IDS: ReadonlyArray<SettingsTabId> = [
+  "general",
+  "appearance",
+  "typography",
+  "audio",
+  "accessibility",
+  "gameplay",
+  "about",
 ];
 
 const ICON_PATHS: Record<SettingsTabId, string> = {
@@ -61,16 +56,19 @@ interface SettingsNavigationProps {
  * tabs, Home/End jump to the ends.
  */
 export function SettingsNavigation({ active, onChange }: SettingsNavigationProps) {
+  const language = useSettingsStore((state) => state.language);
+  const tabs: ReadonlyArray<SettingsTab> = SETTINGS_TAB_IDS.map((id) => ({ id, ...translateTab(language, id) }));
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    const index = SETTINGS_TABS.findIndex((tab) => tab.id === active);
+    const index = tabs.findIndex((tab) => tab.id === active);
     let next = index;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % SETTINGS_TABS.length;
-    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
     else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = SETTINGS_TABS.length - 1;
+    else if (event.key === "End") next = tabs.length - 1;
     else return;
     event.preventDefault();
-    const tab = SETTINGS_TABS[next];
+    const tab = tabs[next];
     onChange(tab.id);
     const target = event.currentTarget.querySelector<HTMLButtonElement>(`#settings-tab-${tab.id}`);
     target?.focus();
@@ -79,12 +77,12 @@ export function SettingsNavigation({ active, onChange }: SettingsNavigationProps
   return (
     <div
       role="tablist"
-      aria-label="Kategori pengaturan"
+      aria-label={translate(language, "tabsLabel")}
       aria-orientation="vertical"
       onKeyDown={handleKeyDown}
       className="-mx-1 flex gap-1 overflow-x-auto pb-1 md:mx-0 md:flex-col md:overflow-visible md:pb-0"
     >
-      {SETTINGS_TABS.map((tab) => {
+      {tabs.map((tab) => {
         const selected = tab.id === active;
         return (
           <button

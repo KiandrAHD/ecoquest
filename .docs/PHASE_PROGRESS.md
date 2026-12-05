@@ -4,6 +4,32 @@
 
 ---
 
+## Session — 5 December 2026 — Phase 6.6–6.9 + Phase 7 release preparation
+
+**Branch:** `main` · **Gate:** lint pass · typecheck pass · test 217/217 (30 files) · build pass.
+
+### Completed and verified
+
+- Content audit of player-facing Indonesian data. Fixed: `sunggai`→`sungai`, Chinese `种子`→`benih`, `vegetation`→`tanaman`, `lintar`→`lintas`, `Pemasar`→`Kantor` (assessment context), an answer option that produced "karena Ya, karena…", and compost wording that presented fermentation as the only process.
+- **Store-level campaign guard (BUG-06, High).** `recordDiscovery`, `completeLearning`, `submitMiniGame`, `addReflection`, `resetMission`, and `applyDecision` now refuse to mutate a chapter the player has not reached; settlement only finalizes the frontier chapter. Previously a stale event or direct call could complete Mission 05/06 out of order. Regression: `tests/unit/lockedMissionGuards.test.ts` (6) + a locked-decision test in `decisions.test.ts`.
+- **Reconciler frontier repair (BUG-07, Medium).** `reconcileProgression` now re-locks every unfinished chapter past the first non-completed one, so a corrupt/legacy save cannot retain out-of-order access. Historically completed chapters are preserved. Regression in `campaignExpansion.test.ts`.
+- **Visual-QA harness fix (BUG-08).** The harness imported `/src/stores/gameStore.ts` directly, creating a second Zustand instance, so locked-mission screenshots silently fell back to the World Map. Added a dev/preview-only `makeAllMissionsAvailableForVisualQa` handle using the app's own `@` module graph. Rerun: all six `13-district-mission-0*.png` captures are real mission pages (~102–110 KB each instead of ~343–345 KB world-map images).
+- **Accessibility (BUG-10).** New `useDialogFocusTrap` shared by learning, dialogue, mini-game, and decision overlays (Tab trapped, focus restored only to connected elements). `Card` interactive surfaces expose `role="button"` with Enter/Space activation that ignores nested controls. Compact D-pad targets raised 36×36 → 44×44 CSS px, plus `setPointerCapture` so a finger leaving the button still releases movement.
+- **CI.** `.github/workflows/ci.yml` uses the real `package.json` scripts (`npm ci`, `lint`, `typecheck`, `test`, `build`) on push/PR, with concurrency cancellation and a `dist` artifact.
+- **Release docs.** `.docs/RELEASE_CHECKLIST.md`, `.docs/RELEASE_NOTES.md`, `.docs/KNOWN_ISSUES.md`, `.docs/PRODUCTION_DEPLOYMENT.md`.
+- **Playtesting materials.** `.docs/playtesting/PLAYTEST_GUIDE.md`, `OBSERVATION_SHEET.md`, `FEEDBACK_QUESTIONNAIRE.md`, `PLAYTEST_REPORT_TEMPLATE.md`.
+- Docs synchronized: `README.md`, `.docs/PHASE_AUDIT.md`, `.docs/PHASE_COMPLETION_MATRIX.md`.
+
+### Not verified / pending
+
+- No single fresh continuous browser run of landing → pre-test → six missions → post-test → Learning Report → City Report/ending.
+- Full viewport matrix (360×640, 390×844, 768×1024, 1366×768, 1920×1080), real touch devices, screen-reader output, measured contrast, and runtime performance are not verified.
+- Workflow has never run on GitHub; no remote CI evidence.
+- Deployment not performed and not authorized.
+- Human playtest 5–10 learners still BLOCKED; no results fabricated.
+
+---
+
 ## Session — 5 December 2026 — Campaign expansion to 6 missions / 6 districts
 
 **Branch:** `main` · **Gate:** lint pass · typecheck pass · test 149/149 (22 files) · build pass.
@@ -127,4 +153,5 @@ npm run build     -> pass (dist assets emitted)
 | 5 — Education & Assessment | VERIFIED |
 | 6 — QA & Playtesting | PARTIAL (human playtest BLOCKED) |
 | 6.5 — Campaign expansion (6 missions / 6 districts / endings) | VERIFIED implementation / PARTIAL fresh browser run |
-| 7 — Release Candidate & Submission | NOT STARTED |
+| 6.6–6.9 — Docs sync, regression, QA, playtest materials | VERIFIED implementation·tests / PARTIAL QA matrix / playtest BLOCKED |
+| 7 — Release Candidate & Submission | PARTIAL (CI + release docs prepared; no remote CI run, no deployment, not authorized) |

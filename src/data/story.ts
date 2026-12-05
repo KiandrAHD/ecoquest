@@ -149,7 +149,7 @@ export const STORY_EVENTS: StoryEventDefinition[] = [
     id: "ev-cross-circular-energy",
     chapter: 6,
     missionId: "circular-city",
-    title: "Konsekuensi lintar distrik",
+    title: "Konsekuensi lintas distrik",
     body: "Efisiensi energi dari distrik energi membuat proses daur ulang kota lebih hemat.",
     requiresFlags: ["energy-audited"],
   },

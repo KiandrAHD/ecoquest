@@ -293,8 +293,11 @@ export function summarizeInspection(mission: MissionProgress): { inspected: numb
  * The repair rule is: the district map must never skip a chapter, and must never
  * unlock more than one chapter ahead. Walking the missions in order, the first
  * mission that is *not* completed ends the completed prefix; if that mission is
- * still locked it becomes `available` and nothing beyond it changes. Missions the
- * player never reached stay locked, so nothing is unlocked by accident, and no
+ * still locked it becomes `available`. Every later mission that is not completed
+ * is locked again, so a corrupt or legacy save cannot retain out-of-order access
+ * past the frontier (e.g. mission 03 `available` while 02 is unfinished).
+ * Historically completed later missions are preserved as completed — erasing
+ * them would destroy ledger/history — but they never widen the frontier. No
  * objective, coin, indicator, or ledger is ever touched.
  *
  * This is deliberately *not* a cascade: an "available" mission is not treated as
@@ -306,18 +309,33 @@ export function reconcileProgression(
   progression: ProgressionState,
   definitions: MissionDefinition[] = MISSION_DEFINITIONS,
 ): ProgressionState {
-  const missions = progression.missions;
+  const missions = { ...progression.missions };
+  let changed = false;
+  let frontierFound = false;
 
   for (const definition of definitions) {
     const current = missions[definition.id];
-    if (!current || current.status === "completed") continue;
-    // First non-completed mission: it ends the completed prefix.
-    if (current.status === "locked") {
-      return { missions: { ...missions, [definition.id]: { ...current, status: "available" } } };
+    if (!current) continue;
+
+    if (!frontierFound) {
+      if (current.status === "completed") continue;
+      // First non-completed mission: it ends the completed prefix and is the
+      // only chapter the player may be on. Promote a still-locked frontier.
+      frontierFound = true;
+      if (current.status === "locked") {
+        missions[definition.id] = { ...current, status: "available" };
+        changed = true;
+      }
+      continue;
     }
-    // Already reached (available/in-progress): the chain is intact, stop.
-    return progression;
+
+    // Beyond the frontier: no unfinished chapter may stay accessible.
+    // Completed chapters are historical record and are preserved untouched.
+    if (current.status !== "completed" && current.status !== "locked") {
+      missions[definition.id] = { ...current, status: "locked" };
+      changed = true;
+    }
   }
 
-  return progression;
+  return changed ? { missions } : progression;
 }

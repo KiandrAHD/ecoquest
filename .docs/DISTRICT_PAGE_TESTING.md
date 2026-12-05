@@ -29,7 +29,7 @@ Status: **shipped**.
 ```bash
 npm run lint        # eslint
 npm run typecheck   # tsc -b
-npm run test        # vitest run (24 files / 174 tests)
+npm run test        # vitest run (30 files / 217 tests)
 npm run build       # tsc -b && vite build
 ```
 

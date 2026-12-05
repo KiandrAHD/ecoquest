@@ -1,26 +1,23 @@
-# ECOQUEST — Phase Audit (Phase 0–6)
+# ECOQUEST — Phase Audit (Phase 0–7)
 
-Audit terbaru: 4 Desember 2026. Product docs read-only; tidak diedit.
+Audit terbaru: 5 Desember 2026 (Phase 6.6–7). Product docs read-only; tidak diedit.
 
 ## Baseline
 
 - Branch: `main`
 - Baseline SHA: `52456b264a0f576cc5dfc445d178776251bc419a`
-- Working tree: clean
 - Remote: `origin https://github.com/KiandrAHD/ecoquest.git`
 - Dependencies: `package.json` + `package-lock.json`; React 19.3.1, TypeScript 5.8.3, Vite 8.4.0, Phaser 4.2.1, Zustand 5.1.0, Vitest 5.1.2.
-- GitHub Actions: tidak ada `.github/workflows` pada baseline.
-- Existing tests: 20 files.
 - Product docs: 7 markdown files under `.ECOQUEST_Project_Documentation/`, read-only.
 
-## Quality gates
+## Quality gates (5 Desember 2026)
 
-- Baseline: `npm run lint` pass.
-- Baseline: `npm run typecheck` pass.
-- Baseline: `npm run test` 20 files / 133 tests pass.
-- Baseline: `npm run build` pass; `GameCanvas` chunk 1,433.76 kB / 378.76 kB gzip.
-- After journal fix: `npm run test` 20 files / 134 tests pass; lint and typecheck pass.
-- Targeted world tests after auto-walk fix: 3 files / 21 tests pass.
+- `npm run typecheck` pass.
+- `npm run lint` pass.
+- `npm run test` **30 files / 217 tests** pass.
+- `npm run build` pass. Chunk produksi: `GameCanvas` 1,451.40 kB / 383.21 kB gzip; `index` 465.10 kB / 135.88 kB gzip; CSS 69.78 kB / 12.66 kB gzip.
+- Baseline sesi ini sebelum perubahan: 29 files / 209 tests. Penambahan menjadi 217 berasal dari regresi baru (locked-mission guard, reconciler frontier, decision lock).
+- Remote CI belum pernah dijalankan; workflow baru dibuat, belum ada run hijau di GitHub.
 
 ## Phase findings
 
@@ -32,26 +29,28 @@ Evidence: product docs exist and were read; `.docs` engineering documentation ex
 ### Phase 1 — Technical Spike
 Status: `[x]`
 
-Evidence: `src/game/components/GameCanvas.tsx`, typed bridge under `src/game/bridge/`, lazy screens in `src/app/App.tsx`; `tests/integration/gameCanvas.test.tsx`, `tests/unit/eventBridge.test.ts`. Browser landing, menu, map render verified.
+Evidence: `src/game/components/GameCanvas.tsx`, typed bridge under `src/game/bridge/`, lazy screens in `src/app/App.tsx`; `tests/integration/gameCanvas.test.tsx`, `tests/unit/eventBridge.test.ts`. Browser landing, menu, world map render verified; 28-screenshot run reported no console errors.
 
 ### Phase 2 — Core Game Foundation
 Status: `[/]`
 
-Evidence: `src/engine/simulation.ts`, `src/services/storage/gameSave.ts`, `src/stores/gameStore.ts`, navigation system, `tests/unit/phase2.test.ts`, persistence and navigation tests. Browser World Map and Mission 01 world render verified. Browser QA exposed auto-walk recovery defect: `WorldScene.recoverFromStuck` refused recovery while `targetPoint` existed. Fixed in `43e536d`; targeted navigation/walkability integration tests pass. Fresh target interaction remains partially unverified because authored route can still require manual movement around blocked geometry.
+Evidence: `src/engine/simulation.ts`, `src/services/storage/gameSave.ts`, `src/stores/gameStore.ts`, navigation system, `tests/unit/phase2.test.ts`, persistence, navigation, and migration tests. Browser World Map and Mission 01 world render verified; live movement verified through camera scroll change `[441, 372]` → `[569, 372]`. Auto-walk recovery defect from the earlier audit was fixed in `43e536d`. Save schema v6 normalization/migration covered by tests; the progression reconciler now re-locks any unfinished chapter past the frontier.
 
 ### Phase 3 — Vertical Slice Mission 01
 Status: `[/]`
 
 Source: `src/data/missionDefinitions.ts`, `src/features/missions/GamePrototype.tsx`, `LearningPanel`, `MiniGamePanel`, `DecisionPanel`, `MissionTransitionOverlay`, `JournalDialog`.
 
-Tests: `tests/unit/completion.test.ts`, `tests/unit/missionFlow.test.ts`, `tests/integration/decisionPanel.test.tsx`, `tests/integration/journalInput.test.tsx` pass.
+Tests: `tests/unit/completion.test.ts`, `tests/unit/missionFlow.test.ts`, `tests/unit/lockedMissionGuards.test.ts`, `tests/integration/decisionPanel.test.tsx`, `tests/integration/journalInput.test.tsx` pass.
 
-Browser evidence: `.docs/playtesting/evidence/18-mission01-briefing.png`; pre-test and game briefing observed. Full fresh Mission 01 completion not completed in current browser session. Journal regression verified by six integration tests and focus-guard unit tests. New fix commit `cb5dfec` evaluates completion against actual state and keeps Journal open with missing-requirements feedback when reflection alone is insufficient.
+Browser evidence: `.docs/playtesting/evidence/18-mission01-briefing.png`; pre-test and game briefing observed. A single fresh Mission 01 → City Report playthrough has not been recorded end to end.
 
-### Phase 4 — Three Missions
+### Phase 4 — Six Missions / Six Districts
 Status: `[/]`
 
-Source: market/energy district registry and mission definitions; transitions and finale exist. Tests `missionWorldRegistry.test.ts`, `completion.test.ts`, `replayMission.test.ts` pass. Fresh sequential browser run 01→02→03 remains pending; no claim of browser-complete.
+Source: mission data for `save-our-river`, `zero-waste-neighborhood`, `clean-water-lessons`, `grow-the-green`, `power-the-future`, `circular-city`; district registry; transitions; City Report and three deterministic endings.
+
+Tests: `missionWorldRegistry`, `completion`, `replayMission`, `energyQuestGuidance`, `questRoute`, `campaignExpansion`, `lockedMissionGuards`, `decisions` pass. Fresh sequential browser run through all six chapters remains pending. Browser visual QA confirms all six district mission pages render the real mission UI (no world-map fallback).
 
 ### Phase 5 — Education and Assessment
 Status: `[/]`
@@ -63,7 +62,12 @@ Tests: assessment, assessment storage, education flow pass. Browser: real pre-te
 ### Phase 6 — QA and Playtesting
 Status: `[/]`
 
-Automated quality gate pass: 134/134. Desktop browser partial. Mobile/touch current-build run pending. Persistence corruption covered by tests. Human learner cohort blocked; `.docs/playtesting/RESULTS.md` explicitly stays pending. Protocol and observation template added; no fabricated participant data.
+Automated gate pass: 30 files / 217 tests. Content audit fixed Indonesian typos, foreign-character contamination, and an assessment option that produced an ungrammatical sentence. Accessibility work this session: interactive cards expose `role="button"` with Enter/Space activation; learning/dialogue/mini-game/decision overlays share `useDialogFocusTrap`; compact D-pad targets raised to 44×44 CSS px with pointer capture. Desktop browser QA partial; full viewport matrix, assistive-technology audit, and runtime performance profiling pending. Human learner cohort blocked; `.docs/playtesting/RESULTS.md` stays pending with no fabricated data.
+
+### Phase 7 — CI and Release Preparation
+Status: `[/]`
+
+Evidence: `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` on push and pull request, uploading `dist` as an artifact. Release docs: `.docs/RELEASE_CHECKLIST.md`, `.docs/RELEASE_NOTES.md`, `.docs/KNOWN_ISSUES.md`, `.docs/PRODUCTION_DEPLOYMENT.md`. No remote run observed, no deployment performed, no authorization granted.
 
 ## Bug register
 
@@ -73,13 +77,19 @@ Automated quality gate pass: 134/134. Desktop browser partial. Mobile/touch curr
 | BUG-02 | Critical | Completed mission replay unavailable | FIXED before audit | `replayMission.test.ts`, prior evidence |
 | BUG-03 | High | Transition overlay replay re-arm | FIXED before audit | overlay logic, prior evidence |
 | BUG-04 | High | Journal close hid unmet completion requirements | FIXED `cb5dfec` | six journal integration tests; evaluator-based feedback |
-| BUG-05 | High | Auto-walk could remain blocked while `targetPoint` stayed active | FIXED `43e536d` | WorldScene recovery logic; targeted tests pass; browser exposed original defect |
+| BUG-05 | High | Auto-walk could remain blocked while `targetPoint` stayed active | FIXED `43e536d` | WorldScene recovery logic; targeted tests pass |
+| BUG-06 | High | Store mutators advanced a locked mission (discovery, learning, mini-game, reflection) and settlement could complete a later chapter out of order | FIXED this session | `lockedMissionGuards.test.ts` (6 tests), `decisions.test.ts` locked-decision test |
+| BUG-07 | Medium | Save reconciler left out-of-order `available`/`in-progress` chapters untouched past the frontier | FIXED this session | `campaignExpansion.test.ts` forged-frontier test; reconciler re-locks past frontier |
+| BUG-08 | Medium | Visual-QA harness imported a second Zustand module instance, so locked-mission screenshots fell back to the world map | FIXED this session | dev-only `makeAllMissionsAvailableForVisualQa`; rerun captures show six real mission pages |
+| BUG-09 | Low | Content typos: `sunggai`, Chinese `种子`, `vegetation`, `lintar`, `Pemasar`, `karena Ya, karena`, and composting described as fermentation | FIXED this session | `src/data/{missionDefinitions,miniGameDefinitions,story,assessment}.ts` |
+| BUG-10 | Medium | Gameplay overlays set focus but did not trap Tab; compact D-pad targets were 36×36 px; interactive cards were non-semantic divs | FIXED this session | `useDialogFocusTrap.ts`, `VirtualController.tsx`, `Card.tsx`; lint/typecheck/tests pass, manual AT verification pending |
 
 ## Remaining gaps
 
-1. Complete fresh browser playthrough 01→02→03→finale→post-test→report.
-2. Re-run mobile/touch at current commit.
-3. Complete accessibility/performance/asset-license evidence at current commit.
-4. Run 5–10 real learner playtest; currently blocked, no fabricated results.
-5. No GitHub Actions workflow exists; CI is local-only until pipeline is added in a separate validated milestone.
-6. Phase 7 deployment/video/submission untouched.
+1. Complete one fresh browser playthrough: landing → pre-test → six missions → post-test → Learning Report → City Report/ending.
+2. Full viewport matrix and real touch-device verification at current commit.
+3. Accessibility verification with NVDA/VoiceOver/TalkBack, keyboard-only pass, and measured contrast.
+4. Runtime performance measurement (FPS, memory, throttled network) and bundle-budget enforcement in CI.
+5. Remote CI green run after push.
+6. Run 5–10 real learner playtest; currently blocked, no fabricated results.
+7. Phase 7 deployment and competition video remain unauthorized / out of scope.

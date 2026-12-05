@@ -169,6 +169,22 @@ describe("legacy save migration (v5 -> v6)", () => {
     expect(reconciled.missions["power-the-future"]?.status).toBe("completed");
   });
 
+  it("locks unfinished chapters beyond a forged progression frontier", () => {
+    const base = createDefaultDomainState();
+    const reconciled = reconcileProgression({
+      missions: {
+        ...base.progression.missions,
+        "save-our-river": { ...base.progression.missions["save-our-river"], status: "completed" },
+        "zero-waste-neighborhood": { ...base.progression.missions["zero-waste-neighborhood"], status: "available" },
+        "clean-water-lessons": { ...base.progression.missions["clean-water-lessons"], status: "in-progress" },
+        "grow-the-green": { ...base.progression.missions["grow-the-green"], status: "available" },
+      },
+    });
+    expect(reconciled.missions["zero-waste-neighborhood"]?.status).toBe("available");
+    expect(reconciled.missions["clean-water-lessons"]?.status).toBe("locked");
+    expect(reconciled.missions["grow-the-green"]?.status).toBe("locked");
+  });
+
   it("adds the story field to legacy saves without losing progress", () => {
     const migrated = normalizeGameSave(legacySave());
     expect(migrated.story).toEqual({ flags: [], committedDecisionIds: [] });

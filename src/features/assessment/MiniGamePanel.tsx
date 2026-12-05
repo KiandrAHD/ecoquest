@@ -6,6 +6,7 @@ import { EcoMascot } from "@/components/ui/EcoMascot";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import { getMiniGameDefinition } from "@/data/miniGameDefinitions";
@@ -36,6 +37,8 @@ export function MiniGamePanel() {
   const wasPausedRef = useRef(false);
   const container = useDialogContainer();
 
+  useDialogFocusTrap(panel === "minigame", panelRef);
+
   const attempt = useCallback(() => {
     setAnswers({});
     setResult(null);
@@ -63,9 +66,7 @@ export function MiniGamePanel() {
     document.body.style.overflow = "hidden";
     gameBridge.emit(GAME_EVENTS.PAUSE_GAME, { reason: "minigame-panel-open" });
     setPaused(true);
-    const frame = requestAnimationFrame(() => panelRef.current?.focus());
     return () => {
-      cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
       if (!wasPausedRef.current) {
         gameBridge.emit(GAME_EVENTS.RESUME_GAME, { reason: "minigame-panel-close" });

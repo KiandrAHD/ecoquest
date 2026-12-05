@@ -158,7 +158,7 @@ export const TOUCH_CONTROL_OPTIONS: ReadonlyArray<{
 
 export const LANGUAGES: ReadonlyArray<{ id: LanguageId; label: string; available: boolean }> = [
   { id: "id", label: "Bahasa Indonesia", available: true },
-  { id: "en", label: "English", available: false },
+  { id: "en", label: "English", available: true },
 ];
 
 export const DEFAULT_SETTINGS: SettingsState = {
