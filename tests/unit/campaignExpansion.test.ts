@@ -117,8 +117,9 @@ describe("legacy save migration (v5 -> v6)", () => {
     // power-the-future was terminal in the old build; the player must now meet
     // clean-water-lessons (mission 03), not the waste finale.
     expect(migrated.progression.missions["clean-water-lessons"]?.status).toBe("available");
-    expect(migrated.progression.missions["circular-city"]?.status).toBe("available");
-    expect(migrated.progression.missions["grow-the-green"]?.status).toBe("available");
+    // No cascade: the chapter after 03 stays locked until 03 is completed.
+    expect(migrated.progression.missions["grow-the-green"]?.status).toBe("locked");
+    expect(migrated.progression.missions["circular-city"]?.status).toBe("locked");
     expect(migrated.progression.missions["power-the-future"]?.status).toBe("completed");
   });
 
@@ -136,8 +137,10 @@ describe("legacy save migration (v5 -> v6)", () => {
     };
     const reconciled = reconcileProgression({ missions: impossible.missions });
     expect(reconciled.missions["clean-water-lessons"]?.status).toBe("available");
-    expect(reconciled.missions["grow-the-green"]?.status).toBe("available");
-    expect(reconciled.missions["circular-city"]?.status).toBe("available");
+    // Exactly one chapter is opened: never cascade past the gap.
+    expect(reconciled.missions["grow-the-green"]?.status).toBe("locked");
+    expect(reconciled.missions["circular-city"]?.status).toBe("locked");
+    expect(reconciled.missions["power-the-future"]?.status).toBe("completed");
   });
 
   it("adds the story field to legacy saves without losing progress", () => {

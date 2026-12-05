@@ -287,17 +287,18 @@ export function summarizeInspection(mission: MissionProgress): { inspected: numb
  * before it. A legacy save can therefore be in a state that is impossible today:
  *
  *   - `power-the-future` completed while `clean-water-lessons` is still locked
- *     (the old build treated energy as the final chapter). Naively following the
- *     `unlocks` chain would open `circular-city`, skipping chapters 03 and 04.
+ *     (the old build treated energy as the final chapter).
  *   - `zero-waste-neighborhood` completed while `clean-water-lessons` is locked.
  *
- * The repair rule is: the district map must never skip a chapter. For every
- * mission (in definition order) that is completed, the *next* mission becomes at
- * least `available`. Missions the player never reached stay locked, so nothing is
- * unlocked by accident and no objective, coin, indicator, or ledger is touched.
+ * The repair rule is: the district map must never skip a chapter, and must never
+ * unlock more than one chapter ahead. Walking the missions in order, the first
+ * mission that is *not* completed ends the completed prefix; if that mission is
+ * still locked it becomes `available` and nothing beyond it changes. Missions the
+ * player never reached stay locked, so nothing is unlocked by accident, and no
+ * objective, coin, indicator, or ledger is ever touched.
  *
- * `satisfied` lets a mission that is already `available`/`in-progress` satisfy
- * its predecessors without being downgraded: progress only ever moves forward.
+ * This is deliberately *not* a cascade: an "available" mission is not treated as
+ * completed, so a save that completed missions 01 and 02 opens only 03.
  *
  * Idempotent and pure; runs on every save load.
  */
@@ -305,25 +306,18 @@ export function reconcileProgression(
   progression: ProgressionState,
   definitions: MissionDefinition[] = MISSION_DEFINITIONS,
 ): ProgressionState {
-  let missions = progression.missions;
-  let mutated = false;
+  const missions = progression.missions;
 
-  /** True once a mission is at least "available" (i.e. the player reached it). */
-  const reached = (status: MissionLifecycle): boolean =>
-    status === "available" || status === "in-progress" || status === "completed";
-
-  for (let index = 0; index < definitions.length - 1; index += 1) {
-    const current = missions[definitions[index].id];
-    if (!current || !reached(current.status)) continue;
-    const nextDefinition = definitions[index + 1];
-    const next = missions[nextDefinition.id];
-    if (!next || next.status !== "locked") continue;
-    if (!mutated) {
-      missions = { ...missions };
-      mutated = true;
+  for (const definition of definitions) {
+    const current = missions[definition.id];
+    if (!current || current.status === "completed") continue;
+    // First non-completed mission: it ends the completed prefix.
+    if (current.status === "locked") {
+      return { missions: { ...missions, [definition.id]: { ...current, status: "available" } } };
     }
-    missions[nextDefinition.id] = { ...next, status: "available" };
+    // Already reached (available/in-progress): the chain is intact, stop.
+    return progression;
   }
 
-  return mutated ? { missions } : progression;
+  return progression;
 }
