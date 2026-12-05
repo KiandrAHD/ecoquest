@@ -102,9 +102,9 @@ export function LandingPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
         <div className="grid gap-8 lg:grid-cols-[.72fr_1.28fr] lg:items-end">
-          <SectionHeading eyebrow="SATU KOTA, TIGA PERUBAHAN" title="Bermain bukan sekadar menekan tombol." description="Setiap misi menghubungkan masalah, pengetahuan, pilihan dengan Koin Eco terbatas, dan refleksi atas dampaknya." />
+          <SectionHeading eyebrow="SATU KOTA, ENAM BAB" title="Bermain bukan sekadar menekan tombol." description="Setiap misi menghubungkan masalah, pengetahuan, pilihan dengan Koin Eco terbatas, dan refleksi atas dampaknya." />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[["5", "Distrik"], ["3", "Misi inti"], ["6", "SDG terkait"], ["∞", "Pilihan belajar"]].map(([value, label]) => <div key={label} className="rounded-panel border border-border bg-mint p-4 text-center"><b className="font-display text-3xl text-forest">{value}</b><p className="font-body text-sm font-semibold text-muted">{label}</p></div>)}
+            {[["6", "Distrik"], ["6", "Misi kampanye"], ["6", "Indikator kota"], ["∞", "Pilihan belajar"]].map(([value, label]) => <div key={label} className="rounded-panel border border-border bg-mint p-4 text-center"><b className="font-display text-3xl text-forest">{value}</b><p className="font-body text-sm font-semibold text-muted">{label}</p></div>)}
           </div>
         </div>
 
@@ -113,7 +113,7 @@ export function LandingPage() {
             <Card key={mission.id} interactive className="group overflow-hidden" onClick={() => openMission(mission.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openMission(mission.id); } }}>
               <div className="h-3" style={{ backgroundColor: mission.accent }} />
               <CardContent>
-                <div className="flex items-center justify-between gap-3"><p className="font-body text-sm font-extrabold tracking-wider text-muted">MISI 0{mission.number}</p><span className="text-2xl" aria-hidden="true">{mission.number === 1 ? "🌊" : mission.number === 2 ? "♻" : "☀"}</span></div>
+                <div className="flex items-center justify-between gap-3"><p className="font-body text-sm font-extrabold tracking-wider text-muted">MISI 0{mission.number}</p><span className="text-2xl" aria-hidden="true">{["🌊", "♻", "📚", "🌳", "☀", "🔄"][mission.number - 1]}</span></div>
                 <CardTitle className="mt-3">{mission.titleIndonesia}</CardTitle>
                 <p className="mt-1 font-body text-sm font-bold" style={{ color: mission.accent }}>{mission.title}</p>
                 <CardDescription>{mission.summary}</CardDescription>
@@ -138,7 +138,7 @@ export function LandingPage() {
           <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-[linear-gradient(145deg,#ccebf0,#e7f1df_58%,#b9d982)]">
             <svg viewBox="0 0 40 40" className="h-full w-full" role="img" aria-labelledby="valley-preview-title valley-preview-desc">
               <title id="valley-preview-title">Peta Nusantara Valley</title>
-              <desc id="valley-preview-desc">Pratinjau lima distrik, jaringan jalan, dan sungai Nusantara Valley.</desc>
+              <desc id="valley-preview-desc">Pratinjau enam distrik, jaringan jalan, dan sungai Nusantara Valley.</desc>
               <ellipse cx={ISLAND_SHAPE.centerX} cy={ISLAND_SHAPE.centerY} rx={ISLAND_SHAPE.radiusX} ry={ISLAND_SHAPE.radiusY} fill="#8fc56e" stroke="#4d9657" strokeWidth="1" />
               <path d={`M ${RIVER_PATH.map(([x, y]) => `${x},${y}`).join(" L ")}`} fill="none" stroke="#e8f4ee" strokeWidth="3.2" strokeLinecap="round" />
               <path d={`M ${RIVER_PATH.map(([x, y]) => `${x},${y}`).join(" L ")}`} fill="none" stroke="#3eafd0" strokeWidth="2.1" strokeLinecap="round" />
@@ -152,7 +152,7 @@ export function LandingPage() {
           </div>
         </div>
         <div>
-          <SectionHeading eyebrow="DUNIA UNTUK DIJELAJAHI" title="Lima distrik. Tiga misi inti. Dua pusat pendukung." description="Distrik Sungai, Pasar, dan Energi menyimpan tantangan utama. Distrik Pendidikan dan Hijau memberi ruang belajar serta refleksi — bukan misi tambahan." />
+          <SectionHeading eyebrow="DUNIA UNTUK DIJELAJAHI" title="Enam distrik. Enam bab. Satu kota sirkular." description="Sungai, Pasar, Pendidikan, Hijau, Energi, dan Sampah menyimpan tantangan yang terhubung. Selesaikan berurutan untuk memulihkan Nusantara Valley." />
           <SecondaryButton variant="outline" className="mt-7" onClick={() => navigate("world-map")}>Buka Peta Dunia <span aria-hidden="true">→</span></SecondaryButton>
         </div>
       </section>

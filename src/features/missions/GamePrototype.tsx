@@ -322,8 +322,8 @@ export function GamePrototype() {
 
           {showTutorialHints ? (
             <p className="mt-2 font-body text-xs text-muted">
-              Tip: periksa saluran air, tempat sampah, papan ECO, Bu Sari, dan posko warga secara berurutan untuk
-              melengkapi investigasi. Penemuan tersimpan otomatis di perangkat ini.
+              Tip: periksa petunjuk, papan pengetahuan, dan NPC sesuai urutan tujuan. Penemuan
+              tersimpan otomatis di perangkat ini.
             </p>
           ) : null}
         </section>

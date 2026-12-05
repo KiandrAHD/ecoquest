@@ -6,22 +6,13 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
 import { formatDelta } from "@/engine/simulation";
-import { INDICATOR_KEYS } from "@/domain/invariants";
+import { INDICATOR_KEYS, INDICATOR_LABELS } from "@/domain/invariants";
 import { getMissionDefinition, missingPrerequisites } from "@/data/missionDefinitions";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import type { DecisionDefinition, DecisionResult, IndicatorKey } from "@/domain/types";
 import type { MissionId } from "@/types";
-
-const INDICATOR_LABELS: Record<IndicatorKey, string> = {
-  waterQuality: "Kualitas Air",
-  wasteManagement: "Pengelolaan Sampah",
-  environmentalAwareness: "Kesadaran Lingkungan",
-  biodiversity: "Keanekaragaman Hayati",
-  energyEfficiency: "Efisiensi Energi",
-  circularEconomy: "Ekonomi Sirkular",
-};
 
 function effectSummary(effects: Partial<Record<IndicatorKey, number>>): string {
   return INDICATOR_KEYS.filter((key) => typeof effects[key] === "number")

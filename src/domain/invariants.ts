@@ -13,6 +13,16 @@ export const INDICATOR_KEYS: readonly IndicatorKey[] = [
   "circularEconomy",
 ];
 
+/** Human-facing Indonesian label for every city indicator. */
+export const INDICATOR_LABELS: Record<IndicatorKey, string> = {
+  waterQuality: "Kualitas Air",
+  wasteManagement: "Pengelolaan Sampah",
+  environmentalAwareness: "Kesadaran Lingkungan",
+  biodiversity: "Keanekaragaman Hayati",
+  energyEfficiency: "Efisiensi Energi",
+  circularEconomy: "Ekonomi Sirkular",
+};
+
 /** Clamps a single indicator into range and rounds it to an integer. */
 export function clampIndicator(value: number): number {
   if (!Number.isFinite(value)) return INDICATOR_MIN;

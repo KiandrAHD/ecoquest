@@ -33,10 +33,11 @@ export function FinaleScreen({ open, onFinish, onTakePostTest }: FinaleScreenPro
         className="w-full max-w-lg rounded-card border border-border bg-paper p-7 text-center shadow-2xl sm:p-9"
       >
         <p className="font-body text-xs font-bold uppercase tracking-wide text-leaf">ECOQUEST tamat</p>
-        <h2 className="mt-1 font-display text-3xl font-bold text-ink">Kota hijau sudah pulih!</h2>
+        <h2 className="mt-1 font-display text-3xl font-bold text-ink">Enam distrik telah pulih!</h2>
         <p className="mt-3 font-body text-sm text-muted">
-          Sungai bersih, kampung minim sampah, dan energi bersih untuk masa depan. Setiap keputusanmu
-          membentuk kota yang lebih tangguh.
+          Sungai jernih, pasar minim sampah, sekolah menumbuhkan kesadaran, kota menghijau, energi
+          beralih bersih, dan sampah berubah menjadi sumber daya. Setiap keputusanmu membentuk kota
+          yang lebih tangguh.
         </p>
         <p className="mt-3 font-body text-sm text-muted">
           Kamu bisa kembali kapan saja untuk mengulang investigasi misi yang sudah selesai. Bangunan dan

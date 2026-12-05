@@ -92,7 +92,7 @@ export function WorldMap() {
           <p className="font-body text-sm font-extrabold tracking-[0.14em] text-leaf">NUSANTARA VALLEY</p>
           <h1 className="mt-2 font-display text-4xl font-bold text-ink sm:text-5xl">Peta Dunia</h1>
           <p className="mt-3 max-w-2xl font-body leading-relaxed text-muted">
-            Pilih distrik untuk melihat perannya. Tiga distrik menyimpan misi inti; dua lainnya adalah pusat pendukung untuk belajar dan refleksi.
+            Pilih distrik untuk melihat perannya. Setiap dari enam distrik menyimpan satu bab misi; selesaikan berurutan untuk memulihkan seluruh Nusantara Valley.
           </p>
         </div>
         <SecondaryButton variant="outline" onClick={() => navigate("menu")}>

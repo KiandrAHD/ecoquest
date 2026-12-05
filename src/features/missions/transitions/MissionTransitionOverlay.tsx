@@ -8,6 +8,7 @@ import { getMissionDefinition, MISSION_COMPLETE_REWARD } from "@/data/missionDef
 import { MissionCompleteScreen, type MissionCompleteSummary } from "./MissionCompleteScreen";
 import { NextMissionIntro } from "./NextMissionIntro";
 import { FinaleScreen } from "./FinaleScreen";
+import { CityReportScreen } from "./CityReportScreen";
 import { useReducedMotion } from "./useReducedMotion";
 
 interface MissionTransitionOverlayProps {
@@ -21,7 +22,7 @@ interface MissionTransitionOverlayProps {
   onActiveChange?: (active: boolean) => void;
 }
 
-type Stage = "hidden" | "complete" | "intro" | "finale";
+type Stage = "hidden" | "complete" | "intro" | "finale" | "city-report";
 
 /**
  * Completion → transition orchestrator (Features C/D/F).
@@ -99,7 +100,9 @@ export function MissionTransitionOverlay({
   };
 
   const handleContinue = useCallback(() => {
-    setStage(nextMissionId ? "intro" : "finale");
+    // The terminal chapter (no `unlocks`) opens the Final City Report; every
+    // other chapter proceeds to the next-mission intro.
+    setStage(nextMissionId ? "intro" : "city-report");
   }, [nextMissionId]);
 
   const handleStart = useCallback(() => {
@@ -108,6 +111,8 @@ export function MissionTransitionOverlay({
   }, [nextMissionId, onStartMission]);
 
   const handleDefer = useCallback(() => setStage("hidden"), []);
+
+  const handleReportClose = useCallback(() => setStage("finale"), []);
 
   const handleFinish = useCallback(() => {
     setStage("hidden");
@@ -139,6 +144,7 @@ export function MissionTransitionOverlay({
         onStart={handleStart}
         onDefer={handleDefer}
       />
+      <CityReportScreen open={stage === "city-report"} onClose={handleReportClose} onTakePostTest={handleTakePostTest} />
       <FinaleScreen open={stage === "finale"} onFinish={handleFinish} onTakePostTest={handleTakePostTest} />
     </>
   );
