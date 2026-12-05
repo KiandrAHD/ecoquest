@@ -4,6 +4,13 @@
 
 Date: 5 December 2026
 
+### Accessibility and touch (Phase 7.3)
+
+- Focus traps and focus restoration added to the pause menu, mission briefing, mission-complete, next-mission, finale and city-report dialogs.
+- Virtual D-pad and interact button are now operable from the keyboard.
+- District mission card no longer nests a button inside `role="button"`.
+- `viewport-fit=cover` enabled; toast dismiss, toggle and progress controls meet a 44 px minimum target and expose `aria-valuetext`.
+
 ### Campaign
 
 - Six playable, linear chapters across six districts:
@@ -40,7 +47,7 @@ Date: 5 December 2026
 ```text
 npm run lint      PASS
 npm run typecheck PASS
-npm run test      PASS — 30 files / 217 tests
+npm run test      PASS — 33 files / 238 tests
 npm run build     PASS
 ```
 
@@ -49,3 +56,4 @@ npm run build     PASS
 - No production deployment. Owner authorization required.
 - No fabricated learner results. Human playtest for 5–10 students remains pending.
 - Continuous fresh browser campaign, full responsive/device matrix, assistive-technology audit, runtime performance profiling, and green remote CI run remain release gates.
+- Phase 7 QA evidence: `.docs/qa/`; playtesting instruments: `.docs/playtesting/`.

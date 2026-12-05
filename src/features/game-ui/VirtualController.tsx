@@ -6,6 +6,9 @@ export type Direction = "up" | "down" | "left" | "right";
 
 type PointerState = Record<Direction, boolean>;
 
+/** Synthetic pointer id for keyboard-driven D-pad presses (real pointers never collide). */
+const KEYBOARD_POINTER_ID = -1;
+
 const DIR_ARROWS: Record<Direction, string> = {
   up: "▲",
   down: "▼",
@@ -114,6 +117,23 @@ export function VirtualController({
       onPointerUp={(e) => pressDir(direction, false, e.pointerId)}
       onPointerLeave={(e) => pressDir(direction, false, e.pointerId)}
       onPointerCancel={(e) => pressDir(direction, false, e.pointerId)}
+      onKeyDown={(e) => {
+        // Keyboard path: holding Enter/Space moves while held; release stops.
+        // Pointer events never fire for keyboard, so drive the same press state
+        // with a synthetic pointer id reserved for the keyboard.
+        if (e.key === "Enter" || e.key === " ") {
+          if (e.repeat) return;
+          e.preventDefault();
+          pressDir(direction, true, KEYBOARD_POINTER_ID);
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          pressDir(direction, false, KEYBOARD_POINTER_ID);
+        }
+      }}
+      onBlur={() => pressDir(direction, false, KEYBOARD_POINTER_ID)}
     >
       {DIR_ARROWS[direction]}
     </button>

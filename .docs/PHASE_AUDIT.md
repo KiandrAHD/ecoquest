@@ -14,8 +14,8 @@ Audit terbaru: 5 Desember 2026 (Phase 6.6–7). Product docs read-only; tidak di
 
 - `npm run typecheck` pass.
 - `npm run lint` pass.
-- `npm run test` **30 files / 217 tests** pass.
-- `npm run build` pass. Chunk produksi: `GameCanvas` 1,451.40 kB / 383.21 kB gzip; `index` 465.10 kB / 135.88 kB gzip; CSS 69.78 kB / 12.66 kB gzip.
+- `npm run test` **33 files / 238 tests** pass.
+- `npm run build` pass. Chunk produksi: `GameCanvas` 1,451.40 kB / 383.21 kB gzip; `index` 466.35 kB / 136.25 kB gzip; CSS 69.74 kB / 12.65 kB gzip.
 - Baseline sesi ini sebelum perubahan: 29 files / 209 tests. Penambahan menjadi 217 berasal dari regresi baru (locked-mission guard, reconciler frontier, decision lock).
 - Remote CI belum pernah dijalankan; workflow baru dibuat, belum ada run hijau di GitHub.
 
@@ -82,14 +82,21 @@ Evidence: `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, `npm run typ
 | BUG-07 | Medium | Save reconciler left out-of-order `available`/`in-progress` chapters untouched past the frontier | FIXED this session | `campaignExpansion.test.ts` forged-frontier test; reconciler re-locks past frontier |
 | BUG-08 | Medium | Visual-QA harness imported a second Zustand module instance, so locked-mission screenshots fell back to the world map | FIXED this session | dev-only `makeAllMissionsAvailableForVisualQa`; rerun captures show six real mission pages |
 | BUG-09 | Low | Content typos: `sunggai`, Chinese `种子`, `vegetation`, `lintar`, `Pemasar`, `karena Ya, karena`, and composting described as fermentation | FIXED this session | `src/data/{missionDefinitions,miniGameDefinitions,story,assessment}.ts` |
-| BUG-10 | Medium | Gameplay overlays set focus but did not trap Tab; compact D-pad targets were 36×36 px; interactive cards were non-semantic divs | FIXED this session | `useDialogFocusTrap.ts`, `VirtualController.tsx`, `Card.tsx`; lint/typecheck/tests pass, manual AT verification pending |
+| BUG-10 | Medium | Gameplay overlays set focus but did not trap Tab; compact D-pad targets were 36×36 px; interactive cards were non-semantic divs | FIXED earlier session | `useDialogFocusTrap.ts`, `VirtualController.tsx`, `Card.tsx`; lint/typecheck/tests pass, manual AT verification pending |
+| BUG-11 | High | Pause, briefing, mission-complete, next-mission, finale, and city-report dialogs claimed `aria-modal="true"` without trapping or restoring focus | FIXED this session | `useDialogFocusTrap` wired into six dialogs; gates pass; AT verification pending |
+| BUG-12 | High | Virtual D-pad and interact button were pointer-only; keyboard activation did nothing | FIXED this session | `VirtualController` keyboard press path with synthetic pointer id; `InteractButton` uses `onClick` |
+| BUG-13 | Medium | `DistrictMissionCard` nested a real button inside `role="button"` | FIXED this session | card is a plain surface; CTA button is the sole control |
+| BUG-14 | Medium | Viewport meta lacked `viewport-fit=cover`, so existing safe-area insets resolved to 0 on notched devices | FIXED this session | `index.html` |
+| BUG-15 | Low | Toast dismiss and toggle switch hit areas were 32 px; `ProgressBar` had no `aria-valuetext` | FIXED this session | `EcoToast`, `Toggle`, `ProgressBar`, `Modal` |
 
 ## Remaining gaps
 
 1. Complete one fresh browser playthrough: landing → pre-test → six missions → post-test → Learning Report → City Report/ending.
 2. Full viewport matrix and real touch-device verification at current commit.
-3. Accessibility verification with NVDA/VoiceOver/TalkBack, keyboard-only pass, and measured contrast.
+3. Accessibility verification with NVDA/VoiceOver/TalkBack, keyboard-only pass, and measured contrast (focus traps added, unverified with AT).
 4. Runtime performance measurement (FPS, memory, throttled network) and bundle-budget enforcement in CI.
 5. Remote CI green run after push.
 6. Run 5–10 real learner playtest; currently blocked, no fabricated results.
 7. Phase 7 deployment and competition video remain unauthorized / out of scope.
+
+QA artefacts for these gaps: `.docs/qa/` and `.docs/playtesting/`.

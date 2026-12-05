@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { useGameStore } from "@/stores/gameStore";
@@ -55,6 +56,8 @@ export function CityReportScreen({ open, onClose, onTakePostTest }: CityReportSc
   const decisionHistory = useGameStore((state) => state.decisionHistory);
   const story = useGameStore((state) => state.story);
   const miniGames = useGameStore((state) => state.miniGames);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(open, panelRef);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -70,6 +73,8 @@ export function CityReportScreen({ open, onClose, onTakePostTest }: CityReportSc
       role="presentation"
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Laporan Akhir Kota"

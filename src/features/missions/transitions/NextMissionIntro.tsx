@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 
@@ -38,6 +39,8 @@ export function NextMissionIntro({
   onDefer,
 }: NextMissionIntroProps): ReactNode {
   const container = useDialogContainer();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(open, panelRef);
   const [remaining, setRemaining] = useState(countdownSeconds);
 
   // Reset on every open so a later intro cannot start at a stale 0.
@@ -73,6 +76,8 @@ export function NextMissionIntro({
       role="presentation"
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Misi berikutnya"

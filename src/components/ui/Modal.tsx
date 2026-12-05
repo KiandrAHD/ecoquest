@@ -147,7 +147,7 @@ export function Modal({
           </header>
         ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
 
         {footer ? (
           <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-cream/60 px-5 py-4 sm:px-6">

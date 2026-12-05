@@ -4,6 +4,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { useAppStore } from "@/stores/appStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 
 interface PauseMenuProps {
   open: boolean;
@@ -33,6 +34,8 @@ export function PauseMenu({ open, visited, total, onResume, onRestart, onExit }:
   const [pending, setPending] = useState<PendingAction>(null);
   const [wasOpen, setWasOpen] = useState(open);
   const resumeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(open, panelRef, { initialFocusSelector: "button" });
 
   // Adjust-stating-during-render: reopening the menu always starts with no
   // pending confirmation, without an effect that would cascade a render.
@@ -61,6 +64,8 @@ export function PauseMenu({ open, visited, total, onResume, onRestart, onExit }:
   return (
     <>
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-ink/65 p-3 backdrop-blur-[2px] sm:p-6"
         role="dialog"
         aria-modal="true"

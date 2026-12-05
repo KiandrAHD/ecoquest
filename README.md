@@ -20,7 +20,7 @@ Build saat ini mencakup:
 - Progres tersimpan otomatis di LocalStorage melalui **save schema v6**; migrasi save lama mempertahankan progres dan memperbaiki rantai unlock tanpa skip chapter.
 - Kontrol keyboard, mouse, dan kontrol virtual untuk perangkat sentuh; dukungan reduced motion dan focus guard.
 
-Status bukti ada di [`.docs/PHASE_AUDIT.md`](./.docs/PHASE_AUDIT.md), [`.docs/ACCEPTANCE_MATRIX.md`](./.docs/ACCEPTANCE_MATRIX.md), dan [`.docs/PHASE_PROGRESS.md`](./.docs/PHASE_PROGRESS.md). Playtesting pelajar memakai material di [`.docs/playtesting/`](./.docs/playtesting/) dan tetap **PENDING** sampai peserta nyata selesai.
+Status bukti ada di [`.docs/PHASE_AUDIT.md`](./.docs/PHASE_AUDIT.md), [`.docs/ACCEPTANCE_MATRIX.md`](./.docs/ACCEPTANCE_MATRIX.md), dan [`.docs/PHASE_PROGRESS.md`](./.docs/PHASE_PROGRESS.md). Bukti QA Phase 7 ada di [`.docs/qa/`](./.docs/qa/). Playtesting pelajar memakai material di [`.docs/playtesting/`](./.docs/playtesting/) (mulai dari [`PROTOCOL.md`](./.docs/playtesting/PROTOCOL.md)) dan tetap **PENDING** sampai peserta nyata selesai.
 
 ## Stack
 
@@ -73,7 +73,9 @@ GitHub Actions menjalankan install, lint, typecheck, test, dan production build 
 - Release notes: [`.docs/RELEASE_NOTES.md`](./.docs/RELEASE_NOTES.md).
 - Known issues: [`.docs/KNOWN_ISSUES.md`](./.docs/KNOWN_ISSUES.md).
 - Deployment: [`.docs/PRODUCTION_DEPLOYMENT.md`](./.docs/PRODUCTION_DEPLOYMENT.md).
-- Student playtesting: [`.docs/playtesting/PLAYTEST_GUIDE.md`](./.docs/playtesting/PLAYTEST_GUIDE.md).
+- Rollback: [`.docs/ROLLBACK_PLAN.md`](./.docs/ROLLBACK_PLAN.md).
+- QA evidence (Phase 7): [`.docs/qa/`](./.docs/qa/).
+- Student playtesting: [`.docs/playtesting/PROTOCOL.md`](./.docs/playtesting/PROTOCOL.md).
 
 ## Assets and licensing
 

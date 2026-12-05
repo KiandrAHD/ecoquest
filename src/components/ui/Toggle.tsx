@@ -43,14 +43,14 @@ export function Toggle({ checked, onChange, label, description, disabled, disabl
         disabled={disabled}
         data-compact="true"
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`relative inline-flex h-11 w-16 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-50 ${
           checked ? "border-forest bg-forest" : "border-border bg-cream"
         }`}
       >
         <span
           aria-hidden="true"
-          className={`ml-1 inline-block h-6 w-6 rounded-full bg-paper shadow transition-transform ${
-            checked ? "translate-x-6" : "translate-x-0"
+          className={`ml-1 inline-block h-8 w-8 rounded-full bg-paper shadow transition-transform ${
+            checked ? "translate-x-7" : "translate-x-0"
           }`}
         />
       </button>

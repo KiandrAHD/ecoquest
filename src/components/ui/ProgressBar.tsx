@@ -18,6 +18,7 @@ export function ProgressBar({ value, max = 100, label, barClassName = "bg-forest
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={max}
+      aria-valuetext={`${percent}%${label ? ` — ${label}` : ""}`}
       aria-label={label}
       className={`h-3 w-full overflow-hidden rounded-full bg-cream ring-1 ring-inset ring-border ${className}`}
     >

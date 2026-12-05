@@ -43,7 +43,7 @@ export function EcoToast({ missionId, event, message, messageKey }: EcoToastProp
           <p className="font-body text-[0.62rem] font-extrabold uppercase tracking-[0.12em] text-leaf">Pesan ECO</p>
           <p className="mt-1 font-body text-xs leading-relaxed text-ink">{line.text}</p>
         </div>
-        <button type="button" onClick={() => setDismissedKey(messageKey)} aria-label="Tutup pesan ECO" className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-muted hover:bg-mint focus-visible:outline-3 focus-visible:outline-forest">×</button>
+        <button type="button" onClick={() => setDismissedKey(messageKey)} aria-label="Tutup pesan ECO" className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-muted hover:bg-mint focus-visible:outline-3 focus-visible:outline-forest">×</button>
       </div>
     </div>
   );

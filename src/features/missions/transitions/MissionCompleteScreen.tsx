@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialogContainer } from "@/features/game-ui/fullscreenStage";
+import { useDialogFocusTrap } from "@/features/game-ui/useDialogFocusTrap";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 
@@ -55,6 +56,8 @@ export function MissionCompleteScreen({
 }: MissionCompleteScreenProps) {
   const container = useDialogContainer();
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(open, panelRef);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -64,6 +67,8 @@ export function MissionCompleteScreen({
       role="presentation"
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

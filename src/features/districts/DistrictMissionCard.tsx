@@ -14,7 +14,7 @@ interface DistrictMissionCardProps {
 
 export function DistrictMissionCard({ district, mission, status, onOpen }: DistrictMissionCardProps) {
   return (
-    <Card interactive className="overflow-hidden" onClick={() => onOpen(district)}>
+    <Card className="overflow-hidden">
       <div className="h-2" style={{ backgroundColor: mission.accent }} />
       <CardContent>
         <div className="flex items-center justify-between gap-2">

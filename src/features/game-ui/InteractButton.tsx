@@ -28,8 +28,7 @@ export function InteractButton({ target, paused = false, compact = false }: Inte
         disabled={disabled}
         aria-label={target ? `Interaksi: ${target.label}` : "Tidak ada objek untuk diperiksa"}
         title={target ? target.prompt : "Dekati objek untuk berinteraksi"}
-        onPointerDown={(event) => {
-          event.preventDefault();
+        onClick={() => {
           if (disabled) return;
           gameBridge.emit(GAME_EVENTS.REQUEST_INTERACT, { reason: "react-interact-button" });
         }}

@@ -8,9 +8,8 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 
 - [x] TypeScript strict build passes: `npm run typecheck`.
 - [x] Lint passes: `npm run lint`.
-- [x] Automated tests pass: `npm run test` — 30 files / 217 tests.
-- [x] Production build passes: `npm run build`.
-- [x] No secrets or `.env` files added. `.gitignore` excludes environment files.
+- [x] Automated tests pass: `npm run test` — 33 files / 238 tests.
+- [x] Production build passes: `npm run build`.- [x] No secrets or `.env` files added. `.gitignore` excludes environment files.
 - [x] Product docs under `.ECOQUEST_Project_Documentation/` remain read-only.
 
 ## Campaign and learning
@@ -28,9 +27,10 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 
 - [x] Visual QA run: 28 screenshots, desktop/mobile smoke views, no browser console errors (5 December 2026).
 - [x] District visual QA repair verified: six detail pages and six correct mission pages captured; no fallback-to-map false evidence.
-- [x] Keyboard focus trap added to learning, dialogue, mini-game, and decision overlays; automated regression coverage still needs expansion.
+- [x] Keyboard focus trap added to learning, dialogue, mini-game, decision, pause, briefing, mission-complete, next-mission, finale, and city-report dialogs; virtual D-pad/interact controls now accept keyboard input.
 - [x] Compact virtual D-pad targets raised to 44×44 CSS px and pointer capture added.
-- [/] Manual responsive checks at 360×640, 390×844, 768×1024, 1366×768, 1920×1080. Smoke screenshots only; complete manual viewport checklist pending.
+- [x] `viewport-fit=cover` enabled so safe-area insets apply on notched devices.
+- [/] Manual responsive checks at 360×640, 390×844, 768×1024, 1366×768, 1920×1080. Browser DOM overflow checks pass at 360/390/768 on six major non-game screens; full visual/touch matrix pending.
 - [/] Real touch-device checks (virtual controls, scrolling, fullscreen/safe areas) pending.
 - [/] Screen reader and contrast audit with NVDA/VoiceOver/TalkBack and contrast tool pending.
 
@@ -38,7 +38,7 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 
 - [x] Landing defers Phaser through lazy WorldMap/GamePrototype imports.
 - [x] Phaser lifecycle destroys game instance and listeners on unmount.
-- [x] Production build measured: `GameCanvas` 1,451.40 kB / 383.21 kB gzip; main 465.10 kB / 135.88 kB gzip; CSS 69.78 kB / 12.66 kB gzip.
+- [x] Production build measured: `GameCanvas` 1,451.40 kB / 383.21 kB gzip; main 466.35 kB / 136.25 kB gzip; CSS 69.74 kB / 12.65 kB gzip.
 - [/] Runtime FPS, memory, and network throttling measurements pending.
 - [/] Bundle budget enforcement in CI pending; current warning threshold is not a release-quality budget.
 
@@ -54,10 +54,12 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 ## Human playtesting
 
 - [x] Guide, observation sheet, feedback questionnaire, and report template prepared.
+- [x] Phase 7.4 instruments: `.docs/playtesting/PROTOCOL.md`, `PARTICIPANT_TASKS.md`, `OBSERVATION_FORM.md`, `QUESTIONNAIRE.md`, `RESULTS_TEMPLATE.md`.
 - [!] 5–10 real student sessions blocked/pending; no results fabricated.
 - [ ] Critical/high playtest findings fixed and retested.
 
 ## Release decision
 
-- Current recommendation: **CONDITIONAL / NOT YET READY FOR PUBLIC PRODUCTION DEPLOYMENT**.
+- Current recommendation: **INTERNAL TESTING READY / NOT YET READY FOR PUBLIC PRODUCTION DEPLOYMENT**.
 - Required before GO: green remote CI, full fresh campaign evidence, mobile/accessibility verification, performance runtime measurements, real student playtest or explicitly approved waiver, deployment authorization.
+- Phase 7 QA detail: `.docs/qa/RELEASE_READINESS_REPORT.md`.

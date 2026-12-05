@@ -4,7 +4,29 @@
 
 ---
 
-## Session — 5 December 2026 — Phase 6.6–6.9 + Phase 7 release preparation
+## Session — 5 December 2026 — Phase 7.1–7.5 execution
+
+**Branch:** `main` · **Gate:** lint pass · typecheck pass · test 238/238 (33 files) · build pass.
+
+### Completed this session
+
+- **Accessibility (BUG-11, High).** `PauseMenu`, `MissionBriefing`, `MissionCompleteScreen`, `NextMissionIntro`, `FinaleScreen`, and `CityReportScreen` declared `aria-modal="true"` but never trapped or restored focus. All six now use the existing `useDialogFocusTrap` with a `tabIndex={-1}` panel so Tab cannot escape to the Phaser canvas/HUD.
+- **Virtual controls were pointer-only (BUG-12, High).** `VirtualController` D-pad buttons ignored Enter/Space, so a keyboard/switch user saw labelled buttons that did nothing. Added a keyboard press path using a synthetic pointer id; `InteractButton` now uses `onClick` (native button semantics) instead of pointer-down only.
+- **Nested interactive semantics (BUG-13, Medium).** `DistrictMissionCard` put a real `<button>` inside a `role="button"` card. The card is now a plain surface and the CTA button is the only interactive element.
+- **Safe-area support (BUG-14, Medium).** `index.html` viewport lacked `viewport-fit=cover`, so `env(safe-area-inset-*)` already referenced in `GamePrototype`/`MissionHud` resolved to `0` on notched iOS devices.
+- **Touch targets (BUG-15, Low).** `EcoToast` dismiss (32 px) and `Toggle` switch (32 px tall) raised to ≥44 px; `ProgressBar` gained `aria-valuetext`; `Modal` body gained `overscroll-contain`.
+- **QA docs created.** `.docs/qa/{PHASE_7_1_CAMPAIGN_VERIFICATION,CAMPAIGN_TEST_MATRIX,PHASE_7_2_RESPONSIVE_QA,ACCESSIBILITY_AUDIT,PERFORMANCE_AUDIT,PERFORMANCE_BUDGET,RELEASE_READINESS_REPORT}.md`.
+- **Regression tests added.** `tests/integration/accessibilityControls.test.tsx` (keyboard D-pad/interact, PauseMenu + briefing focus trap, district-card semantics), `tests/unit/endingBoundaries.test.ts` (exact 68/50/72 thresholds, 5-vs-6 missions, custom fallback), `tests/unit/saveStorageFailure.test.ts` (future-version rejection, quota/read/remove failures, clear isolation). Suite grew 217 → 238 tests.
+- **Playtesting instruments created.** `.docs/playtesting/{PROTOCOL,PARTICIPANT_TASKS,OBSERVATION_FORM,QUESTIONNAIRE,RESULTS_TEMPLATE}.md`; `RESULTS.md` explicitly left pending.
+
+### Not verified this session
+
+- No continuous browser playthrough reached a completed mission; the local browser smoke stopped at the pre-test screen, so campaign/report/ending UI evidence is still missing.
+- Browser responsive DOM checks at 360/390/768 CSS px found no horizontal overflow across landing, menu, cara bermain, world map, pre-test, and Learning Report. Visual-QA rerun captured all six district detail and real mission pages with no console errors.
+- Viewport matrix, real touch devices, screen readers, measured contrast, and runtime FPS/memory are unmeasured.
+- No remote CI run; no deployment; no student playtest.
+
+---
 
 **Branch:** `main` · **Gate:** lint pass · typecheck pass · test 217/217 (30 files) · build pass.
 
@@ -154,4 +176,4 @@ npm run build     -> pass (dist assets emitted)
 | 6 — QA & Playtesting | PARTIAL (human playtest BLOCKED) |
 | 6.5 — Campaign expansion (6 missions / 6 districts / endings) | VERIFIED implementation / PARTIAL fresh browser run |
 | 6.6–6.9 — Docs sync, regression, QA, playtest materials | VERIFIED implementation·tests / PARTIAL QA matrix / playtest BLOCKED |
-| 7 — Release Candidate & Submission | PARTIAL (CI + release docs prepared; no remote CI run, no deployment, not authorized) |
+| 7 — Release Candidate & Submission | PARTIAL (Phase 7.1–7.5 executed: QA docs, playtesting instruments, a11y/touch fixes, gates green; no remote CI run, no full campaign browser evidence, no deployment, no student playtest) |
