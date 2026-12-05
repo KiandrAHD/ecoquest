@@ -7,6 +7,8 @@ import type {
   PanelId,
   ScreenId,
 } from "@/types";
+import { screenFallback } from "@/app/screenAccess";
+import { useGameStore } from "@/stores/gameStore";
 import {
   clearProgress,
   loadProgress,
@@ -145,7 +147,11 @@ function persistedSnapshot(state: AppState): ProgressSnapshot {
 export const useAppStore = create<AppState>((set, get) => ({
   ...initialState,
 
-  navigate: (screen) => set({ screen, activePanel: null }),
+  navigate: (screen) =>
+    set((state) => ({
+      screen: screenFallback(screen, useGameStore.getState(), state.selectedMissionId),
+      activePanel: null,
+    })),
   openPanel: (panel) => set({ activePanel: panel }),
   closePanel: () => set({ activePanel: null }),
   openSettings: () => set({ settingsOpen: true }),
@@ -153,7 +159,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   openJournal: () => set({ journalOpen: true, journalFocus: null }),
   openJournalAtReflection: () => set({ journalOpen: true, journalFocus: "reflection" }),
   closeJournal: () => set({ journalOpen: false, journalFocus: null }),
-  selectMission: (missionId) => set({ selectedMissionId: missionId }),
+  selectMission: (missionId) => {
+    const state = useGameStore.getState();
+    if (!state.progression.missions[missionId] || !["available", "in-progress", "completed"].includes(state.progression.missions[missionId].status)) {
+      return;
+    }
+    set({ selectedMissionId: missionId });
+  },
   selectDistrict: (districtId) => set({ selectedDistrictId: districtId }),
   setGameStatus: (status, error = null) => set({ gameStatus: status, gameError: error }),
   setPaused: (paused) => set({ isPaused: paused }),

@@ -79,6 +79,8 @@ export interface GameStoreState extends GameDomainState {
   addReflection: (text: string, missionId: MissionId | null) => void;
   /** Menandai briefing telah dilihat, disimpan satu kali per misi. */
   markBriefingSeen: (missionId: MissionId) => void;
+  /** Sets narrative flags (used when a story event is acknowledged). */
+  markStoryFlags: (flags: string[]) => void;
 }
 
 function withMission(
@@ -162,6 +164,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       decisionHistory: partial.decisionHistory ?? current.decisionHistory,
       missionCompletions: partial.missionCompletions ?? current.missionCompletions,
       worldState: partial.worldState ?? current.worldState,
+      story: partial.story ?? current.story,
     };
     const state = settleMissionCompletion(draft);
     const ok = saveGameSave(state);
@@ -177,6 +180,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       decisionHistory: state.decisionHistory,
       missionCompletions: state.missionCompletions,
       worldState: state.worldState,
+      story: state.story,
       saveStatus: ok ? "saved" : "unavailable",
       lastSavedAt: ok ? new Date().toISOString() : current.lastSavedAt,
     };
@@ -304,6 +308,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           decisionHistory: [...state.decisionHistory, history],
           // Konsekuensi dunia didaftarkan dari data keputusan, deterministik & idempotent.
           worldState: registerWorldEffects(state.worldState, decision.worldEffects ?? []),
+          // Story flags are declared by the decision data, so a narrative
+          // consequence can never appear without the decision that caused it.
+          story: commitStoryFlags(state.story, decisionId, decision.storyFlags ?? []),
         }),
       );
       return outcome.result;
@@ -373,12 +380,39 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         if (state.briefingsSeen.includes(missionId)) return {};
         return autosave({ briefingsSeen: [...state.briefingsSeen, missionId] });
       }),
+
+    markStoryFlags: (flags) =>
+      set((state) => {
+        if (flags.length === 0) return {};
+        const owned = new Set(state.story.flags);
+        const missing = flags.filter((flag) => !owned.has(flag));
+        if (missing.length === 0) return {};
+        return autosave({ story: { ...state.story, flags: [...state.story.flags, ...missing] } });
+      }),
   };
 });
 
+/**
+ * Applies a decision's declared story flags and records the committed decision
+ * id. Idempotent: re-applying the same decision never duplicates a flag.
+ */
+function commitStoryFlags(
+  story: GameDomainState["story"],
+  decisionId: string,
+  flags: string[],
+): GameDomainState["story"] {
+  const nextFlags = new Set(story.flags);
+  for (const flag of flags) nextFlags.add(flag);
+  const nextDecisions = new Set(story.committedDecisionIds);
+  nextDecisions.add(decisionId);
+  return {
+    flags: [...nextFlags],
+    committedDecisionIds: [...nextDecisions],
+  };
+}
+
 /** Short, data-derived summary stored with each applied decision. */
-function summarizeImpact(result: DecisionResult): string {
-  const keys = Object.keys(result.after) as (keyof typeof result.after)[];
+function summarizeImpact(result: DecisionResult): string {  const keys = Object.keys(result.after) as (keyof typeof result.after)[];
   const changed = keys
     .map((key) => ({ key, delta: result.after[key] - result.before[key] }))
     .filter((entry) => entry.delta !== 0);

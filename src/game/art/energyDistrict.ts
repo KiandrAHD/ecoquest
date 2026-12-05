@@ -35,7 +35,7 @@ import {
  * data exactly: `energy-grid`, `energy-solar`, `energy-household`.
  */
 
-export const ENERGY_GRID = { cols: 32, rows: 28 } as const;
+export const ENERGY_GRID = { cols: 33, rows: 29 } as const;
 
 export const ENERGY_ORIGIN = {
   x: (ENERGY_GRID.rows * ISO.tileW) / 2 + 40,

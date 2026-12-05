@@ -165,6 +165,16 @@ export const DISTRICT_SPECS: DistrictSpec[] = [
     hitHeight: 190,
     focusOffsetY: -84,
   },
+  {
+    id: "waste",
+    name: "Distrik Sampah",
+    gx: 19.6,
+    gy: 32.4,
+    accent: 0x8c5a3c,
+    hitWidth: 250,
+    hitHeight: 190,
+    focusOffsetY: -74,
+  },
 ];
 
 export function distanceToPolyline(

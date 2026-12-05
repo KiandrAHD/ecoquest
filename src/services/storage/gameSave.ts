@@ -15,7 +15,7 @@ import { clampEcoCoins, normalizeIndicators } from "@/domain/invariants";
 import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
 import { PRE_TEST, POST_TEST } from "@/data/assessment";
 import { evaluateAssessment } from "@/engine/assessment";
-import { createInitialProgression } from "@/engine/mission";
+import { createInitialProgression, reconcileProgression } from "@/engine/mission";
 
 /**
  * Versioned game save for the authoritative domain state.
@@ -27,15 +27,19 @@ import { createInitialProgression } from "@/engine/mission";
  * migration can branch on `version`.
  */
 export const GAME_SAVE_KEY = "ecoquest.save.v1";
-export const GAME_SAVE_VERSION = 5;
+export const GAME_SAVE_VERSION = 6;
 
 /**
  * Migrasi v1 -> v2: `worldState` ditambahkan untuk konsekuensi lingkungan.
  * Migrasi v2 -> v3: `miniGames` ditambahkan untuk skor/passing assessment.
  * Migrasi v3 -> v4: `briefingsSeen` ditambahkan agar briefing tidak berulang.
  * Migrasi v4 -> v5: `assessments` ditambahkan untuk pre-test/post-test.
- * Save lama tetap valid: `normalizeGameSave` mengisi field baru dengan state
- * aman ketika field tidak ada, jadi pemain lama tidak kehilangan progres.
+ * Migrasi v5 -> v6: kampanye tumbuh dari 3 misi/5 distrik menjadi 6 misi/6
+ *   distrik, indikator kota menjadi 6 dimensi bernama, dan `story` ditambahkan.
+ *   `power-the-future` tetap memakai id lama (sekarang misi 05) sehingga
+ *   progres energi pemain lama tidak hilang. Save lama tetap valid:
+ *   `normalizeGameSave` mengisi field baru dengan state aman, memetakan
+ *   indikator lama ke indikator baru, dan memperbaiki rantai unlock.
  */
 
 export interface StoredGameSave {
@@ -49,10 +53,12 @@ const MISSION_IDS: readonly MissionId[] = MISSION_DEFINITIONS.map((mission) => m
 /** Default new-game domain state. */
 export function createDefaultDomainState(): GameDomainState {
   const indicators: CityIndicators = {
-    environment: 45,
-    community: 55,
-    economy: 60,
-    resourceEfficiency: 40,
+    waterQuality: 42,
+    wasteManagement: 38,
+    environmentalAwareness: 45,
+    biodiversity: 40,
+    energyEfficiency: 36,
+    circularEconomy: 30,
   };
   return {
     player: { ecoCoins: 150 },
@@ -66,6 +72,7 @@ export function createDefaultDomainState(): GameDomainState {
     decisionHistory: [],
     missionCompletions: [],
     worldState: { appliedEffectIds: [], permanentEffectIds: [] },
+    story: { flags: [], committedDecisionIds: [] },
   };
 }
 
@@ -90,13 +97,57 @@ function pickStringArray(value: unknown): string[] {
   return result;
 }
 
+/**
+ * Migrates a legacy 4-key indicator object to the six named indicators.
+ *
+ * Legacy keys (v5): environment, community, economy, resourceEfficiency.
+ * The mapping is explicit and lossless in spirit: each new indicator derives
+ * from the legacy values it actually depended on, so an old save keeps a
+ * sensible city condition instead of resetting to defaults.
+ */
+function migrateLegacyIndicators(raw: Record<string, unknown>, fallback: CityIndicators): CityIndicators {
+  const legacyEnvironment = pickNumber(raw.environment, Number.NaN);
+  const legacyCommunity = pickNumber(raw.community, Number.NaN);
+  const legacyEconomy = pickNumber(raw.economy, Number.NaN);
+  const legacyEfficiency = pickNumber(raw.resourceEfficiency, Number.NaN);
+  const hasLegacy =
+    Number.isFinite(legacyEnvironment) ||
+    Number.isFinite(legacyCommunity) ||
+    Number.isFinite(legacyEconomy) ||
+    Number.isFinite(legacyEfficiency);
+  if (!hasLegacy) return { ...fallback };
+
+  const env = Number.isFinite(legacyEnvironment) ? legacyEnvironment : fallback.waterQuality;
+  const community = Number.isFinite(legacyCommunity) ? legacyCommunity : fallback.environmentalAwareness;
+  const economy = Number.isFinite(legacyEconomy) ? legacyEconomy : fallback.circularEconomy;
+  const efficiency = Number.isFinite(legacyEfficiency) ? legacyEfficiency : fallback.energyEfficiency;
+
+  return normalizeIndicators({
+    // Water was the environmental core of the old model.
+    waterQuality: env,
+    // Waste handling tracked the old resource-efficiency behaviour.
+    wasteManagement: Math.round((efficiency + env) / 2),
+    environmentalAwareness: community,
+    // Biodiversity was implicit in the old environment score.
+    biodiversity: env,
+    energyEfficiency: efficiency,
+    circularEconomy: economy,
+  });
+}
+
 function normalizeIndicatorsInput(raw: unknown, fallback: CityIndicators): CityIndicators {
   if (!isRecord(raw)) return { ...fallback };
+  // Any object still carrying a legacy key goes through the explicit migration.
+  const hasLegacyKey =
+    "environment" in raw || "community" in raw || "economy" in raw || "resourceEfficiency" in raw;
+  if (hasLegacyKey) return migrateLegacyIndicators(raw, fallback);
   return normalizeIndicators({
-    environment: pickNumber(raw.environment, fallback.environment),
-    community: pickNumber(raw.community, fallback.community),
-    economy: pickNumber(raw.economy, fallback.economy),
-    resourceEfficiency: pickNumber(raw.resourceEfficiency, fallback.resourceEfficiency),
+    waterQuality: pickNumber(raw.waterQuality, fallback.waterQuality),
+    wasteManagement: pickNumber(raw.wasteManagement, fallback.wasteManagement),
+    environmentalAwareness: pickNumber(raw.environmentalAwareness, fallback.environmentalAwareness),
+    biodiversity: pickNumber(raw.biodiversity, fallback.biodiversity),
+    energyEfficiency: pickNumber(raw.energyEfficiency, fallback.energyEfficiency),
+    circularEconomy: pickNumber(raw.circularEconomy, fallback.circularEconomy),
   });
 }
 
@@ -126,6 +177,15 @@ function normalizeWorldState(raw: unknown): GameDomainState["worldState"] {
   const applied = pickStringArray(raw.appliedEffectIds);
   const permanent = pickStringArray(raw.permanentEffectIds).filter((id) => applied.includes(id));
   return { appliedEffectIds: applied, permanentEffectIds: permanent };
+}
+
+/** Story flags and committed decisions are plain, de-duplicated id lists. */
+function normalizeStory(raw: unknown): GameDomainState["story"] {
+  if (!isRecord(raw)) return { flags: [], committedDecisionIds: [] };
+  return {
+    flags: pickStringArray(raw.flags),
+    committedDecisionIds: pickStringArray(raw.committedDecisionIds),
+  };
 }
 
 function normalizeAnswers(raw: unknown): Record<string, string> {
@@ -276,7 +336,10 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
 
   const player = isRecord(source.player) ? source.player : {};
   const city = isRecord(source.city) ? source.city : {};
-  const progression = normalizeProgression(source.progression, fallback.progression);
+  // Old saves can contain a completed mission while its next mission remained
+  // locked due to an earlier UI-only progression path. Reconcile from the
+  // completion chain without touching coins, indicators, history, or effects.
+  const progression = reconcileProgression(normalizeProgression(source.progression, fallback.progression));
   const completionTimestamp = isRecord(raw) && typeof raw.savedAt === "string" ? raw.savedAt : new Date(0).toISOString();
 
   return {
@@ -294,6 +357,7 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
     decisionHistory: normalizeDecisionHistory(source.decisionHistory),
     missionCompletions: normalizeMissionCompletions(source.missionCompletions, progression, completionTimestamp),
     worldState: normalizeWorldState(source.worldState),
+    story: normalizeStory(source.story),
   };
 }
 

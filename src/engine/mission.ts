@@ -278,3 +278,52 @@ export function summarizeInspection(mission: MissionProgress): { inspected: numb
     total: values.length,
   };
 }
+
+/**
+ * Reconciles a loaded progression against the current mission chain.
+ *
+ * The six-mission campaign reordered chapters: `power-the-future` moved from
+ * position 03 to 05, and `clean-water-lessons` / `grow-the-green` were inserted
+ * before it. A legacy save can therefore be in a state that is impossible today:
+ *
+ *   - `power-the-future` completed while `clean-water-lessons` is still locked
+ *     (the old build treated energy as the final chapter). Naively following the
+ *     `unlocks` chain would open `circular-city`, skipping chapters 03 and 04.
+ *   - `zero-waste-neighborhood` completed while `clean-water-lessons` is locked.
+ *
+ * The repair rule is: the district map must never skip a chapter. For every
+ * mission (in definition order) that is completed, the *next* mission becomes at
+ * least `available`. Missions the player never reached stay locked, so nothing is
+ * unlocked by accident and no objective, coin, indicator, or ledger is touched.
+ *
+ * `satisfied` lets a mission that is already `available`/`in-progress` satisfy
+ * its predecessors without being downgraded: progress only ever moves forward.
+ *
+ * Idempotent and pure; runs on every save load.
+ */
+export function reconcileProgression(
+  progression: ProgressionState,
+  definitions: MissionDefinition[] = MISSION_DEFINITIONS,
+): ProgressionState {
+  let missions = progression.missions;
+  let mutated = false;
+
+  /** True once a mission is at least "available" (i.e. the player reached it). */
+  const reached = (status: MissionLifecycle): boolean =>
+    status === "available" || status === "in-progress" || status === "completed";
+
+  for (let index = 0; index < definitions.length - 1; index += 1) {
+    const current = missions[definitions[index].id];
+    if (!current || !reached(current.status)) continue;
+    const nextDefinition = definitions[index + 1];
+    const next = missions[nextDefinition.id];
+    if (!next || next.status !== "locked") continue;
+    if (!mutated) {
+      missions = { ...missions };
+      mutated = true;
+    }
+    missions[nextDefinition.id] = { ...next, status: "available" };
+  }
+
+  return mutated ? { missions } : progression;
+}

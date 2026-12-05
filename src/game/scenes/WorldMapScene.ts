@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { SCENE_KEYS } from "@/game/config/sceneKeys";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
-import type { DistrictId } from "@/types";
+import type { DistrictId, MissionStatus } from "@/types";
 import {
   ISO_COLORS,
   buildValleyMap,
@@ -44,6 +44,7 @@ const DISTRICT_GLYPH: Record<DistrictId, string> = {
   education: "✎",
   green: "❧",
   energy: "☀",
+  waste: "♻",
 };
 
 /**
@@ -62,7 +63,7 @@ export class WorldMapScene extends Phaser.Scene {
   private waterShine: Phaser.GameObjects.Graphics | null = null;
   private fireflies: Phaser.GameObjects.Graphics[] = [];
   private selectedId: DistrictId = "river";
-  private statusMap: Partial<Record<DistrictId, string>> = {};
+  private statusMap: Partial<Record<DistrictId, MissionStatus>> = {};
   private cleanupFns: Array<() => void> = [];
   private reducedMotion = false;
   private dragging = false;
@@ -603,7 +604,7 @@ export class WorldMapScene extends Phaser.Scene {
     gameBridge.emit(GAME_EVENTS.DISTRICT_SELECTED, { districtId, fromPointer });
   }
 
-  setStatuses(statuses: Partial<Record<DistrictId, string>>, selectedDistrictId?: DistrictId): void {
+  setStatuses(statuses: Partial<Record<DistrictId, MissionStatus>>, selectedDistrictId?: DistrictId): void {
     this.statusMap = statuses;
     if (selectedDistrictId) this.selectedId = selectedDistrictId;
     for (const district of this.districts) this.paintLabel(district);

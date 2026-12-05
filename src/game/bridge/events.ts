@@ -1,4 +1,4 @@
-import type { DistrictId, InteractableType, MissionId } from "@/types";
+import type { DistrictId, InteractableType, MissionId, MissionStatus } from "@/types";
 
 /**
  * Canonical event names that cross the React <-> Phaser boundary.
@@ -101,7 +101,7 @@ export interface DistrictSelectedPayload {
 }
 
 export interface SetMapStatePayload {
-  statuses?: Partial<Record<DistrictId, string>>;
+  statuses?: Partial<Record<DistrictId, MissionStatus>>;
   selectedDistrictId?: DistrictId;
 }
 

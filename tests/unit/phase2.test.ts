@@ -16,8 +16,8 @@ describe("Phase 2 domain invariants", () => {
   it("clamps indicators into 0..100", () => {
     expect(clampIndicator(-10)).toBe(0);
     expect(clampIndicator(110)).toBe(100);
-    expect(normalizeIndicators({ environment: -1, community: 101, economy: 50, resourceEfficiency: 40 })).toEqual({
-      environment: 0, community: 100, economy: 50, resourceEfficiency: 40,
+    expect(normalizeIndicators({ waterQuality: -1, wasteManagement: 101, environmentalAwareness: 50, biodiversity: 40, energyEfficiency: 200, circularEconomy: -5 })).toEqual({
+      waterQuality: 0, wasteManagement: 100, environmentalAwareness: 50, biodiversity: 40, energyEfficiency: 100, circularEconomy: 0,
     });
   });
 
@@ -62,6 +62,9 @@ describe("versioned save defaults", () => {
   it("uses documented initial state", () => {
     const state = createDefaultDomainState();
     expect(state.player.ecoCoins).toBe(150);
-    expect(state.city.indicators).toEqual({ environment: 45, community: 55, economy: 60, resourceEfficiency: 40 });
+    expect(state.city.indicators).toEqual({
+      waterQuality: 42, wasteManagement: 38, environmentalAwareness: 45, biodiversity: 40,
+      energyEfficiency: 36, circularEconomy: 30,
+    });
   });
 });

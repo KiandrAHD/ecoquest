@@ -5,10 +5,12 @@ export const INDICATOR_MIN = 0;
 export const INDICATOR_MAX = 100;
 
 export const INDICATOR_KEYS: readonly IndicatorKey[] = [
-  "environment",
-  "community",
-  "economy",
-  "resourceEfficiency",
+  "waterQuality",
+  "wasteManagement",
+  "environmentalAwareness",
+  "biodiversity",
+  "energyEfficiency",
+  "circularEconomy",
 ];
 
 /** Clamps a single indicator into range and rounds it to an integer. */
@@ -20,10 +22,12 @@ export function clampIndicator(value: number): number {
 /** Returns a new, fully valid indicator set. */
 export function normalizeIndicators(indicators: CityIndicators): CityIndicators {
   return {
-    environment: clampIndicator(indicators.environment),
-    community: clampIndicator(indicators.community),
-    economy: clampIndicator(indicators.economy),
-    resourceEfficiency: clampIndicator(indicators.resourceEfficiency),
+    waterQuality: clampIndicator(indicators.waterQuality),
+    wasteManagement: clampIndicator(indicators.wasteManagement),
+    environmentalAwareness: clampIndicator(indicators.environmentalAwareness),
+    biodiversity: clampIndicator(indicators.biodiversity),
+    energyEfficiency: clampIndicator(indicators.energyEfficiency),
+    circularEconomy: clampIndicator(indicators.circularEconomy),
   };
 }
 

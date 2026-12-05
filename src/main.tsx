@@ -59,6 +59,7 @@ if (import.meta.env.DEV || import.meta.env.PREVIEW) {
           decisionHistory: state.decisionHistory,
           missionCompletions: state.missionCompletions,
           worldState: state.worldState,
+          story: state.story,
         };
       },
       diagnostics: () => {

@@ -15,10 +15,12 @@ import type { DecisionDefinition, DecisionResult, IndicatorKey } from "@/domain/
 import type { MissionId } from "@/types";
 
 const INDICATOR_LABELS: Record<IndicatorKey, string> = {
-  environment: "Lingkungan",
-  community: "Komunitas",
-  economy: "Ekonomi",
-  resourceEfficiency: "Efisiensi Sumber Daya",
+  waterQuality: "Kualitas Air",
+  wasteManagement: "Pengelolaan Sampah",
+  environmentalAwareness: "Kesadaran Lingkungan",
+  biodiversity: "Keanekaragaman Hayati",
+  energyEfficiency: "Efisiensi Energi",
+  circularEconomy: "Ekonomi Sirkular",
 };
 
 function effectSummary(effects: Partial<Record<IndicatorKey, number>>): string {

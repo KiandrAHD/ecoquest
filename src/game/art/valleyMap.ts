@@ -566,6 +566,62 @@ export const DISTRICT_PROPS: Record<DistrictId, DistrictProp[]> = {
     { gx: 12.6, gy: 12.6, draw: tree(1.05, "bush") },
     { gx: 6.8, gy: 5.8, draw: rock(1.5) },
   ],
+  waste: [
+    {
+      gx: 19.6,
+      gy: 32.2,
+      icon: "waste",
+      draw: (g, x, y) => {
+        // Material recovery facility: industrial hall with a chimney stack.
+        isoShadow(g, x, y, 96, 36, 0.22);
+        isoCylinder(g, x + 34, y - 8, 14, 72, ISO_COLORS.wallGrey, ISO_COLORS.waterTankDark, 8);
+        g.fillStyle(ISO_COLORS.binBlue, 1);
+        g.fillRoundedRect(x - 58, y - 52, 96, 52, 6);
+        g.fillStyle(ISO_COLORS.waterTankDark, 1);
+        g.fillRect(x - 58, y - 52, 96, 10);
+        poly(g, [
+          [x - 52, y - 52],
+          [x, y - 72],
+          [x + 44, y - 52],
+        ], ISO_COLORS.kioskOrange);
+        g.fillStyle(ISO_COLORS.cleanWater, 0.95);
+        g.fillRoundedRect(x - 40, y - 36, 26, 22, 3);
+        g.fillStyle(ISO_COLORS.wallCream, 1);
+        g.fillRoundedRect(x + 2, y - 36, 22, 22, 3);
+      },
+    },
+    {
+      gx: 15.8,
+      gy: 34.4,
+      draw: (g, x, y) => {
+        // Circular-economy conveyor: belt feeding stacked material bales.
+        isoShadow(g, x, y, 66, 22, 0.2);
+        g.fillStyle(ISO_COLORS.wallGrey, 1);
+        g.fillRoundedRect(x - 30, y - 26, 60, 10, 3);
+        g.fillStyle(ISO_COLORS.trashDark, 1);
+        for (let i = 0; i < 4; i += 1) {
+          g.fillRoundedRect(x - 26 + i * 14, y - 32, 11, 9, 2);
+        }
+        g.fillStyle(ISO_COLORS.leafMid, 1);
+        g.fillRect(x - 30, y - 16, 60, 6);
+      },
+    },
+    {
+      gx: 23.8,
+      gy: 34.2,
+      draw: (g, x, y) => {
+        isoWastePile(g, x, y, 1.35);
+        g.fillStyle(ISO_COLORS.binGreen, 0.9);
+        g.fillEllipse(x - 4, y - 10, 20, 8);
+      },
+    },
+    { gx: 16.6, gy: 31.4, draw: barrels(1.3) },
+    { gx: 22.8, gy: 31.2, draw: barrels(1.15) },
+    { gx: 21.2, gy: 35.6, draw: board(1.2) },
+    { gx: 24.4, gy: 33, draw: lamp(1.1) },
+    { gx: 15.2, gy: 33.2, draw: tree(1.2, "bush") },
+    { gx: 24.6, gy: 35.8, draw: tree(1.05, "pine") },
+  ],
 };
 
 /** Paints the physical landmark cluster for one district into a Graphics object. */

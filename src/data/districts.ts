@@ -1,4 +1,5 @@
 import type { DistrictId, MissionId, MissionStatus } from "@/types";
+import type { MissionLifecycle, ProgressionState } from "@/domain/types";
 
 export interface District {
   id: DistrictId;
@@ -6,7 +7,11 @@ export interface District {
   role: string;
   description: string;
   sdg: number[];
-  status: MissionStatus;
+  /**
+   * Mission hosted in this district, or `null` for a supporting hub. District
+   * status is never stored here: it is always derived from the authoritative
+   * mission progression so the map can never show a stale/hardcoded status.
+   */
   missionId: MissionId | null;
   /** Position on the map as a percentage of the map container. */
   position: { x: number; y: number };
@@ -14,18 +19,18 @@ export interface District {
 }
 
 /**
- * Five districts of Nusantara Valley. Three host the core missions; Education
- * and Green are supporting hubs (never presented as extra missions).
+ * Six districts of Nusantara Valley, one per mission. Status is never stored
+ * here: it is always derived from the authoritative mission progression so the
+ * map can never show a stale/hardcoded status.
  */
 export const DISTRICTS: District[] = [
   {
     id: "river",
     name: "Distrik Sungai",
-    role: "Area masalah air",
+    role: "Misi 01 · Air Bersih",
     description:
       "Sungai, saluran air, dan permukiman warga. Di sinilah masalah pencemaran air menjadi fokus.",
     sdg: [6, 11, 12],
-    status: "available",
     missionId: "save-our-river",
     position: { x: 22, y: 38 },
     accent: "#079ac4",
@@ -33,49 +38,108 @@ export const DISTRICTS: District[] = [
   {
     id: "market",
     name: "Distrik Pasar",
-    role: "Area masalah sampah",
+    role: "Misi 02 · Sampah",
     description:
       "Pasar dan area warga dengan tumpukan sampah organik serta kemasan yang bercampur.",
     sdg: [11, 12],
-    status: "locked",
     missionId: "zero-waste-neighborhood",
-    position: { x: 62, y: 30 },
+    position: { x: 64, y: 30 },
     accent: "#bc8617",
   },
   {
     id: "education",
     name: "Distrik Pendidikan",
-    role: "Pusat pembelajaran",
+    role: "Misi 03 · Kesadaran",
     description:
-      "Sekolah dan pusat pengetahuan. Menjadi hub pendukung, bukan misi tambahan.",
+      "Sekolah dan pusat pengetahuan yang menumbuhkan kesadaran lingkungan warga.",
     sdg: [4],
-    status: "supporting",
-    missionId: null,
-    position: { x: 42, y: 66 },
+    missionId: "clean-water-lessons",
+    position: { x: 40, y: 66 },
     accent: "#4d8b53",
   },
   {
     id: "green",
     name: "Distrik Hijau",
-    role: "Pusat refleksi dan ruang publik",
+    role: "Misi 04 · Keanekaragaman Hayati",
     description:
-      "Taman dan ruang hijau untuk refleksi, jurnal, dan rencana aksi. Hub pendukung.",
-    sdg: [11, 13],
-    status: "supporting",
-    missionId: null,
-    position: { x: 80, y: 60 },
-    accent: "#4d8b53",
+      "Taman, hutan kota, dan ruang hijau yang menghidupkan kembali keanekaragaman hayati.",
+    sdg: [11, 13, 15],
+    missionId: "grow-the-green",
+    position: { x: 82, y: 56 },
+    accent: "#6aa84f",
   },
   {
     id: "energy",
     name: "Distrik Energi",
-    role: "Area masalah energi",
+    role: "Misi 05 · Energi Bersih",
     description:
-      "Fasilitas listrik dan bangunan dengan kebutuhan energi tinggi.",
+      "Fasilitas listrik dan bangunan dengan kebutuhan energi tinggi menuju transisi bersih.",
     sdg: [7, 13],
-    status: "locked",
     missionId: "power-the-future",
-    position: { x: 14, y: 74 },
+    position: { x: 14, y: 72 },
     accent: "#b78000",
   },
+  {
+    id: "waste",
+    name: "Distrik Sampah",
+    role: "Misi 06 · Ekonomi Sirkular",
+    description:
+      "Fasilitas daur ulang dan pemulihan material yang menutup lingkaran ekonomi sirkular kota.",
+    sdg: [9, 11, 12],
+    missionId: "circular-city",
+    position: { x: 52, y: 86 },
+    accent: "#8c5a3c",
+  },
 ];
+
+/**
+ * The single mapping between a mission lifecycle and the district status the UI
+ * understands. `in-progress` is presented as `active` ("Sedang berjalan").
+ */
+const MISSION_LIFECYCLE_TO_STATUS: Record<MissionLifecycle, MissionStatus> = {
+  locked: "locked",
+  available: "available",
+  "in-progress": "active",
+  completed: "completed",
+};
+
+/**
+ * Derives one district's status from authoritative progression. Mission
+ * districts mirror their mission; supporting hubs always report `supporting`;
+ * a mission missing from the progression is treated as `locked` (never open).
+ */
+export function getDistrictStatus(
+  district: District,
+  progression: ProgressionState,
+): MissionStatus {
+  if (!district.missionId) return "supporting";
+  const mission = progression.missions[district.missionId];
+  if (!mission) return "locked";
+  return MISSION_LIFECYCLE_TO_STATUS[mission.status] ?? "locked";
+}
+
+/** Status for every district, keyed by id, for the map scene and lists. */
+export function getDistrictStatusMap(
+  progression: ProgressionState,
+): Record<DistrictId, MissionStatus> {
+  return Object.fromEntries(
+    DISTRICTS.map((district) => [district.id, getDistrictStatus(district, progression)]),
+  ) as Record<DistrictId, MissionStatus>;
+}
+
+export function getDistrictById(id: DistrictId): District | undefined {
+  return DISTRICTS.find((district) => district.id === id);
+}
+
+/** Maps a mission to the district that hosts it. */
+export function getDistrictByMissionId(
+  missionId: MissionId | null | undefined,
+): District | undefined {
+  if (!missionId) return undefined;
+  return DISTRICTS.find((district) => district.missionId === missionId);
+}
+
+/** True when the district hosts a mission the player can currently open. */
+export function canOpenDistrictMission(status: MissionStatus): boolean {
+  return status !== "locked" && status !== "supporting";
+}

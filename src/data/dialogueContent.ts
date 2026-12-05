@@ -42,6 +42,27 @@ const DIALOGUES: Record<string, DialogueContent> = {
     action: "Periksa jaringan dan panel energi, lalu rencanakan transisi yang seimbang.",
     npcId: "petugas-energi",
   },
+  "education-teacher": {
+    speaker: "BU GURU",
+    title: "Sekolah jadi pusat belajar lingkungan",
+    body: "Murid-murid ingin tahu apakah sungai kita semakin bersih. Kami mulai mencatat kondisi air dan berbagi hasilnya dengan keluarga.",
+    action: "Amati kelas hijau dan laboratorium air, lalu bantu kami menjalankan program sekolah.",
+    npcId: "bu-guru",
+  },
+  "green-ranger": {
+    speaker: "PERAWAT TAMAN",
+    title: "Taman adalah rumah bersama",
+    body: "Kalau kita menanam beragam tanaman lokal dan merawatnya bersama, burung serta serangga akan kembali. Taman juga lebih sejuk untuk warga.",
+    action: "Amati tajuk pohon dan pembibitan, lalu bantu memilih program ruang hijau.",
+    npcId: "perawat-taman",
+  },
+  "waste-worker": {
+    speaker: "PEKERJA DAUR ULANG",
+    title: "Material bekas masih punya nilai",
+    body: "Pekerja di fasilitas ini memilah material supaya bisa dipakai lagi. Kami ingin lebih banyak warga memilah dari rumah agar kerja lebih aman dan hasilnya lebih baik.",
+    action: "Telusuri rantai produksi dan lini daur ulang, lalu pilih strategi sirkular untuk kota.",
+    npcId: "pekerja-daur-ulang",
+  },
 };
 
 /** Dialog berdasarkan objectId stabil; null bila hotspot bukan NPC berdialog. */

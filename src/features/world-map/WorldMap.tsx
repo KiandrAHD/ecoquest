@@ -3,8 +3,14 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
-import { DISTRICTS } from "@/data/districts";
+import {
+  DISTRICTS,
+  canOpenDistrictMission,
+  getDistrictById,
+  getDistrictStatusMap,
+} from "@/data/districts";
 import { useAppStore } from "@/stores/appStore";
+import { useGameStore } from "@/stores/gameStore";
 import { GameCanvas } from "@/game/components/GameCanvas";
 import { gameBridge } from "@/game/bridge/eventBridge";
 import { GAME_EVENTS } from "@/game/bridge/events";
@@ -26,34 +32,35 @@ const STATUS_DOT: Record<MissionStatus, string> = {
   supporting: "bg-water",
 };
 
-function statusOf(id: DistrictId): MissionStatus {
-  return DISTRICTS.find((district) => district.id === id)?.status ?? "locked";
-}
-
 /**
  * World map screen.
  *
  * Phaser owns the 2.5D valley render and pointer input; React owns the
- * contextual district panel and the accessible district list. Domain state
- * (mission status, budget, indicators) stays in React — the scene only receives
- * presentation updates through the typed bridge.
+ * contextual district panel and the accessible district list. District status
+ * is derived from the authoritative mission progression on every render — never
+ * from a hardcoded field — and the same derived state is pushed to Phaser
+ * through the typed bridge.
  */
 export function WorldMap() {
   const selectedRaw = useAppStore((state) => state.selectedDistrictId);
   const selectDistrict = useAppStore((state) => state.selectDistrict);
   const selectMission = useAppStore((state) => state.selectMission);
   const navigate = useAppStore((state) => state.navigate);
+  const progression = useGameStore((state) => state.progression);
 
   const selectedId = (selectedRaw ?? "river") as DistrictId;
-  const district = DISTRICTS.find((item) => item.id === selectedId) ?? DISTRICTS[0];
+  const district = getDistrictById(selectedId) ?? DISTRICTS[0];
 
-  const statuses = useMemo<Partial<Record<DistrictId, MissionStatus>>>(() => {
-    const entries = DISTRICTS.map((item) => [item.id, item.status] as const);
-    return Object.fromEntries(entries);
-  }, []);
+  // Correct dependency: the map (and the Phaser push below) updates whenever
+  // progression changes, so completing Mission 01 immediately unlocks Market.
+  const statuses = useMemo<Record<DistrictId, MissionStatus>>(
+    () => getDistrictStatusMap(progression),
+    [progression],
+  );
+  const districtStatus = statuses[district.id];
 
-  // Push presentation state to Phaser: on mount, on selection change, and again
-  // when the map scene reports ready (the scene may mount after this effect).
+  // Push presentation state to Phaser: on mount, on selection/status change, and
+  // again when the map scene reports ready (the scene may mount after this effect).
   useEffect(() => {
     const push = (): void => {
       gameBridge.emit(GAME_EVENTS.SET_MAP_STATE, { statuses, selectedDistrictId: selectedId });
@@ -66,17 +73,17 @@ export function WorldMap() {
   const handleSelect = useCallback(
     (id: DistrictId): void => {
       selectDistrict(id);
+      gameBridge.emit(GAME_EVENTS.FOCUS_DISTRICT, { districtId: id });
     },
     [selectDistrict],
   );
 
-  const canOpenMission = district.missionId !== null && district.status !== "locked";
+  const canOpenMission = canOpenDistrictMission(districtStatus) && district.missionId !== null;
   const openMission = (): void => {
     if (!district.missionId) return;
     selectMission(district.missionId);
     navigate("mission-select");
   };
-
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
@@ -108,7 +115,7 @@ export function WorldMap() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-body text-xs font-semibold text-muted">
-            {(["available", "locked", "completed", "supporting"] as MissionStatus[]).map((status) => (
+            {(["available", "active", "locked", "completed", "supporting"] as MissionStatus[]).map((status) => (
               <span key={status} className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT[status]}`} />
                 {STATUS_LABEL[status]}
@@ -127,7 +134,7 @@ export function WorldMap() {
                   <p className="font-body text-xs font-extrabold tracking-[0.12em] text-muted">{district.role.toUpperCase()}</p>
                   <h2 className="mt-1 font-display text-2xl font-bold text-ink">{district.name}</h2>
                 </div>
-                <Badge status={district.status} />
+                <Badge status={districtStatus} />
               </div>
               <p className="mt-3 font-body leading-relaxed text-muted">{district.description}</p>
 
@@ -142,9 +149,9 @@ export function WorldMap() {
               <div className="mt-5 grid gap-2">
                 {canOpenMission ? (
                   <PrimaryButton onClick={openMission}>
-                    Pilih Misi <span aria-hidden="true">→</span>
+                    {districtStatus === "completed" ? "Buka Lagi Misi" : districtStatus === "active" ? "Lanjutkan Misi" : "Pilih Misi"} <span aria-hidden="true">→</span>
                   </PrimaryButton>
-                ) : district.status === "locked" ? (
+                ) : districtStatus === "locked" ? (
                   <p className="rounded-control border border-border bg-cream p-3 font-body text-sm text-muted">
                     Selesaikan misi sebelumnya untuk membuka distrik ini.
                   </p>
@@ -168,7 +175,7 @@ export function WorldMap() {
               <ul className="mt-3 grid gap-1.5">
                 {DISTRICTS.map((item) => {
                   const isSelected = item.id === selectedId;
-                  const status = statusOf(item.id);
+                  const status = statuses[item.id];
                   return (
                     <li key={item.id}>
                       <button

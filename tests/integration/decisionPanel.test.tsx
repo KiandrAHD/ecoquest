@@ -55,8 +55,8 @@ describe("DecisionPanel rendering", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Rencanakan masa depan kota")).toBeInTheDocument();
     expect(screen.getByText(String(DECISION.title))).toBeInTheDocument();
-    expect(screen.getByText("Lingkungan")).toBeInTheDocument();
-    expect(screen.getByText("Komunitas")).toBeInTheDocument();
+    expect(screen.getByText("Kualitas Air")).toBeInTheDocument();
+    expect(screen.getByText("Ekonomi Sirkular")).toBeInTheDocument();
   });
 
   it("disables a decision whose required objectives are incomplete", () => {

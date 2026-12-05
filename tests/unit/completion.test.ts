@@ -7,7 +7,6 @@ import { useGameStore } from "@/stores/gameStore";
 import type { LearningProgress, ReflectionEntry } from "@/domain/types";
 
 const defRiver = getMissionDefinition("save-our-river")!;
-const defEnergy = getMissionDefinition("power-the-future")!;
 
 function emptyLearning(): LearningProgress {
   return { completedIds: [] };
@@ -94,18 +93,20 @@ describe("evaluateMissionCompletion", () => {
   });
 
   it("tidak menetapkan misi berikutnya untuk misi terakhir", () => {
-    let progression = completeObjectiveSet(createInitialProgression(), "power-the-future");
+    // power-the-future is now mission 05; circular-city is the terminal chapter.
+    const defWaste = getMissionDefinition("circular-city")!;
+    let progression = completeObjectiveSet(createInitialProgression(), "circular-city");
     progression = {
       missions: {
         ...progression.missions,
-        "power-the-future": { ...progression.missions["power-the-future"], appliedDecisionIds: [defEnergy.decisions[0].id] },
+        "circular-city": { ...progression.missions["circular-city"], appliedDecisionIds: [defWaste.decisions[0].id] },
       },
     };
     const evaluation = evaluateMissionCompletion(
-      progression.missions["power-the-future"],
-      defEnergy,
-      learningFor(defEnergy),
-      reflectionFor("power-the-future"),
+      progression.missions["circular-city"],
+      defWaste,
+      learningFor(defWaste),
+      reflectionFor("circular-city"),
     );
     expect(evaluation.completed).toBe(true);
     expect(evaluation.nextMissionId).toBeNull();
@@ -195,11 +196,11 @@ describe("rantai misi 02 -> 03", () => {
 
     const done = evaluateMissionCompletion(mission, market, learning, reflections, miniGames);
     expect(done.completed).toBe(true);
-    expect(done.nextMissionId).toBe("power-the-future");
+    expect(done.nextMissionId).toBe("clean-water-lessons");
 
     const finalized = finalizeMission(progression, "zero-waste-neighborhood", { learning, reflections, miniGames });
     expect(finalized.missions["zero-waste-neighborhood"].status).toBe("completed");
-    expect(finalized.missions["power-the-future"].status).toBe("available");
+    expect(finalized.missions["clean-water-lessons"].status).toBe("available");
 
     // Finalization is idempotent: a second settlement changes nothing.
     expect(finalizeMission(finalized, "zero-waste-neighborhood", { learning, reflections, miniGames })).toEqual(

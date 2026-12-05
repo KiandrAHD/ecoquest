@@ -1,7 +1,17 @@
 import type { MissionId } from "@/types";
 
-/** Simulation indicator keys. Range 0-100, clamped at every boundary. */
-export type IndicatorKey = "environment" | "community" | "economy" | "resourceEfficiency";
+/**
+ * Six city simulation indicator keys. Range 0-100, clamped at every boundary.
+ * Each maps to a named sustainability dimension of Nusantara Valley and is
+ * moved only by player decisions/actions, never randomly.
+ */
+export type IndicatorKey =
+  | "waterQuality"
+  | "wasteManagement"
+  | "environmentalAwareness"
+  | "biodiversity"
+  | "energyEfficiency"
+  | "circularEconomy";
 
 /** Mission lifecycle: locked -> available -> in-progress -> completed. */
 export type MissionLifecycle = "locked" | "available" | "in-progress" | "completed";
@@ -11,10 +21,12 @@ export type ObjectiveLifecycle = "not-started" | "available" | "in-progress" | "
 
 /** City-wide simulation indicators. Every value is 0-100. */
 export interface CityIndicators {
-  environment: number;
-  community: number;
-  economy: number;
-  resourceEfficiency: number;
+  waterQuality: number;
+  wasteManagement: number;
+  environmentalAwareness: number;
+  biodiversity: number;
+  energyEfficiency: number;
+  circularEconomy: number;
 }
 
 /** Player-owned economy state. ecoCoins is never negative. */
@@ -102,6 +114,8 @@ export interface DecisionDefinition {
   /** Konsekuensi dunia yang diterapkan setelah keputusan berhasil. */
   worldEffects?: WorldEffectDefinition[];
   npcReactions?: NpcReactionDefinition[];
+  /** Story flags set once this decision is applied (narrative consequences). */
+  storyFlags?: string[];
 }
 
 /** Declarative gates that must all be met before a mission can complete. */
@@ -246,6 +260,71 @@ export interface ReflectionEntry {
   createdAt: string;
 }
 
+/**
+ * Narrative story state. Flags are stable ids set by player choices, decisions,
+ * and moment-to-moment actions. The story layer only reads flags; it never
+ * invents new ones at render time, so every consequence is reproducible.
+ */
+export interface StoryState {
+  /** Stable story flag ids that have been set. */
+  flags: string[];
+  /** Stable story decision ids the player committed to. */
+  committedDecisionIds: string[];
+}
+
+/** One authored story event, tied to a chapter/mission and gated by flags. */
+export interface StoryEventDefinition {
+  id: string;
+  chapter: number;
+  missionId: MissionId;
+  title: string;
+  body: string;
+  /** Every flag here must be set for the event to surface. */
+  requiresFlags?: string[];
+  /** Flags the event sets once acknowledged. */
+  setsFlags?: string[];
+}
+
+/** A named chapter of the journey (one per mission). */
+export interface StoryChapter {
+  number: number;
+  missionId: MissionId;
+  title: string;
+  logline: string;
+}
+
+/**
+ * Declarative ending condition. Evaluated in priority order; the first ending
+ * whose condition is fully satisfied wins. A final ending with no thresholds is
+ * the guaranteed fallback, so exactly one ending always resolves.
+ */
+export interface EndingDefinition {
+  id: EndingId;
+  title: string;
+  summary: string;
+  /** Lower priority is evaluated first. */
+  priority: number;
+  /** Average of all six indicators must be at least this (when set). */
+  minAverage?: number;
+  /** At least `minStrongCount` indicators must be at least `strongIndicator`. */
+  strongIndicator?: number;
+  minStrongCount?: number;
+  /** Missions that must be completed (defaults to every mission). */
+  minCompletedMissions?: number;
+  accent: string;
+}
+
+export type EndingId = "sustainable-city" | "balanced-city" | "recovering-city";
+
+/** The resolved ending plus the numbers that produced it (fully testable). */
+export interface EndingEvaluation {
+  ending: EndingDefinition;
+  indicators: CityIndicators;
+  average: number;
+  strongCount: number;
+  completedMissions: number;
+}
+
 /** Immutable audit entry for every successfully applied one-time decision. */
 export interface DecisionHistoryEntry {
   id: string;
@@ -281,6 +360,8 @@ export interface GameDomainState {
   missionCompletions: MissionCompletionRecord[];
   /** Konsekuensi lingkungan yang sudah diterapkan di dunia. */
   worldState: WorldState;
+  /** Narrative flags and committed story decisions. */
+  story: StoryState;
 }
 
 /** Result of validating/applying a decision. Includes before/after snapshot. */

@@ -45,8 +45,37 @@ const LESSONS: Record<string, Lesson> = {
     body: "Sisa sayur, buah, dan daun di pasar adalah bahan organik. Bila dipisahkan, bahan ini bisa difermentasi menjadi kompos untuk kebun dan pertanian.",
     fact: "Kompos mengembalikan nutrisi ke tanah sehingga mengurangi kebutuhan pupuk baru.",
   },
+  "market-vendor": {
+    title: "Reduce, Reuse, Recycle di pasar",
+    body: "Reduce berarti mengurangi kemasan sekali pakai sejak awal. Reuse berarti memakai kembali wadah yang masih layak. Recycle berarti memilah material agar dapat diolah menjadi bahan baru.",
+    fact: "Mengurangi dan menggunakan kembali mencegah sampah terbentuk; daur ulang mengolah material setelah digunakan.",
+  },
 
-  // --- Misi 03: Power the Future -----------------------------------------
+  // --- Misi 03: Clean Water Lessons --------------------------------------
+  "edu-awareness": {
+    title: "Sekolah sebagai pusat perubahan",
+    body: "Pendidikan lingkungan yang aktif membuat siswa memahami sebab-akibat: pilihan di rumah, pasar, dan sekolah dapat mengubah kondisi kota.",
+    fact: "Kebiasaan lebih mudah bertahan saat siswa mencoba, berdiskusi, lalu membagikan hasilnya kepada keluarga.",
+  },
+  "edu-water": {
+    title: "Memantau kualitas air",
+    body: "Warga dan siswa dapat mengamati warna, bau, sampah, serta organisme di air. Catatan rutin membantu mengenali perubahan dan memicu tindakan lebih awal.",
+    fact: "Pengamatan lapangan perlu dilakukan aman dan tidak menggantikan uji laboratorium profesional.",
+  },
+
+  // --- Misi 04: Grow the Green -------------------------------------------
+  "green-biodiversity": {
+    title: "Pohon dan keanekaragaman hayati",
+    body: "Beragam pohon, semak, dan tanaman berbunga menyediakan makanan, tempat berlindung, dan jalur gerak bagi burung, serangga, dan makhluk hidup lain.",
+    fact: "Ruang hijau yang terdiri dari banyak spesies biasanya lebih tahan terhadap hama dan perubahan cuaca daripada area satu spesies.",
+  },
+  "green-nursery": {
+    title: "Pembibitan tanaman lokal",
+    body: "Bibit tanaman lokal lebih cocok dengan iklim setempat. Pilihan tanaman yang tepat membuat ruang hijau lebih mudah dirawat dan lebih bermanfaat bagi fauna.",
+    fact: "Kompos dari sampah organik dapat mengembalikan nutrisi ke media tanam pembibitan.",
+  },
+
+  // --- Misi 05: Power the Future -----------------------------------------
   "energy-grid": {
     title: "Dari mana listrik kita berasal?",
     body: "Sebagian besar listrik kota masih dihasilkan dari bahan bakar fosil yang menghasilkan emisi. Mencampur sumber terbarukan menurunkan emisi secara bertahap.",
@@ -56,6 +85,23 @@ const LESSONS: Record<string, Lesson> = {
     title: "Energi terbarukan dan efisiensi",
     body: "Panel surya mengubah cahaya matahari menjadi listrik tanpa membakar bahan bakar. Menghemat energi juga menurunkan kebutuhan pembangkit.",
     fact: "Energi paling murah adalah energi yang tidak perlu dipakai, itulah mengapa efisiensi sama pentingnya dengan sumber bersih.",
+  },
+
+  // --- Misi 06: Circular City ---------------------------------------------
+  "waste-chain": {
+    title: "Rantai produksi material",
+    body: "Produk dimulai dari bahan baku, diproduksi, digunakan, lalu sering dibuang. Ekonomi sirkular merancang agar material diperbaiki, dipakai ulang, atau didaur ulang sebelum menjadi residu.",
+    fact: "Mencegah sampah sejak desain dan penggunaan biasanya lebih hemat energi daripada mengolahnya setelah dibuang.",
+  },
+  "waste-recycling": {
+    title: "Daur ulang dan kualitas material",
+    body: "Material yang dipilah bersih lebih mudah menjadi bahan baku baru. Campuran kotor membuat proses daur ulang lebih sulit dan menurunkan kualitas hasilnya.",
+    fact: "Daur ulang penting, tetapi mengurangi dan menggunakan kembali tetap berada lebih awal dalam hierarki pengelolaan sampah.",
+  },
+  "waste-mrf": {
+    title: "Fasilitas pemulihan material",
+    body: "Fasilitas pemulihan material memisahkan kertas, plastik, logam, kaca, dan residu. Alat bantu dan pekerja memilah agar sebanyak mungkin material kembali ke siklus produksi.",
+    fact: "Pemilahan dari sumber membuat pekerjaan fasilitas pemulihan lebih aman dan hasil material lebih bernilai.",
   },
 };
 
@@ -69,6 +115,9 @@ export function getLesson(learningId: string | null | undefined): Lesson | null 
 export function getLessonMissionLabel(learningId: string | null | undefined): string | null {
   if (!learningId) return null;
   if (learningId.startsWith("market-")) return "MISI 02";
-  if (learningId.startsWith("energy-")) return "MISI 03";
+  if (learningId.startsWith("edu-")) return "MISI 03";
+  if (learningId.startsWith("green-")) return "MISI 04";
+  if (learningId.startsWith("energy-")) return "MISI 05";
+  if (learningId.startsWith("waste-")) return "MISI 06";
   return "MISI 01";
 }

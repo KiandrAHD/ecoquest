@@ -27,6 +27,9 @@ const NPC_IDS: Record<string, string> = {
   "npc-bu-sari": "bu-sari",
   "market-vendor": "pedagang",
   "energy-household": "warga-energi",
+  "education-teacher": "bu-guru",
+  "green-ranger": "perawat-taman",
+  "waste-worker": "pekerja-daur-ulang",
 };
 
 /**

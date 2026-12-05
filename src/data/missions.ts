@@ -9,11 +9,15 @@ export interface MissionSummary {
   tagline: string;
   summary: string;
   sdgTargets: string[];
+  /**
+   * Placeholder for the Phase 1 prototype. Live status is always read from
+   * `gameStore.progression`; never render this field as authoritative.
+   */
   status: MissionStatus;
   accent: string;
 }
 
-/** The three core missions. Status is placeholder data for the Phase 1 prototype. */
+/** The six core missions, in strict progression order. */
 export const MISSIONS: MissionSummary[] = [
   {
     id: "save-our-river",
@@ -42,8 +46,34 @@ export const MISSIONS: MissionSummary[] = [
     accent: "#bc8617",
   },
   {
-    id: "power-the-future",
+    id: "clean-water-lessons",
     number: 3,
+    title: "Clean Water Lessons",
+    titleIndonesia: "Pelajaran Air Bersih",
+    districtId: "education",
+    tagline: "Kesadaran tumbuh dari ruang belajar.",
+    summary:
+      "Jadikan sekolah pusat belajar lingkungan: amati kelas hijau, pelajari pemantauan kualitas air, lalu pilih program pendidikan.",
+    sdgTargets: ["SDG 4.7", "SDG 6.b"],
+    status: "locked",
+    accent: "#4d8b53",
+  },
+  {
+    id: "grow-the-green",
+    number: 4,
+    title: "Grow the Green",
+    titleIndonesia: "Tumbuhkan Kembali Hijau",
+    districtId: "green",
+    tagline: "Ruang hijau menghidupkan kota.",
+    summary:
+      "Pulihkan ruang hijau dan keanekaragaman hayati kota: pelajari pembibitan tanaman, lalu pilih program penghijauan.",
+    sdgTargets: ["SDG 15.5", "SDG 11.7"],
+    status: "locked",
+    accent: "#4d8b53",
+  },
+  {
+    id: "power-the-future",
+    number: 5,
     title: "Power the Future",
     titleIndonesia: "Energi untuk Masa Depan",
     districtId: "energy",
@@ -53,6 +83,19 @@ export const MISSIONS: MissionSummary[] = [
     sdgTargets: ["SDG 7.2", "SDG 7.3"],
     status: "locked",
     accent: "#b78000",
+  },
+  {
+    id: "circular-city",
+    number: 6,
+    title: "Circular City",
+    titleIndonesia: "Kota Sirkular",
+    districtId: "waste",
+    tagline: "Tutup lingkaran, jadikan sampah sumber daya.",
+    summary:
+      "Babak puncak: telusuri rantai produksi material, pelajari daur ulang, lalu tutup lingkaran ekonomi sirkular kota.",
+    sdgTargets: ["SDG 12.5", "SDG 9.4"],
+    status: "locked",
+    accent: "#8c5a3c",
   },
 ];
 

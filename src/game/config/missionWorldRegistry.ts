@@ -10,7 +10,10 @@ import {
   paintVillageTerrain,
 } from "@/game/art/riverVillage";
 import { MARKET_GRID, MARKET_OBJECTIVE_IDS, MARKET_ORIGIN, MARKET_SIZE, buildMarket, buildMarketMap, paintMarketTerrain } from "@/game/art/marketDistrict";
+import { EDUCATION_GRID, EDUCATION_OBJECTIVE_IDS, EDUCATION_ORIGIN, EDUCATION_SIZE, buildEducation, buildEducationMap, paintEducationTerrain } from "@/game/art/educationDistrict";
+import { GREEN_GRID, GREEN_OBJECTIVE_IDS, GREEN_ORIGIN, GREEN_SIZE, buildGreen, buildGreenMap, paintGreenTerrain } from "@/game/art/greenDistrict";
 import { ENERGY_GRID, ENERGY_OBJECTIVE_IDS, ENERGY_ORIGIN, ENERGY_SIZE, buildEnergy, buildEnergyMap, paintEnergyTerrain } from "@/game/art/energyDistrict";
+import { WASTE_GRID, WASTE_OBJECTIVE_IDS, WASTE_ORIGIN, WASTE_SIZE, buildWaste, buildWasteMap, paintWasteTerrain } from "@/game/art/wasteDistrict";
 import type { LevelBuild, LevelMap } from "@/game/art/districtLayout";
 
 /** Mission → district → playable level builders. Single source of runtime world routing. */
@@ -42,11 +45,29 @@ const REGISTRY: Record<MissionId, MissionWorldEntry> = {
     buildLevel: buildMarket, buildMap: buildMarketMap, paintTerrain: paintMarketTerrain,
     grid: MARKET_GRID, origin: MARKET_ORIGIN, size: MARKET_SIZE,
   },
+  "clean-water-lessons": {
+    missionId: "clean-water-lessons", districtId: "education", sceneKey: "WorldScene", label: "Distrik Pendidikan (Misi 03)",
+    objectiveIds: EDUCATION_OBJECTIVE_IDS,
+    buildLevel: buildEducation, buildMap: buildEducationMap, paintTerrain: paintEducationTerrain,
+    grid: EDUCATION_GRID, origin: EDUCATION_ORIGIN, size: EDUCATION_SIZE,
+  },
+  "grow-the-green": {
+    missionId: "grow-the-green", districtId: "green", sceneKey: "WorldScene", label: "Distrik Hijau (Misi 04)",
+    objectiveIds: GREEN_OBJECTIVE_IDS,
+    buildLevel: buildGreen, buildMap: buildGreenMap, paintTerrain: paintGreenTerrain,
+    grid: GREEN_GRID, origin: GREEN_ORIGIN, size: GREEN_SIZE,
+  },
   "power-the-future": {
-    missionId: "power-the-future", districtId: "energy", sceneKey: "WorldScene", label: "Distrik Energi (Misi 03)",
+    missionId: "power-the-future", districtId: "energy", sceneKey: "WorldScene", label: "Distrik Energi (Misi 05)",
     objectiveIds: ENERGY_OBJECTIVE_IDS,
     buildLevel: buildEnergy, buildMap: buildEnergyMap, paintTerrain: paintEnergyTerrain,
     grid: ENERGY_GRID, origin: ENERGY_ORIGIN, size: ENERGY_SIZE,
+  },
+  "circular-city": {
+    missionId: "circular-city", districtId: "waste", sceneKey: "WorldScene", label: "Distrik Sampah (Misi 06)",
+    objectiveIds: WASTE_OBJECTIVE_IDS,
+    buildLevel: buildWaste, buildMap: buildWasteMap, paintTerrain: paintWasteTerrain,
+    grid: WASTE_GRID, origin: WASTE_ORIGIN, size: WASTE_SIZE,
   },
 };
 

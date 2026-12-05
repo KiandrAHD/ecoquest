@@ -332,10 +332,12 @@ export function GamePrototype() {
           <section className="rounded-card border border-border bg-paper p-4 shadow-sm" aria-label="Ekonomi dan indikator kota">
             <div className="flex items-center justify-between gap-2"><p className="font-body text-xs font-bold text-leaf">KOTA & EKONOMI</p><span className="rounded-badge bg-cream px-2 py-0.5 font-body text-xs font-bold text-forest" aria-live="polite">{ecoCoins} Eco Coins</span></div>
             <ul className="mt-3 grid grid-cols-2 gap-2">
-              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Lingkungan</p><b className="font-display text-lg text-forest">{indicators.environment}</b></li>
-              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Komunitas</p><b className="font-display text-lg text-forest">{indicators.community}</b></li>
-              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Ekonomi</p><b className="font-display text-lg text-forest">{indicators.economy}</b></li>
-              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Efisiensi</p><b className="font-display text-lg text-forest">{indicators.resourceEfficiency}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Kualitas Air</p><b className="font-display text-lg text-forest">{indicators.waterQuality}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Pengelolaan Sampah</p><b className="font-display text-lg text-forest">{indicators.wasteManagement}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Kesadaran</p><b className="font-display text-lg text-forest">{indicators.environmentalAwareness}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Biodiversitas</p><b className="font-display text-lg text-forest">{indicators.biodiversity}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Efisiensi Energi</p><b className="font-display text-lg text-forest">{indicators.energyEfficiency}</b></li>
+              <li className="rounded-control bg-mint p-2"><p className="font-body text-[0.65rem] font-bold text-muted">Ekonomi Sirkular</p><b className="font-display text-lg text-forest">{indicators.circularEconomy}</b></li>
             </ul>
             <p className="mt-2 font-body text-[0.7rem] text-muted">
               {saveStatus === "saved" && lastSavedAt ? `Tersimpan ${new Date(lastSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}` : saveStatus === "unavailable" ? "Penyimpanan lokal tidak tersedia." : "Progres tersimpan otomatis."}
