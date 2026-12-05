@@ -7,7 +7,9 @@ import type {
   PanelId,
   ScreenId,
 } from "@/types";
+import type { DistrictId } from "@/types";
 import { screenFallback } from "@/app/screenAccess";
+import { getDistrictByMissionId, missionBelongsToDistrict } from "@/data/districts";
 import { useGameStore } from "@/stores/gameStore";
 import {
   clearProgress,
@@ -149,7 +151,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   navigate: (screen) =>
     set((state) => ({
-      screen: screenFallback(screen, useGameStore.getState(), state.selectedMissionId),
+      screen: screenFallback(
+        screen,
+        useGameStore.getState(),
+        state.selectedMissionId,
+        (state.selectedDistrictId as DistrictId | null) ?? null,
+      ),
       activePanel: null,
     })),
   openPanel: (panel) => set({ activePanel: panel }),
@@ -164,9 +171,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!state.progression.missions[missionId] || !["available", "in-progress", "completed"].includes(state.progression.missions[missionId].status)) {
       return;
     }
-    set({ selectedMissionId: missionId });
+    // Selecting a mission always re-anchors the district it belongs to, so
+    // `mission.districtId === selectedDistrictId` can never go stale after a
+    // mission choice made outside the world map.
+    set({
+      selectedMissionId: missionId,
+      selectedDistrictId: getDistrictByMissionId(missionId)?.id ?? null,
+    });
   },
-  selectDistrict: (districtId) => set({ selectedDistrictId: districtId }),
+  selectDistrict: (districtId) =>
+    set((state) => ({
+      selectedDistrictId: districtId,
+      // A district pick is not a mission pick. The only mission kept alive is the
+      // one authored for this district; anything else was stale from a previous
+      // district and would otherwise leak its world into the next page.
+      selectedMissionId:
+        districtId && state.selectedMissionId && missionBelongsToDistrict(districtId as DistrictId, state.selectedMissionId)
+          ? state.selectedMissionId
+          : null,
+    })),
   setGameStatus: (status, error = null) => set({ gameStatus: status, gameError: error }),
   setPaused: (paused) => set({ isPaused: paused }),
   recordGameEvent: (message) => set({ lastGameEvent: message }),

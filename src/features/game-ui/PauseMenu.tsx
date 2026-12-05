@@ -21,8 +21,8 @@ type PendingAction = "restart" | "exit" | null;
  *
  * Resume and Settings always work. Restart and Exit are implemented by the
  * mission screen (scene restart + archived progress reset, and navigation back
- * to mission select) and are guarded by a confirmation when the player enabled
- * "confirm before leaving an active mission".
+ * to the district detail page) and are guarded by a confirmation when the player
+ * enabled "confirm before leaving an active mission".
  */
 export function PauseMenu({ open, visited, total, onResume, onRestart, onExit }: PauseMenuProps) {
   const confirmBeforeExit = useSettingsStore((state) => state.confirmBeforeExit);
@@ -146,7 +146,7 @@ export function PauseMenu({ open, visited, total, onResume, onRestart, onExit }:
       <ConfirmDialog
         open={open && pending === "exit"}
         title="Keluar dari misi?"
-        body="Kamu akan kembali ke layar pilihan misi."
+        body="Kamu akan kembali ke halaman detail distrik misi ini."
         warning="Penemuan yang sudah tercatat tetap tersimpan di jurnal lokal."
         confirmLabel="Ya, keluar misi"
         onCancel={() => setPending(null)}

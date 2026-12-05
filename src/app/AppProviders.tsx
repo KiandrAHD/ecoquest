@@ -21,6 +21,8 @@ const MUSIC_BY_SCREEN: Record<ScreenId, MusicCategory> = {
   menu: "menu",
   "how-to-play": "menu",
   "world-map": "map",
+  "district-detail": "map",
+  "district-mission": "map",
   "mission-select": "map",
   "pre-test": "menu",
   "post-test": "menu",

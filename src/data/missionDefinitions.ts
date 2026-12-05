@@ -879,7 +879,7 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
       },
       completion: {
         title: "Bab 5 selesai",
-        instructions: "Energi lebih bersih. Bab terakhir menantimu di Distrik Sampah.",
+        instructions: "Energi lebih bersih. Bab terakhir menantimu di Distrik Waste.",
         why: "Energi bersih menguatkan seluruh kota.",
       },
     },
@@ -899,7 +899,7 @@ export const MISSION_DEFINITIONS: MissionDefinition[] = [
     guidance: {
       briefing: {
         background:
-          "Ini babak terakhir. Distrik Sampah memegang kunci: sampah kota tidak berakhir, ia berpindah dan berubah bentuk. Rantai linier 'ambil-pakai-buang' harus diputus lalu diubah menjadi lingkaran.",
+          "Ini babak terakhir. Distrik Waste memegang kunci: sampah kota tidak berakhir, ia berpindah dan berubah bentuk. Rantai linier 'ambil-pakai-buang' harus diputus lalu diubah menjadi lingkaran.",
         goal: "Telusuri rantai produksi material, pelajari daur ulang, lalu tutup lingkaran ekonomi sirkular kota.",
         outcomes: [
           "Menjelaskan rantai produksi dari bahan baku sampai residu.",

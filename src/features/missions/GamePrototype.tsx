@@ -47,6 +47,7 @@ export function GamePrototype() {
   const mission = MISSIONS.find((item) => item.id === selectedMissionId) ?? MISSIONS[0];
   const missionDefinition = getMissionDefinition(mission.id);
   const district = DISTRICTS.find((item) => item.id === mission.districtId);
+  const missionDistrictId = mission.districtId;
   const gameStatus = useAppStore((state) => state.gameStatus);
   const paused = useAppStore((state) => state.isPaused);
   const setPaused = useAppStore((state) => state.setPaused);
@@ -54,6 +55,7 @@ export function GamePrototype() {
   
   const interactTarget = useAppStore((state) => state.interactTarget);
   const resetMissionProgress = useAppStore((state) => state.resetMissionProgress);
+  const selectDistrict = useAppStore((state) => state.selectDistrict);
 
   const openJournal = useAppStore((state) => state.openJournal);
   const openJournalAtReflection = useAppStore((state) => state.openJournalAtReflection);
@@ -153,10 +155,11 @@ export function GamePrototype() {
     setPaused(false);
     gameBridge.emit(GAME_EVENTS.RESTART_MISSION, { reason: "pause-menu-restart" });
   };
-  const exitMission = useCallback(() => {
+  const exitMission = (): void => {
     setPaused(false);
-    navigate("mission-select");
-  }, [navigate, setPaused]);
+    selectDistrict(missionDistrictId);
+    navigate("district-detail");
+  };
 
   // Transition surfaces (complete/intro/finale) pause the world so the player
   // reads them without the simulation running behind the overlay.

@@ -1,6 +1,7 @@
 import type { GameDomainState } from "@/domain/types";
-import type { MissionId, ScreenId } from "@/types";
+import type { DistrictId, MissionId, ScreenId } from "@/types";
 import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
+import { missionBelongsToDistrict } from "@/data/districts";
 
 /**
  * Single, pure access policy for screens that depend on progression.
@@ -38,10 +39,19 @@ export function screenFallback(
   screen: ScreenId,
   state: GameDomainState,
   selectedMissionId: MissionId | null,
+  selectedDistrictId: DistrictId | null = null,
 ): ScreenId {
   switch (screen) {
     case "game-prototype":
       return isMissionAccessible(state, selectedMissionId) ? "game-prototype" : "world-map";
+    case "district-mission":
+      // Direct navigation to a locked or mismatched mission is rejected here, not
+      // merely hidden in the UI: the mission must be reachable AND belong to the
+      // district the player actually selected.
+      return isMissionAccessible(state, selectedMissionId) &&
+        missionBelongsToDistrict(selectedDistrictId, selectedMissionId)
+        ? "district-mission"
+        : "world-map";
     case "post-test":
       return allMissionsCompleted(state) ? "post-test" : "world-map";
     default:

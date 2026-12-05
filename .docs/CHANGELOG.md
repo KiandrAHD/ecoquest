@@ -1,5 +1,34 @@
 # Changelog
 
+## District Pages & Navigation — 2026-12-05
+
+### Added
+
+- Jalur eksplisit **Peta Dunia → Detail Distrik → Detail Misi → Gameplay** untuk semua enam distrik.
+- Halaman distrik bersama (`src/features/districts/`) berisi breadcrumb, bab, cerita, pratinjau lingkungan, NPC, tantangan, hasil belajar, SDG, status/progres objective, konsekuensi keputusan, dan CTA detail misi.
+- Halaman detail misi spesifik distrik: briefing, NPC, objective, gameplay overview, jumlah tahap, hadiah, prasyarat, mulai/lanjutkan/replay.
+- Dokumen arsitektur, alur, registry, dan testing: `DISTRICT_PAGE_ARCHITECTURE.md`, `DISTRICT_NAVIGATION_FLOW.md`, `SIX_DISTRICT_MISSION_REGISTRY.md`, `DISTRICT_PAGE_TESTING.md`.
+- Tes registry dan integrasi enam alur distrik (`districtPages.test.ts`, `districtFlow.test.tsx`).
+- Screenshot browser untuk seluruh 6 halaman detail distrik, 6 halaman detail misi, dan campaign overview (`.docs/visual-qa/12-*`, `13-*`, `14-*`).
+
+### Changed
+
+- `mission-select` kini merupakan campaign overview **"Enam Bab Petualangan"**. Tidak lagi menjadi halaman generik "Tiga Misi Utama".
+- World Map membuka halaman detail distrik, termasuk untuk distrik terkunci yang tetap dapat dibaca.
+- Keluar dari gameplay kembali ke halaman detail distrik misi aktif.
+- Visual QA mendukung `--only districts` untuk menangkap semua halaman distrik.
+
+### Fixed
+
+- `selectedDistrictId` dan `selectedMissionId` kini konsisten: memilih distrik membuang misi stale lintas-distrik; memilih misi menambatkan distrik pemiliknya.
+- Direct navigation ke `district-mission` ditolak bila misi terkunci atau bukan milik distrik terpilih.
+- Gameplay tetap memakai lifecycle Phaser bersama dan `missionWorldRegistry`; tidak ada instans `Phaser.Game` baru per halaman.
+
+### Verification
+
+- `npm run lint` pass · `npm run typecheck` pass · `npm run test` pass: 24 test files, 174 tests · `npm run build` pass.
+- Browser QA: 13 screenshot (6 detail distrik, 6 detail misi, 1 campaign overview), tanpa browser console error.
+
 ## Campaign Expansion — 2026-12-05
 
 Rantai kampanye diperluas dari 3 misi / 5 distrik menjadi **6 misi / 6 distrik** yang strictly linear.

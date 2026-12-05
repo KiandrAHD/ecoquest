@@ -39,8 +39,26 @@ describe("screen access policy", () => {
 
   it("never gates screens that carry no progression requirement", () => {
     const state = createDefaultDomainState();
-    for (const screen of ["landing", "menu", "how-to-play", "world-map", "mission-select", "learning-report"] as const) {
+    for (const screen of ["landing", "menu", "how-to-play", "world-map", "district-detail", "mission-select", "learning-report"] as const) {
       expect(screenFallback(screen, state, null)).toBe(screen);
     }
+  });
+
+  it("allows the district mission page for an accessible, matching mission", () => {
+    const state = createDefaultDomainState();
+    expect(screenFallback("district-mission", state, "save-our-river", "river")).toBe("district-mission");
+  });
+
+  it("rejects a district mission page when the mission is locked", () => {
+    const state = createDefaultDomainState();
+    expect(screenFallback("district-mission", state, "circular-city", "waste")).toBe("world-map");
+  });
+
+  it("rejects a district mission page when the mission belongs to another district", () => {
+    const state = createDefaultDomainState();
+    // River is unlocked, but its page must never host the market mission.
+    expect(screenFallback("district-mission", state, "zero-waste-neighborhood", "river")).toBe("world-map");
+    // A missing district selection is also a mismatch.
+    expect(screenFallback("district-mission", state, "save-our-river", null)).toBe("world-map");
   });
 });

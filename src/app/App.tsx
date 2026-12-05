@@ -5,6 +5,7 @@ import { HowToPlay } from "@/features/learning/HowToPlay";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { MainMenu } from "@/features/menu/MainMenu";
 import { MissionSelect } from "@/features/missions/MissionSelect";
+import { DistrictDetailPage } from "@/features/districts/DistrictDetailPage";
 import { JournalDialog } from "@/features/journal/JournalDialog";
 import { PreTest } from "@/features/education/PreTest";
 import { PostTest } from "@/features/education/PostTest";
@@ -49,6 +50,8 @@ export function App() {
         <WorldMap />
       </Suspense>
     ),
+    "district-detail": <DistrictDetailPage />,
+    "district-mission": <MissionSelect mode="district" />,
     "mission-select": <MissionSelect />,
     "pre-test": <PreTest />,
     "post-test": <PostTest />,

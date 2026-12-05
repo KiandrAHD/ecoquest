@@ -5,7 +5,6 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import {
   DISTRICTS,
-  canOpenDistrictMission,
   getDistrictById,
   getDistrictStatusMap,
 } from "@/data/districts";
@@ -44,7 +43,6 @@ const STATUS_DOT: Record<MissionStatus, string> = {
 export function WorldMap() {
   const selectedRaw = useAppStore((state) => state.selectedDistrictId);
   const selectDistrict = useAppStore((state) => state.selectDistrict);
-  const selectMission = useAppStore((state) => state.selectMission);
   const navigate = useAppStore((state) => state.navigate);
   const progression = useGameStore((state) => state.progression);
 
@@ -78,11 +76,10 @@ export function WorldMap() {
     [selectDistrict],
   );
 
-  const canOpenMission = canOpenDistrictMission(districtStatus) && district.missionId !== null;
-  const openMission = (): void => {
-    if (!district.missionId) return;
-    selectMission(district.missionId);
-    navigate("mission-select");
+  // District selection is deliberately not mission selection: the player first
+  // lands on that district's own page, then explicitly opens its primary mission.
+  const openDistrictDetail = (): void => {
+    navigate("district-detail");
   };
 
   return (
@@ -147,14 +144,17 @@ export function WorldMap() {
               </div>
 
               <div className="mt-5 grid gap-2">
-                {canOpenMission ? (
-                  <PrimaryButton onClick={openMission}>
-                    {districtStatus === "completed" ? "Buka Lagi Misi" : districtStatus === "active" ? "Lanjutkan Misi" : "Pilih Misi"} <span aria-hidden="true">→</span>
-                  </PrimaryButton>
-                ) : districtStatus === "locked" ? (
-                  <p className="rounded-control border border-border bg-cream p-3 font-body text-sm text-muted">
-                    Selesaikan misi sebelumnya untuk membuka distrik ini.
-                  </p>
+                {district.missionId ? (
+                  <>
+                    <PrimaryButton onClick={openDistrictDetail}>
+                      {districtStatus === "active" ? "Lanjutkan Misi" : "Lihat Detail Distrik"} <span aria-hidden="true">→</span>
+                    </PrimaryButton>
+                    {districtStatus === "locked" ? (
+                      <p className="rounded-control border border-border bg-cream p-3 font-body text-sm text-muted">
+                        Detail distrik dapat dibaca. Gameplay terkunci sampai misi sebelumnya selesai.
+                      </p>
+                    ) : null}
+                  </>
                 ) : (
                   <>
                     <p className="rounded-control border border-water/30 bg-water-soft p-3 font-body text-sm text-ink">

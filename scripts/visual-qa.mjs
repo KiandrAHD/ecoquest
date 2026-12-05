@@ -9,6 +9,7 @@
  * Usage:
  *   node scripts/visual-qa.mjs --base http://localhost:5173
  *   node scripts/visual-qa.mjs --base http://localhost:4173 --only menu,map
+ *   node scripts/visual-qa.mjs --base http://localhost:5173 --only districts
  *
  * Env:
  *   CHROME_PATH  override the browser executable.
@@ -369,6 +370,60 @@ async function main() {
       console.log("  after close (progress kept, resumed):", JSON.stringify(resumed));
       await diag("game-resumed");
       await capture("11-gameplay-resumed");
+    }
+
+    if (wants("districts")) {
+      await viewport(1440, 900);
+      // Unlock every mission for inspection so each district's own mission page
+      // can be captured (locked districts still render a readable detail page).
+      await evaluate(`
+        (async () => {
+          const { useGameStore } = await import("/src/stores/gameStore.ts");
+          const { DISTRICTS } = await import("/src/data/districts.ts");
+          const progression = useGameStore.getState().progression;
+          const missions = { ...progression.missions };
+          for (const district of DISTRICTS) {
+            if (district.missionId) missions[district.missionId] = { ...missions[district.missionId], status: "available" };
+          }
+          useGameStore.setState({ progression: { ...progression, missions } });
+          return true;
+        })()
+      `);
+      const DISTRICTS_QA = [
+        ["river", "save-our-river", "01-sungai"],
+        ["market", "zero-waste-neighborhood", "02-pasar"],
+        ["education", "clean-water-lessons", "03-pendidikan"],
+        ["green", "grow-the-green", "04-hijau"],
+        ["energy", "power-the-future", "05-energi"],
+        ["waste", "circular-city", "06-waste"],
+      ];
+      for (const [districtId, missionId, slug] of DISTRICTS_QA) {
+        await evaluate(`
+          (() => {
+            const handle = window.__ECOQUEST__;
+            handle.selectDistrict(${JSON.stringify(districtId)});
+            handle.navigate("district-detail");
+            return handle.screen();
+          })()
+        `);
+        await sleep(900);
+        await capture(`12-district-detail-${slug}`);
+        await evaluate(`
+          (() => {
+            const handle = window.__ECOQUEST__;
+            handle.selectMission(${JSON.stringify(missionId)});
+            handle.navigate("district-mission");
+            return handle.screen();
+          })()
+        `);
+        await sleep(900);
+        await diag(`district-mission-${slug}`);
+        await capture(`13-district-mission-${slug}`);
+      }
+      // Campaign overview stays separate from any district page.
+      await evaluate(`window.__ECOQUEST__.navigate("mission-select")`);
+      await sleep(700);
+      await capture("14-campaign-overview-six-chapters");
     }
 
     if (consoleErrors.length) {

@@ -8,6 +8,8 @@ export type ScreenId =
   | "menu"
   | "how-to-play"
   | "world-map"
+  | "district-detail"
+  | "district-mission"
   | "mission-select"
   | "game-prototype"
   | "pre-test"

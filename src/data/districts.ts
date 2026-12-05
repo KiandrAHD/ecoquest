@@ -81,7 +81,7 @@ export const DISTRICTS: District[] = [
   },
   {
     id: "waste",
-    name: "Distrik Sampah",
+    name: "Distrik Waste",
     role: "Misi 06 · Ekonomi Sirkular",
     description:
       "Fasilitas daur ulang dan pemulihan material yang menutup lingkaran ekonomi sirkular kota.",
@@ -142,4 +142,21 @@ export function getDistrictByMissionId(
 /** True when the district hosts a mission the player can currently open. */
 export function canOpenDistrictMission(status: MissionStatus): boolean {
   return status !== "locked" && status !== "supporting";
+}
+
+/**
+ * True only when `missionId` is the mission authored for `districtId`.
+ *
+ * This is the single consistency rule for the "World Map → District Detail →
+ * Mission Detail → Gameplay" flow: a mission can never be opened from a district
+ * page that does not host it, so a stale `selectedMissionId` cannot leak another
+ * district's world, objectives, or NPCs into the active page.
+ */
+export function missionBelongsToDistrict(
+  districtId: DistrictId | null | undefined,
+  missionId: MissionId | null | undefined,
+): boolean {
+  if (!districtId || !missionId) return false;
+  const district = getDistrictById(districtId);
+  return district?.missionId === missionId;
 }

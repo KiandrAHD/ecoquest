@@ -79,24 +79,40 @@ describe("Navigasi prototype", () => {
     expect(useAppStore.getState().screen).toBe("world-map");
     expect(await screen.findByRole("heading", { name: /peta dunia/i })).toBeInTheDocument();
     // Accessible district list mirrors the six markers rendered by Phaser.
-    expect(await screen.findAllByRole("button", { name: /distrik/i })).toHaveLength(6);
+    expect(await screen.findAllByRole("button", { name: /^Distrik .*: /i })).toHaveLength(6);
   });
 
-  it("menampilkan enam misi pada layar pilihan misi", async () => {
+  it("membuka detail distrik, bukan seluruh daftar misi", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
     await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
-    await user.click(screen.getByRole("button", { name: /pilih misi/i }));
+    await user.click(screen.getByRole("button", { name: /lihat detail distrik/i }));
+
+    expect(useAppStore.getState().screen).toBe("district-detail");
+    expect(await screen.findByRole("heading", { level: 1, name: /distrik sungai/i })).toBeInTheDocument();
+    // Only Mission 01 content: none of the other five chapter titles appear.
+    expect(screen.getAllByText("Selamatkan Sungai Kita").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Kampung Minim Sampah")).not.toBeInTheDocument();
+    expect(screen.queryByText("Energi untuk Masa Depan")).not.toBeInTheDocument();
+    expect(screen.queryByText(/tiga misi utama/i)).not.toBeInTheDocument();
+  });
+
+  it("menampilkan enam bab pada campaign overview terpisah", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
+    await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
+    await user.click(screen.getByRole("button", { name: /lihat detail distrik/i }));
+    await user.click(screen.getByRole("button", { name: /enam bab petualangan/i }));
 
     expect(useAppStore.getState().screen).toBe("mission-select");
-    expect(screen.getByText("Selamatkan Sungai Kita")).toBeInTheDocument();
-    expect(screen.getByText("Kampung Minim Sampah")).toBeInTheDocument();
-    expect(screen.getByText("Energi untuk Masa Depan")).toBeInTheDocument();
-    expect(screen.getByText("Pelajaran Air Bersih")).toBeInTheDocument();
-    expect(screen.getByText("Tumbuhkan Kembali Hijau")).toBeInTheDocument();
-    expect(screen.getByText("Kota Sirkular")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /enam bab petualangan/i })).toBeInTheDocument();
+    for (const title of ["Selamatkan Sungai Kita", "Kampung Minim Sampah", "Pelajaran Air Bersih", "Tumbuhkan Kembali Hijau", "Energi untuk Masa Depan", "Kota Sirkular"]) {
+      expect(screen.getByText(title)).toBeInTheDocument();
+    }
   });
 
   it("menjaga misi terkunci tidak dapat dibuka", async () => {
@@ -105,9 +121,38 @@ describe("Navigasi prototype", () => {
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
     await user.click((await screen.findAllByRole("button", { name: /distrik pasar/i }))[0]);
+    await user.click(screen.getByRole("button", { name: /lihat detail distrik/i }));
 
-    expect(screen.queryByRole("button", { name: /pilih misi/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/selesaikan misi sebelumnya/i)).toBeInTheDocument();
+    // The locked district page is readable, but gameplay stays unreachable.
+    expect(await screen.findByRole("heading", { level: 1, name: /distrik pasar/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /lihat detail misi/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/distrik ini masih terkunci/i)).toBeInTheDocument();
+  });
+
+  it("menolak direct navigation ke misi terkunci", () => {
+    useAppStore.getState().selectDistrict("market");
+    // A locked mission cannot even become the selection.
+    useAppStore.getState().selectMission("zero-waste-neighborhood");
+    useAppStore.getState().navigate("district-mission");
+    expect(useAppStore.getState().selectedMissionId).toBeNull();
+    expect(useAppStore.getState().screen).toBe("world-map");
+  });
+
+  it("menolak misi yang tidak cocok dengan distrik terpilih", () => {
+    const progression = useGameStore.getState().progression;
+    useGameStore.setState({
+      progression: {
+        ...progression,
+        missions: {
+          ...progression.missions,
+          "zero-waste-neighborhood": { ...progression.missions["zero-waste-neighborhood"], status: "available" },
+        },
+      },
+    });
+    useAppStore.getState().selectDistrict("river");
+    expect(useAppStore.getState().selectedMissionId).toBeNull();
+    useAppStore.getState().navigate("district-mission");
+    expect(useAppStore.getState().screen).toBe("world-map");
   });
 
   it("membuka game prototype dan menampilkan container Phaser", async () => {
@@ -117,10 +162,12 @@ describe("Navigasi prototype", () => {
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
     await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
-    await user.click(screen.getByRole("button", { name: /pilih misi/i }));
-    await user.click(screen.getByRole("button", { name: /buka prototipe/i }));
+    await user.click(screen.getByRole("button", { name: /lihat detail distrik/i }));
+    await user.click(screen.getByRole("button", { name: /lihat detail misi/i }));
+    await user.click(screen.getByRole("button", { name: /mulai misi/i }));
 
     expect(useAppStore.getState().screen).toBe("game-prototype");
+    expect(useAppStore.getState().selectedMissionId).toBe("save-our-river");
     expect(await screen.findByTestId("phaser-container")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /jeda/i })).toBeInTheDocument();
   });
@@ -131,8 +178,9 @@ describe("Navigasi prototype", () => {
 
     await user.click(screen.getByRole("button", { name: /jelajahi dunia/i }));
     await user.click((await screen.findAllByRole("button", { name: /distrik sungai/i }))[0]);
-    await user.click(screen.getByRole("button", { name: /pilih misi/i }));
-    await user.click(screen.getByRole("button", { name: /buka prototipe/i }));
+    await user.click(screen.getByRole("button", { name: /lihat detail distrik/i }));
+    await user.click(screen.getByRole("button", { name: /lihat detail misi/i }));
+    await user.click(screen.getByRole("button", { name: /mulai misi/i }));
 
     expect(useAppStore.getState().screen).toBe("pre-test");
     expect(screen.getByRole("heading", { name: /pre-test ecoquest/i })).toBeInTheDocument();

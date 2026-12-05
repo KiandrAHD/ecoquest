@@ -64,7 +64,7 @@ const REGISTRY: Record<MissionId, MissionWorldEntry> = {
     grid: ENERGY_GRID, origin: ENERGY_ORIGIN, size: ENERGY_SIZE,
   },
   "circular-city": {
-    missionId: "circular-city", districtId: "waste", sceneKey: "WorldScene", label: "Distrik Sampah (Misi 06)",
+    missionId: "circular-city", districtId: "waste", sceneKey: "WorldScene", label: "Distrik Waste (Misi 06)",
     objectiveIds: WASTE_OBJECTIVE_IDS,
     buildLevel: buildWaste, buildMap: buildWasteMap, paintTerrain: paintWasteTerrain,
     grid: WASTE_GRID, origin: WASTE_ORIGIN, size: WASTE_SIZE,

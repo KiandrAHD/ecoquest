@@ -29,7 +29,7 @@ import {
 } from "@/game/art/districtLayout";
 
 /**
- * Distrik Sampah — Mission 06 playable level (`circular-city`), final chapter.
+ * Distrik Waste — Mission 06 playable level (`circular-city`), final chapter.
  *
  * A recycling / industrial campus: a production-chain conveyor, a recycling
  * sorting line, a material-recovery facility (MRF), industrial sheds, stacked

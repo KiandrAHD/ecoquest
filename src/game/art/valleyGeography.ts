@@ -167,7 +167,7 @@ export const DISTRICT_SPECS: DistrictSpec[] = [
   },
   {
     id: "waste",
-    name: "Distrik Sampah",
+    name: "Distrik Waste",
     gx: 19.6,
     gy: 32.4,
     accent: 0x8c5a3c,
