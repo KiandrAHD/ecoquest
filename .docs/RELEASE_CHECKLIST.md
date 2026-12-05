@@ -20,7 +20,7 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 - [x] Save schema v6 normalizes corrupt input and migrates legacy indicator/progression data tests.
 - [x] Pre-test/post-test, deterministic scoring, Learning Report tests.
 - [x] City Report and three deterministic ending conditions tests.
-- [/] One fresh, continuous manual run from landing through all six missions, post-test, Learning Report, and City Report/ending. Segment/browser evidence and automation exist; continuous fresh run still needed.
+- [/] One fresh, continuous manual run from landing through all six missions, post-test, Learning Report, and City Report/ending. Fresh browser evidence now covers pre-test submission, Mission 01 briefing, Phaser canvas, hotspot interaction, learning panel, and objective completion; full six-mission run still needed.
 - [/] All three ending branches exercised in browser UI. Engine conditions tested; UI branch evidence incomplete.
 
 ## Browser, accessibility, mobile
@@ -45,7 +45,7 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 ## CI and deployment
 
 - [x] GitHub Actions workflow exists at `.github/workflows/ci.yml`; uses `npm ci`, then actual lint/typecheck/test/build scripts on push and pull request.
-- [ ] CI run on GitHub observed green after workflow is pushed. Requires repository push/remote execution.
+- [x] CI run on GitHub observed green for `9fe0bf3`: run `47541904831`.
 - [ ] Hosting target, production URL, and environment configuration confirmed.
 - [ ] Production deploy authorized by project owner.
 - [ ] Incognito production smoke test completed.
