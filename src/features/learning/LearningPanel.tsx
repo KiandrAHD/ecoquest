@@ -7,7 +7,7 @@ import { GAME_EVENTS } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import { getNpcReactionsForDecision } from "@/data/npcReactions";
-import { getLesson, getLessonMissionLabel } from "@/data/learningContent";
+import { getLesson, getLessonMissionLabel, resolveLearningId } from "@/data/learningContent";
 import { getDialogue } from "@/data/dialogueContent";
 
 /** React-owned learning overlay. Opening it pauses Phaser; closing resumes it. */
@@ -34,11 +34,13 @@ export function LearningPanel() {
   }, [panel, setPaused]);
 
   if (panel !== "learning") return null;
-  // Materi dipilih dari learningId stabil; fallback ke papan ECO misi 01 hanya
-  // bila id benar-benar tidak dikenal.
-  const lesson = getLesson(learningObjectId) ?? getLesson("knowledge-eco");
+  // Materi dipilih dari `learningId` stabil milik objective (mis. hotspot
+  // `education-classroom` → materi `edu-awareness`), bukan dari id hotspot
+  // mentah. Fallback ke papan ECO misi 01 hanya bila id benar-benar tidak dikenal.
+  const lessonId = resolveLearningId(learningObjectId);
+  const lesson = getLesson(lessonId) ?? getLesson("knowledge-eco");
   if (!lesson) return null;
-  const missionLabel = getLessonMissionLabel(learningObjectId) ?? "MISI 01";
+  const missionLabel = getLessonMissionLabel(lessonId) ?? "MISI 01";
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closePanel(); }}>
@@ -47,7 +49,7 @@ export function LearningPanel() {
         <p className="mt-6 font-body leading-relaxed text-ink">{lesson.body}</p>
         <div className="mt-5 rounded-control border border-water/20 bg-water/10 p-4"><p className="font-body text-sm font-bold text-ink">Tahukah kamu?</p><p className="mt-1 font-body text-sm text-ink">{lesson.fact}</p></div>
         <p className="mt-4 font-body text-xs text-muted">Materi memakai konteks dunia fiktif ECOQUEST. Nilai dampak dalam game adalah simulasi pembelajaran.</p>
-        <div className="mt-6 flex flex-wrap justify-end gap-3"><SecondaryButton variant="outline" onClick={closePanel}>Tutup & Lanjutkan</SecondaryButton><PrimaryButton onClick={() => { completeLearning(learningObjectId ?? "knowledge-eco"); closePanel(); }}>Saya Mengerti</PrimaryButton></div>
+        <div className="mt-6 flex flex-wrap justify-end gap-3"><SecondaryButton variant="outline" onClick={closePanel}>Tutup & Lanjutkan</SecondaryButton><PrimaryButton onClick={() => { completeLearning(lessonId ?? learningObjectId ?? "knowledge-eco"); closePanel(); }}>Saya Mengerti</PrimaryButton></div>
       </section>
     </div>
   );

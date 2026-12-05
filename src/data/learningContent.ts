@@ -1,3 +1,5 @@
+import { findMissionByObjective } from "@/data/missionDefinitions";
+
 /**
  * Materi belajar per learningId.
  *
@@ -53,14 +55,14 @@ const LESSONS: Record<string, Lesson> = {
 
   // --- Misi 03: Clean Water Lessons --------------------------------------
   "edu-awareness": {
-    title: "Sekolah sebagai pusat perubahan",
-    body: "Pendidikan lingkungan yang aktif membuat siswa memahami sebab-akibat: pilihan di rumah, pasar, dan sekolah dapat mengubah kondisi kota.",
-    fact: "Kebiasaan lebih mudah bertahan saat siswa mencoba, berdiskusi, lalu membagikan hasilnya kepada keluarga.",
+    title: "Kelas Hijau dan Pendidikan Lingkungan",
+    body: "Kelas hijau adalah ruang belajar tempat siswa mengamati dan merawat lingkungan sekolah. Kebiasaan ramah lingkungan, seperti mematikan keran, menghemat air, dan memilah sampah, dilatih setiap hari. Penggunaan air secara bertanggung jawab dan pengelolaan sampah di sekolah menunjukkan bahwa tindakan kecil pelajar berdampak besar bagi kota.",
+    fact: "Sekolah yang menjadikan kelas hijau sebagai kebiasaan melahirkan pelajar yang membawa kebiasaan baik itu ke rumah dan lingkungan sekitarnya.",
   },
   "edu-water": {
-    title: "Memantau kualitas air",
-    body: "Warga dan siswa dapat mengamati warna, bau, sampah, serta organisme di air. Catatan rutin membantu mengenali perubahan dan memicu tindakan lebih awal.",
-    fact: "Pengamatan lapangan perlu dilakukan aman dan tidak menggantikan uji laboratorium profesional.",
+    title: "Memantau Kualitas Air",
+    body: "Warga dan siswa dapat mengamati warna, bau, sampah, serta organisme di air untuk menilai kondisinya. Catatan rutin membantu mengenali perubahan lebih awal sehingga masalah bisa dicegah sebelum membesar.",
+    fact: "Pengamatan lapangan perlu dilakukan dengan aman dan tidak menggantikan uji laboratorium profesional.",
   },
 
   // --- Misi 04: Grow the Green -------------------------------------------
@@ -120,4 +122,21 @@ export function getLessonMissionLabel(learningId: string | null | undefined): st
   if (learningId.startsWith("energy-")) return "MISI 05";
   if (learningId.startsWith("waste-")) return "MISI 06";
   return "MISI 01";
+}
+
+/**
+ * Menyelesaikan id materi stabil dari sebuah objek dunia.
+ *
+ * Sebuah hotspot memakai id objective-nya (`education-classroom`). Misi 01/02
+ * memakai id yang sekaligus menjadi id materi, jadi keduanya identik. Misi 03+
+ * memakai id objective dan id materi yang berbeda (`education-classroom` →
+ * `edu-awareness`), sehingga `learningId` yang dideklarasikan objective
+ * diprioritaskan. Objek yang bukan objective (mis. NPC tanpa materi) menjadi
+ * null, sehingga panel tidak pernah menampilkan materi misi lain secara keliru.
+ */
+export function resolveLearningId(objectId: string | null | undefined): string | null {
+  if (!objectId) return null;
+  const objective = findMissionByObjective(objectId)?.objectives.find((item) => item.id === objectId);
+  if (objective?.learningId) return objective.learningId;
+  return LESSONS[objectId] ? objectId : null;
 }

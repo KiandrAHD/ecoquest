@@ -26,13 +26,20 @@ import {
   type LevelHotspot,
   type LevelMap,
 } from "@/game/art/districtLayout";
+import { nearestWalkableCell } from "@/game/systems/navigation/walkability";
 
 /**
- * Distrik Energi — Mission 03 playable level (`power-the-future`).
+ * Distrik Energi — Mission 05 playable level (`power-the-future`).
  *
  * A solar field, an electrical substation with pylons and overhead lines, and a
  * residential row learning to save energy. Objective hotspots match the mission
  * data exactly: `energy-grid`, `energy-solar`, `energy-household`.
+ *
+ * Spawn note: the authored spawn tile sits at the crossroad/bench crossing
+ * (16, 17). The bench prop blocks a tile that overlaps the player footprint
+ * there, so the spawn is resolved through {@link nearestWalkableCell} with the
+ * same clearance rule the scene uses. Without this, every quest route started
+ * from a blocked cell and reported "unreachable".
  */
 
 export const ENERGY_GRID = { cols: 33, rows: 29 } as const;
@@ -292,10 +299,14 @@ export function buildEnergy(scene: Phaser.Scene, map: LevelMap): LevelBuild {
   };
   update(0);
 
+  // Authored spawn (16, 17.4) overlaps the bench footprint; resolve it to the
+  // nearest cell that is genuinely free so quest guidance has a walkable start.
+  const safeSpawnCell = nearestWalkableCell(map, 16.0, 17.4, 8, 2);
+
   return {
     map,
     hotspots,
-    spawn: map.groundAt(16.0, 17.4),
+    spawn: safeSpawnCell ? map.groundAt(safeSpawnCell.x, safeSpawnCell.y) : map.groundAt(16.0, 17.4),
     npc: { x: npcPoint.x, y: npcPoint.y },
     eco: { x: ecoPoint.x, y: ecoPoint.y },
     waterCells,

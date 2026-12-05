@@ -16,6 +16,7 @@ import type { WorldEffectPlacement } from "@/game/systems/world-effects/worldEff
 import type { WorldEffectDefinition } from "@/domain/types";
 import type { MissionId } from "@/types";
 import { nearestWalkableCell } from "@/game/systems/navigation/walkability";
+import { findNearestHotspot } from "@/game/systems/interaction/proximity";
 import { attachKeyboardFocusGuard } from "@/game/input/keyboardFocusGuard";
 
 const PLAYER_SPEED = 208; // world px per second
@@ -54,7 +55,7 @@ export class WorldScene extends Phaser.Scene {
   private facing: "up" | "down" | "left" | "right" = "down";
   private walkPhase = 0;
   private moving = false;
-  private targetPoint: { x: number; y: number; hotspotId: string | null } | null = null;
+  private targetPoint: { waypoints: Array<{ x: number; y: number }>; hotspotId: string | null } | null = null;
 
   private waterShine: Phaser.GameObjects.Graphics | null = null;
   private highlightRing: Phaser.GameObjects.Graphics | null = null;
@@ -200,7 +201,13 @@ export class WorldScene extends Phaser.Scene {
     this.currentRoute = planQuestRoute({
       definition,
       progress,
-      hotspots: this.village.hotspots.map((hotspot) => ({ id: hotspot.id, label: hotspot.label, x: hotspot.x, y: hotspot.y })),
+      hotspots: this.village.hotspots.map((hotspot) => ({
+        id: hotspot.id,
+        label: hotspot.label,
+        x: hotspot.x,
+        y: hotspot.y,
+        radius: hotspot.radius,
+      })),
       start,
       findPath: (from, to) => findGridPath(from, to, options),
       toScreen: (point) => isoToScreen(point.x, point.y, this.origin),
@@ -476,20 +483,42 @@ export class WorldScene extends Phaser.Scene {
     if (vx !== 0 || vy !== 0) {
       this.targetPoint = null;
     } else if (this.targetPoint) {
-      const dx = this.targetPoint.x - this.player.x;
-      const dy = this.targetPoint.y - this.player.y;
-      const distance = Math.hypot(dx, dy);
+      const waypoint = this.targetPoint.waypoints[0];
       const hotspot = this.village?.hotspots.find((item) => item.id === this.targetPoint?.hotspotId);
       const hotspotDistance = hotspot
         ? Phaser.Math.Distance.Between(this.player.x, this.player.y - 10, hotspot.x, hotspot.y)
         : Number.POSITIVE_INFINITY;
-      if (distance < 8 || hotspotDistance < INTERACT_RADIUS * 0.72) {
+      const arrivalRange = (hotspot && hotspot.radius > 0 ? hotspot.radius : INTERACT_RADIUS) * 0.72;
+      if (!waypoint) {
         this.targetPoint = null;
-        if (hotspot) this.interact(hotspot);
-        return;
+      } else {
+        const dx = waypoint.x - this.player.x;
+        const dy = waypoint.y - this.player.y;
+        const distance = Math.hypot(dx, dy);
+        const isFinalWaypoint = this.targetPoint.waypoints.length === 1;
+        if ((isFinalWaypoint && distance < 8) || hotspotDistance < arrivalRange) {
+          this.targetPoint = null;
+          if (hotspot) this.interact(hotspot);
+          return;
+        }
+        if (!isFinalWaypoint && distance < 12) {
+          // Reached an intermediate cell center; head for the next one now.
+          this.targetPoint.waypoints.shift();
+          const next = this.targetPoint.waypoints[0];
+          if (next) {
+            const ndx = next.x - this.player.x;
+            const ndy = next.y - this.player.y;
+            const nd = Math.hypot(ndx, ndy);
+            if (nd > 0) {
+              vx = ndx / nd;
+              vy = ndy / nd;
+            }
+          }
+        } else {
+          vx = dx / distance;
+          vy = dy / distance;
+        }
       }
-      vx = dx / distance;
-      vy = dy / distance;
     }
 
     this.moving = vx !== 0 || vy !== 0;
@@ -575,16 +604,8 @@ export class WorldScene extends Phaser.Scene {
 
   private updateProximity(): void {
     if (!this.player || !this.village) return;
-    let nearest: LevelHotspot | null = null;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-    for (const hotspot of this.village.hotspots) {
-      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y - 10, hotspot.x, hotspot.y);
-      if (distance < INTERACT_RADIUS && distance < nearestDistance) {
-        nearest = hotspot;
-        nearestDistance = distance;
-      }
-    }
-    this.hovered = nearest;
+    // Satu sumber kebenaran untuk jarak/radius: hotspot terdekat yang valid.
+    this.hovered = findNearestHotspot(this.player.x, this.player.y, this.village.hotspots);
     this.reportInteractTarget();
     this.drawHighlight();
   }
@@ -645,7 +666,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private interact(hotspot: LevelHotspot | null): void {
-    if (!hotspot || !this.village || this.paused) return;
+    if (this.paused || !this.village) return;
+    // Tombol E tidak pernah diam-diam diabaikan: tanpa hotspot dalam radius,
+    // pemain diberi petunjuk, dan dev mode mencatat diagnostiknya.
+    if (!hotspot) {
+      this.showHint("Dekati objek investigasi dulu, lalu tekan E");
+      if (import.meta.env.DEV) {
+        console.warn(`[WorldScene] E ditekan tanpa hotspot dalam radius (${this.missionId})`);
+      }
+      return;
+    }
     const firstVisit = !this.visited.has(hotspot.id);
     this.visited.add(hotspot.id);
 
@@ -663,6 +693,9 @@ export class WorldScene extends Phaser.Scene {
     if (firstVisit) {
       // A short spark burst confirms the discovery in the world itself.
       this.spawnSpark(hotspot.x, hotspot.y - 24);
+      if (hotspot.type === "clue" || hotspot.type === "knowledge") {
+        this.showHint(`${hotspot.label} tercatat · progres diperbarui`);
+      }
     }
 
     if (hotspot.type === "clue" || hotspot.type === "knowledge" || hotspot.type === "eco") {
@@ -675,6 +708,13 @@ export class WorldScene extends Phaser.Scene {
         missionId: this.missionId,
       });
     }
+  }
+
+  /** Pesan sementara di hint HUD; kembali ke petunjuk kontrol setelah jeda. */
+  private showHint(message: string, restoreAfterMs = 2200): void {
+    if (!this.hintText) return;
+    this.hintText.setText(message);
+    this.time.delayedCall(restoreAfterMs, () => this.hintText?.setText("WASD / panah · E interaksi"));
   }
 
   private spawnSpark(x: number, y: number): void {
@@ -709,8 +749,31 @@ export class WorldScene extends Phaser.Scene {
       return this.canStand(point.x, point.y);
     });
     if (!safe) return;
-    const point = isoToScreen(safe.x, safe.y, this.origin, PLAYER_ELEVATION);
-    this.targetPoint = { x: point.x, y: point.y, hotspotId: hotspot.id };
+
+    const toScreen = (point: GridPoint) => isoToScreen(point.x, point.y, this.origin, PLAYER_ELEVATION);
+    const rawStart = this.screenToGrid(this.player.x, this.player.y);
+    let start: GridPoint = { x: Math.round(rawStart.gx), y: Math.round(rawStart.gy) };
+    if (!this.map.isWalkable(start.x, start.y)) {
+      const safeStart = nearestWalkableCell(this.map, start.x, start.y, 8);
+      if (!safeStart) {
+        this.targetPoint = { waypoints: [toScreen(safe)], hotspotId: hotspot.id };
+        return;
+      }
+      start = safeStart;
+    }
+
+    const { cols, rows } = this.grid;
+    const path = findGridPath(start, safe, {
+      width: cols,
+      height: rows,
+      allowDiagonal: false,
+      isWalkable: (point) => this.map?.isWalkable(point.x, point.y) === true,
+    });
+    // Follow the A* route cell-by-cell instead of bee-lining: the straight
+    // line to a hotspot wedges against props (e.g. the solar panel rows),
+    // while the grid path is guaranteed walkable end to end.
+    const waypoints = path && path.length > 1 ? path.slice(1).map(toScreen) : [toScreen(safe)];
+    this.targetPoint = { waypoints, hotspotId: hotspot.id };
   }
 
   // --- misc --------------------------------------------------------------

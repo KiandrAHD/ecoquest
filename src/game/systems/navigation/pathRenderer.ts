@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { ISO_COLORS, isoLabelChip } from "@/game/art/iso";
+import { computeDirectionIndicator, type RectLike } from "./directionIndicator";
 import type { QuestRoute } from "./navigationTypes";
 
 export interface NavigationPathRendererOptions {
@@ -40,14 +41,19 @@ function pointAtDistance(segments: Segment[], distance: number): { x: number; y:
 }
 
 /**
- * Menggambar jalur emas, chevron bergerak, beacon tujuan, dan ring target.
+ * Menggambar jalur emas, chevron bergerak, beacon tujuan, ring target, dan
+ * panah arah tepi layar saat target berada di luar viewport.
  *
  * Renderer ini hanya punya state grafis. Sumber kebenaran rute tetap
- * `QuestNavigator`; renderer tidak pernah menghitung tujuan sendiri.
+ * `QuestNavigator`; renderer tidak pernah menghitung tujuan sendiri. Arah panah
+ * dihitung oleh helper murni `directionIndicator` dari rectangle viewport kamera,
+ * jadi zoom dan scroll tidak pernah merusak posisinya.
  */
 export class NavigationPathRenderer {
+  private readonly scene: Phaser.Scene;
   private readonly pathGraphics: Phaser.GameObjects.Graphics;
   private readonly beaconGraphics: Phaser.GameObjects.Graphics;
+  private readonly directionGraphics: Phaser.GameObjects.Graphics;
   private readonly label: Phaser.GameObjects.Text;
   private readonly labelChip: Phaser.GameObjects.Graphics;
   private readonly fontFamily: string;
@@ -55,11 +61,14 @@ export class NavigationPathRenderer {
   private lastRoute: QuestRoute | null = null;
 
   constructor(scene: Phaser.Scene, options: NavigationPathRendererOptions = {}) {
+    this.scene = scene;
     this.fontFamily = options.fontFamily ?? "Nunito, sans-serif";
     this.reducedMotion = options.reducedMotion ?? false;
     // Jalur berada di atas terrain (depth 0/3) tetapi di bawah prop & pemain.
     this.pathGraphics = scene.add.graphics().setDepth(1.6);
+    // Beacon, label, dan panah arah selalu di atas dunia supaya tidak pernah tertutup prop.
     this.beaconGraphics = scene.add.graphics().setDepth(9000);
+    this.directionGraphics = scene.add.graphics().setDepth(9200);
     this.labelChip = scene.add.graphics().setDepth(9000).setVisible(false);
     this.label = scene.add
       .text(0, 0, "", {
@@ -87,6 +96,7 @@ export class NavigationPathRenderer {
     this.lastRoute = null;
     this.pathGraphics.clear();
     this.beaconGraphics.clear();
+    this.directionGraphics.clear();
     this.labelChip.clear();
     this.label.setVisible(false);
     this.labelChip.setVisible(false);
@@ -96,6 +106,7 @@ export class NavigationPathRenderer {
     this.lastRoute = route;
     this.pathGraphics.clear();
     this.beaconGraphics.clear();
+    this.directionGraphics.clear();
 
     if (!route || route.state === "missing-hotspot") {
       this.label.setVisible(false);
@@ -115,6 +126,19 @@ export class NavigationPathRenderer {
     }
     this.drawBeacon(target, time);
     this.drawLabel(target, route);
+
+    // Panah arah hanya saat target tidak terlihat — beacon dunia sudah cukup
+    // ketika target berada di dalam viewport.
+    const view = this.cameraView();
+    const indicator = view ? computeDirectionIndicator(target, view) : null;
+    if (indicator) this.drawDirectionIndicator(indicator, time);
+  }
+
+  private cameraView(): RectLike | null {
+    const camera = this.scene.cameras?.main;
+    const worldView = camera?.worldView;
+    if (!worldView) return null;
+    return { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
   }
 
   private drawPath(points: Array<{ x: number; y: number }>, time: number): void {
@@ -194,7 +218,9 @@ export class NavigationPathRenderer {
   }
 
   private drawLabel(target: { x: number; y: number }, route: QuestRoute): void {
-    const text = route.state === "unreachable" ? "Tujuan belum terjangkau" : "Tujuan";
+    const text = route.state === "unreachable"
+      ? `${route.targetLabel} · belum terjangkau`
+      : route.targetLabel;
     this.label.setText(text).setVisible(true);
     const width = this.label.width + 24;
     const y = target.y - 92;
@@ -204,9 +230,42 @@ export class NavigationPathRenderer {
     this.label.setPosition(target.x, y);
   }
 
+  /**
+   * Panah arah di tepi viewport. Digambar di ruang dunia pada titik yang sudah
+   * berada di dalam layar, menghadap target. Karena kamera tanpa rotasi dan
+   * zoom seragam, sudut dunia = sudut layar.
+   */
+  private drawDirectionIndicator(
+    indicator: { x: number; y: number; angle: number; distance: number },
+    time: number,
+  ): void {
+    const g = this.directionGraphics;
+    const pulse = this.reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(time / 280);
+    const radius = 20;
+    const cos = Math.cos(indicator.angle);
+    const sin = Math.sin(indicator.angle);
+
+    // Badge lingkaran emas supaya panah selalu terbaca di atas terrain.
+    g.fillStyle(ISO_COLORS.goldDark, 0.55 * pulse);
+    g.fillCircle(indicator.x, indicator.y, radius + 3);
+    g.fillStyle(ISO_COLORS.gold, 0.96);
+    g.fillCircle(indicator.x, indicator.y, radius);
+    g.lineStyle(2, ISO_COLORS.paper, 0.9);
+    g.strokeCircle(indicator.x, indicator.y, radius);
+
+    // Chevron menunjuk arah target.
+    const tip = { x: indicator.x + cos * (radius - 4), y: indicator.y + sin * (radius - 4) };
+    const back = { x: indicator.x - cos * 6, y: indicator.y - sin * 6 };
+    const perpX = -sin * 9;
+    const perpY = cos * 9;
+    g.fillStyle(ISO_COLORS.ink, 0.85);
+    g.fillTriangle(tip.x, tip.y, back.x + perpX, back.y + perpY, back.x - perpX, back.y - perpY);
+  }
+
   destroy(): void {
     this.pathGraphics.destroy();
     this.beaconGraphics.destroy();
+    this.directionGraphics.destroy();
     this.label.destroy();
     this.labelChip.destroy();
   }

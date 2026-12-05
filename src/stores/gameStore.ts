@@ -30,6 +30,7 @@ import {
   type MiniGameResult,
 } from "@/engine/miniGame";
 import { getMiniGameDefinition } from "@/data/miniGameDefinitions";
+import { resolveLearningId } from "@/data/learningContent";
 import {
   findMissionByDecision,
   findMissionByObjective,
@@ -231,12 +232,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     completeLearning: (learningId) =>
       set((state) => {
-        if (state.learning.completedIds.includes(learningId)) {
-          return autosave({ progression: progressAfterLearning(state.progression, learningId) });
+        // Terima id materi stabil maupun id hotspot/objective mentah: id
+        // objective misi 03+ (`education-classroom`) berbeda dari id materi
+        // (`edu-awareness`), jadi id diselesaikan lebih dulu agar objective
+        // ber-gate materi benar-benar selesai, bukan diam-diam tanpa efek.
+        const resolved = resolveLearningId(learningId) ?? learningId;
+        if (state.learning.completedIds.includes(resolved)) {
+          return autosave({ progression: progressAfterLearning(state.progression, resolved) });
         }
-        const nextProgression = progressAfterLearning(state.progression, learningId);
+        const nextProgression = progressAfterLearning(state.progression, resolved);
         return autosave({
-          learning: { completedIds: [...state.learning.completedIds, learningId] },
+          learning: { completedIds: [...state.learning.completedIds, resolved] },
           progression: nextProgression,
         });
       }),
