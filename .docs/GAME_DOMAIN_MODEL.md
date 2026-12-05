@@ -3,7 +3,7 @@
 Phase 2 domain state lives in `src/domain/types.ts` and `src/stores/gameStore.ts`.
 
 - `PlayerState`: non-negative Eco Coins.
-- `CityState`: four indicators (`environment`, `community`, `economy`, `resourceEfficiency`) plus applied decision IDs.
+- `CityState`: six named indicators (`waterQuality`, `wasteManagement`, `environmentalAwareness`, `biodiversity`, `energyEfficiency`, `circularEconomy`) plus applied decision IDs. Each is clamped to [0, 100] on every store mutation.
 - `MissionDefinition`: stable mission, objective, and decision configuration.
 - `MissionProgress`: lifecycle and objective lifecycle keyed by stable IDs.
 - `ProgressionState`: all mission progress.

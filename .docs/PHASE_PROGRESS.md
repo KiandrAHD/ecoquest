@@ -4,6 +4,28 @@
 
 ---
 
+## Session — 5 December 2026 — Campaign expansion to 6 missions / 6 districts
+
+**Branch:** `main` · **Gate:** lint pass · typecheck pass · test 149/149 (22 files) · build pass.
+
+### Completed
+
+- Expanded the campaign from 3 missions / 5 districts to **6 missions / 6 districts**, strictly linear: 01 Sungai → 02 Pasar → 03 Pendidikan → 04 Hijau → 05 Energi → 06 Sampah.
+- Chapters 03 (Education) and 04 (Green) are now **real playable missions** with their own district art, hotspots, mini-game, decisions, and city consequences — no longer info-only hubs. Chapter 06 (Waste) is the final chapter (production chain, recycling line, material-recovery facility, circular-economy decisions).
+- Old `power-the-future` keeps its historical id but moved to position 05, so a legacy save that completed it never loses energy progress.
+- City condition is now **six named indicators** (`waterQuality`, `wasteManagement`, `environmentalAwareness`, `biodiversity`, `energyEfficiency`, `circularEconomy`). Legacy 4-key saves are remapped on load.
+- **Save migration to v6**: indicator remap + non-cascading progression repair (`reconcileProgression`). A legacy save that completed missions 01–02 and the old energy finale now opens **only** Education (03), never skipping a chapter.
+- **Story layer** (`src/data/story.ts`): six chapters, flag-driven events, single-source flag labels. **Endings** (`src/data/endings.ts` + `src/engine/ending.ts`): Sustainable / Balanced / Recovering, resolved deterministically from the six indicators and completed-mission count.
+- **Final City Report** (`CityReportScreen`): six indicators with campaign deltas, applied decisions, story flags, per-chapter journey, and the resolved ending. Wired as a new stage between Mission 06 completion and the finale.
+- **Access policy** (`src/app/screenAccess.ts`): locked missions are rejected in `navigate()` and `selectMission()`, not merely hidden — the post-test is likewise gated.
+- Browser-verified: World Map (6 districts, correct lock states), locked-mission URL/store rejection, Education/Green/Waste worlds load (canvas + hotspots), and the full Mission 06 → City Report → Finale → World Map flow.
+
+### Remaining
+
+- Human playtesting (5–10 learners) still BLOCKED in this environment.
+
+---
+
 ## Session — 4 December 2026
 
 **Branch:** `main` · **Gate:** lint pass · typecheck pass · test 134/134 (20 files) · build pass.
@@ -19,7 +41,7 @@
 
 ### Remaining
 
-- Fresh browser completion of all three missions and post-test/report.
+- Fresh human completion of all six missions and post-test/report remains a playtest task; browser smoke flow reached Mission 06 → City Report → Finale → World Map.
 - Mobile current-build QA, accessibility/performance evidence, learner cohort.
 
 > Statuses: `VERIFIED` / `IMPLEMENTED` / `PARTIAL` / `NOT STARTED` / `BLOCKED`.
@@ -58,7 +80,7 @@
 
 - Data: `src/data/assessment.ts` — pre-test and post-test, 11 items each; air 3 / waste 3 / energy 3 / SDG 2; stable IDs; same outcomes; post-test reworded and reordered.
 - Engine: `src/engine/assessment.ts` — deterministic evaluation, category thresholds, per-question feedback, attempt creation, pre/post comparison (gain, per-theme, per-outcome).
-- Domain/persistence: `AssessmentAttempt`, `AssessmentProgress`, `assessments` on `GameDomainState`, `GAME_SAVE_VERSION` 5, normalization recomputes scores from the answer key.
+- Domain/persistence: `AssessmentAttempt`, `AssessmentProgress`, `assessments` on `GameDomainState`, `GAME_SAVE_VERSION` 6, six-indicator normalization, story persistence, and answer-key score recomputation.
 - Store: `submitAssessment(phase, answers)`.
 - UI: `AssessmentForm`, `PreTest`, `PostTest`, `LearningReport`; new screens `pre-test`, `post-test`, `learning-report`; pre-test gates a brand-new player before Mission 01; finale offers the post-test.
 - Tests: `assessment.test.ts`, `assessmentStorage.test.ts`, `educationFlow.test.tsx`.
@@ -104,4 +126,5 @@ npm run build     -> pass (dist assets emitted)
 | 4 — Three Missions | VERIFIED implementation / PARTIAL fresh browser run |
 | 5 — Education & Assessment | VERIFIED |
 | 6 — QA & Playtesting | PARTIAL (human playtest BLOCKED) |
+| 6.5 — Campaign expansion (6 missions / 6 districts / endings) | VERIFIED implementation / PARTIAL fresh browser run |
 | 7 — Release Candidate & Submission | NOT STARTED |

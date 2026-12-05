@@ -1,6 +1,6 @@
 # Mission World Registry
 
-Status: **integrated**. All three missions route through one registry into one `WorldScene`. Browser verification remains required for visual parity.
+Status: **integrated**. All six missions route through one registry into one `WorldScene`. Browser smoke verification completed for Education, Green, and Waste; visual parity remains a human-playtest concern.
 
 ## Purpose
 
@@ -12,9 +12,12 @@ Status: **integrated**. All three missions route through one registry into one `
 |---|---|---|---|
 | `save-our-river` | `river` | `game/art/riverVillage.ts` | `VILLAGE_GRID` |
 | `zero-waste-neighborhood` | `market` | `game/art/marketDistrict.ts` | `MARKET_GRID` |
+| `clean-water-lessons` | `education` | `game/art/educationDistrict.ts` | `EDUCATION_GRID` |
+| `grow-the-green` | `green` | `game/art/greenDistrict.ts` | `GREEN_GRID` |
 | `power-the-future` | `energy` | `game/art/energyDistrict.ts` | `ENERGY_GRID` |
+| `circular-city` | `waste` | `game/art/wasteDistrict.ts` | `WASTE_GRID` |
 
-Shared level geometry contract lives in `src/game/art/districtLayout.ts` (`LevelMap`, `LevelBuild`, `LevelHotspot`, `createLevelMap`, `paintLevel`, `blockArea`, `keyOf`). River, Market, and Energy all speak the same tile language, so `WorldScene` has no per-district branches.
+Shared level geometry contract lives in `src/game/art/districtLayout.ts` (`LevelMap`, `LevelBuild`, `LevelHotspot`, `createLevelMap`, `paintLevel`, `blockArea`, `keyOf`). Every district speaks the same tile language, so `WorldScene` has no per-district branches.
 
 ## Public API
 
@@ -43,9 +46,12 @@ Phaser owns only transient render and input state.
 |---|---|
 | 01 | `clue-drain`, `clue-waste`, `knowledge-eco`, `npc-bu-sari`, `community-cleanup`, optional `eco-companion` |
 | 02 | `market-sorting`, `market-organic`, `market-vendor` |
-| 03 | `energy-grid`, `energy-solar`, `energy-household` |
+| 03 | `education-classroom`, `education-lab`, `education-teacher` |
+| 04 | `green-canopy`, `green-nursery`, `green-ranger` |
+| 05 | `energy-grid`, `energy-solar`, `energy-household` |
+| 06 | `waste-chain`, `waste-recycling`, `waste-mrf`, `waste-worker` |
 
-Every hotspot ID matches a stable objective ID in `missionDefinitions.ts`. `tests/unit/missionWorldRegistry.test.ts` asserts this equality for all three missions, so a rogue hotspot fails CI.
+Every hotspot ID matches a stable objective ID in `missionDefinitions.ts`. `tests/unit/missionWorldRegistry.test.ts` asserts this equality for all six missions, so a rogue hotspot fails CI.
 
 ## Correctness rules
 
@@ -59,7 +65,7 @@ Every hotspot ID matches a stable objective ID in `missionDefinitions.ts`. `test
 ## Verification
 
 - `tests/unit/missionWorldRegistry.test.ts` — lookup, fallback, map build, ID guard, hotspot/objective alignment.
-- Browser QA (required): select each mission, confirm the correct district loads, all hotspots are reachable, and no River hotspot leaks into Market/Energy.
+- Browser QA: verified World Map lock state plus Education, Green, and Waste scene load/hotspot counts. Human playtesting remains required to confirm every hotspot is comfortably reachable on all target devices.
 
 ## Extension checklist
 

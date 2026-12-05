@@ -2,7 +2,7 @@
 
 > Requirement → status → evidence. Only `[x]` items have real evidence (passing test or observed browser behaviour).
 > Legend: `[x]` met · `[/]` partial · `[ ]` not met · `[!]` blocked.
-> Last updated: 30 November 2026.
+> Last updated: 5 December 2026. Campaign expansion rows supersede the earlier three-mission counts where noted.
 
 ## A. Repository and process constraints
 
@@ -27,7 +27,7 @@
 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
-| C1 | Mission 01–03 playable end to end | `[x]` | Implementation + `completion.test.ts`, `missionFlow.test.ts`; prior visual QA |
+| C1 | Missions 01–06 implemented and wired end to end | `[x]` | Six definitions/world builders; `completion.test.ts`, `missionWorldRegistry.test.ts`; browser scene/domain checks for Education, Green, Waste, and terminal flow. Full manual fresh-campaign playthrough remains under F8/F9. |
 | C2 | Replay completed mission resets mission-local state | `[x]` | `replayMission.test.ts`; browser evidence 16 |
 | C3 | Permanent world consequences kept on replay | `[x]` | `retainPermanentWorldEffects`; browser indicators/coins unchanged |
 | C4 | Historical journal/reflections kept on replay | `[x]` | Browser reflections `1` after replay; `replayMission.test.ts` |
@@ -39,13 +39,13 @@
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
 | D1 | Pre-test before Mission 01 | `[x]` | `MissionSelect` gate; browser evidence 05; `educationFlow.test.tsx` |
-| D2 | Post-test after 3 missions | `[x]` | `PostTest` gate requires all completed; finale link; evidence 12 |
+| D2 | Post-test after all six missions | `[x]` | `screenAccess.allMissionsCompleted` gate; `educationFlow.test.tsx`, `screenAccess.test.ts`; prior three-mission browser evidence retained as historical |
 | D3 | 9–12 questions, 3–4 per theme | `[x]` | 11 items: air 3 / waste 3 / energy 3 / SDG 2 (`src/data/assessment.ts`) |
 | D4 | Score = correct/total × 100 | `[x]` | `evaluateAssessment`; `assessment.test.ts` |
 | D5 | Gain = post − pre | `[x]` | `compareAssessments`; browser 91 → 100 = +9 |
 | D6 | Deterministic scoring | `[x]` | Same input → same output; `assessment.test.ts` |
 | D7 | Feedback: why correct / why wrong / concept / related material / source | `[x]` | `AssessmentForm` result view; evidence 07, 13 |
-| D8 | Persist pre/post attempts | `[x]` | `assessments` in save v5; `assessmentStorage.test.ts` |
+| D8 | Persist pre/post attempts | `[x]` | `assessments` remains in save v6; `assessmentStorage.test.ts` |
 | D9 | Recomputed score ignores tampered stored value | `[x]` | `normalizeAssessments`; `assessmentStorage.test.ts` |
 | D10 | LearningReport at `src/features/education/LearningReport.tsx` | `[x]` | File exists; routed as `learning-report` |
 | D11 | Report: pre/post scores + comparison | `[x]` | Evidence 14; `educationFlow.test.tsx` |
@@ -59,8 +59,8 @@
 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
-| E1 | Versioned save with safe defaults | `[x]` | `GAME_SAVE_VERSION = 5`; `normalizeGameSave` |
-| E2 | Old saves migrate without data loss | `[x]` | `assessmentStorage.test.ts` (v4→v5), `worldEffects.test.ts` |
+| E1 | Versioned save with safe defaults | `[x]` | `GAME_SAVE_VERSION = 6`; `normalizeGameSave` |
+| E2 | Old saves migrate without data loss | `[x]` | `assessmentStorage.test.ts` (v4→v5), `worldEffects.test.ts`, `campaignExpansion.test.ts` (v5→v6 indicators/story/no-skip reconciliation) |
 | E3 | Corrupt/absent LocalStorage handled | `[x]` | `loadGameSave` returns null; tests cover corrupt JSON |
 | E4 | Autosave on domain mutation | `[x]` | `autosave` in store; "Tersimpan" timestamps in UI |
 
@@ -68,7 +68,7 @@
 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
-| F1 | Unit tests pass | `[x]` | 20 files, 133 tests |
+| F1 | Unit tests pass | `[x]` | 22 files, 149 tests (5 December 2026) |
 | F2 | Integration tests pass | `[x]` | `navigation`, `educationFlow`, `journalInput`, `decisionPanel`, `gameCanvas` |
 | F3 | Lint clean | `[x]` | `npm run lint` (0 errors, 0 warnings) |
 | F4 | Typecheck clean | `[x]` | `npm run typecheck` |
@@ -88,3 +88,15 @@
 | G4 | `.docs/PHASE_COMPLETION_MATRIX.md` | `[x]` | This session |
 | G5 | `.docs/playtesting/` docs + evidence | `[x]` | `PLAYTEST_PLAN.md`, `PLAYTEST_REPORT.md`, `evidence/` |
 | G6 | README reflects current state | `[x]` | Root `README.md` updated |
+
+## H. Six-mission campaign expansion
+
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| H1 | Exactly six linear missions and six districts | `[x]` | `MISSION_DEFINITIONS`; World Map browser lock states; registry tests |
+| H2 | Education, Green, Waste playable with objectives/decisions/mini-game/reward | `[x]` | District builders, `miniGameDefinitions`, completion tests; browser scene checks. Human full-campaign play remains F8/F9. |
+| H3 | Six deterministic city indicators | `[x]` | `CityIndicators`, normalization, decision tests |
+| H4 | Locked missions rejected through navigation/store paths | `[x]` | `screenAccess.ts`, app store guards, `screenAccess.test.ts`, browser store check |
+| H5 | Story flags/events and three deterministic endings | `[x]` | `story.ts`, `endings.ts`, `ending.ts`; ending tests |
+| H6 | Final City Report after terminal mission | `[x]` | `CityReportScreen`; browser flow M06 → report → finale → world map |
+| H7 | Legacy save migration and non-cascading progression repair | `[x]` | `gameSave.ts` v6, `reconcileProgression`, campaign/migration tests, browser save check |

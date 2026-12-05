@@ -1,5 +1,33 @@
 # Changelog
 
+## Campaign Expansion — 2026-12-05
+
+Rantai kampanye diperluas dari 3 misi / 5 distrik menjadi **6 misi / 6 distrik** yang strictly linear.
+
+### Added
+
+- Dua misi baru yang benar-benar playable: **03 Pelajaran Air Bersih** (distrik Pendidikan) dan **04 Rawat yang Hijau** (distrik Hijau), masing-masing dengan art distrik, hotspot, mini-game, keputusan, dan konsekuensi kota (`src/game/art/educationDistrict.ts`, `greenDistrict.ts`).
+- Indikator kota kini **enam nilai bernama**: `waterQuality`, `wasteManagement`, `environmentalAwareness`, `biodiversity`, `energyEfficiency`, `circularEconomy` (`src/domain/types.ts`, `src/domain/invariants.ts`).
+- **Story layer** (`src/data/story.ts`): enam bab, story flag dari keputusan, event naratif, label flag satu sumber.
+- **Ending** (`src/data/endings.ts`, `src/engine/ending.ts`): Sustainable / Balanced / Recovering, dievaluasi deterministik dari rata-rata indikator, jumlah indikator kuat, dan jumlah misi selesai.
+- **Laporan Akhir Kota** (`CityReportScreen`): enam indikator + delta kampanye, keputusan yang diambil, story flag, perjalanan per bab, dan ending; menjadi tahap baru antara Mission 06 selesai dan Finale.
+- **Kebijakan akses** (`src/app/screenAccess.ts`): misi terkunci ditolak di `navigate()` dan `selectMission()`, bukan hanya disembunyikan; post-test ikut digerbang.
+- Tes: evaluasi ending, migrasi save v5→v6, perbaikan `reconcileProgression` tanpa cascade, kontrak mini-game/story bab baru, dan kebijakan akses layar.
+
+### Changed
+
+- `power-the-future` mempertahankan ID historisnya tetapi pindah ke posisi **05**, jadi save lama yang menyelesaikannya tidak kehilangan progres energi.
+- Bab 03 (Pendidikan) dan 04 (Hijau) tidak lagi hanya hub informasi; keduanya misi bertujuan, keputusan, dan mini-game.
+
+### Fixed
+
+- **Progression cascade** (Critical): `reconcileProgression` hanya membuka satu bab pertama setelah prefix selesai; save legacy (M01/M02 + finale energi lama) kini membuka **hanya** Pendidikan (03), tidak melompat ke 04/05/06.
+
+### Verification
+
+- `npm run lint` pass · `npm run typecheck` pass · `npm test` pass: 22 test files, 149 tests · `npm run build` pass.
+- Browser QA: Peta Dunia 6 distrik dengan status kunci benar; penolakan misi terkunci; dunia Pendidikan/Hijau/Sampah memuat; alur Mission 06 → Laporan Akhir Kota → Finale → Peta Dunia.
+
 ## Phase 5 + Phase 6 — 2026-11-30
 
 ### Added

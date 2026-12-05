@@ -1,5 +1,7 @@
 # ECOQUEST — Product Foundation Review
 
+> **Historical note (5 December 2026):** This review describes the pre-expansion baseline. The shipped campaign now has six missions and six districts. Current status is recorded in `PHASE_PROGRESS.md`, `ACCEPTANCE_MATRIX.md`, and `MISSION_SYSTEM.md`.
+
 Tanggal review: 29 November 2026
 
 ## Sumber yang dibaca

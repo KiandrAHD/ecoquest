@@ -16,8 +16,8 @@ Memeriksa apakah pelajar memahami alur `Temukan → Pelajari → Putuskan → Al
 1. Jelaskan bahwa ini uji produk, bukan ujian sekolah.
 2. Jalankan pre-test.
 3. Minta peserta bermain tanpa bantuan teknis; catat titik kebingungan.
-4. Amati Mission 01–03 bila waktu cukup.
-5. Jalankan post-test bila tiga misi selesai.
+4. Amati Mission 01–06 bila waktu cukup; prioritaskan juga bab baru 03 Pendidikan, 04 Hijau, dan 06 Sampah.
+5. Jalankan post-test hanya bila keenam misi selesai; sebelum itu arahkan peserta ke Laporan Akhir Kota/Peta Dunia setelah Misi 06.
 6. Tanyakan konsep yang dipahami, langkah yang membingungkan, dan minat bermain ulang.
 7. Catat waktu, misi selesai, skor, dan bug memakai kode anonim.
 

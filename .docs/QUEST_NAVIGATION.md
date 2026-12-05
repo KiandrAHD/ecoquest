@@ -39,6 +39,6 @@ The HUD shows the active objective title and tells the player to follow the gold
 - `tests/unit/navigation.test.ts` — objective priority/order and A* behavior.
 - `tests/unit/questRoute.test.ts` — route to active objective, blocked hotspot tile → adjacent goal, unreachable route, missing hotspot, no active objective, stable signature, waypoint simplification.
 
-## Known mismatch
+## World-map status source
 
-`WorldMap.tsx` still reads static statuses from `src/data/districts.ts`; mission selection reads domain progression. Map status is not yet progression-derived.
+`WorldMap.tsx` derives all six district statuses from authoritative domain progression through `getDistrictStatusMap(progression)` and pushes that derived state to Phaser. District catalogue data in `src/data/districts.ts` supplies presentation metadata and mission links, not lifecycle status.

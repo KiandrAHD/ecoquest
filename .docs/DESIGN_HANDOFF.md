@@ -30,8 +30,8 @@ Dokumen ini berisi screen inventory, komponen, design token, dan perilaku protot
 | `landing` | Landing Page | Memperkenalkan ECOQUEST dan CTA utama | Implementasi penuh |
 | `menu` | Main Menu | Entry point sesi permainan | Implementasi penuh |
 | `how-to-play` | Cara Bermain | Onboarding singkat | Implementasi penuh |
-| `world-map` | Peta Nusantara Valley | Menampilkan 5 distrik dan status misi | Implementasi penuh |
-| `mission-select` | Pilihan Misi | Preview 3 misi inti | Implementasi penuh |
+| `world-map` | Peta Nusantara Valley | Menampilkan 6 distrik dan status misi | Implementasi penuh |
+| `mission-select` | Pilihan Misi | Preview 6 misi kampanye berurutan | Implementasi penuh |
 | `game-prototype` | Mission 01 — Selamatkan Sungai | River District playable 2.5D Phaser dengan kontrol keyboard/touch | Implementasi Phase A; flow misi lanjut belum termasuk |
 | `learning-panel` | Panel Belajar | Panel React dari hotspot Phaser, pause/resume dan progress retained | Implementasi penuh untuk eksplorasi |
 | `dialogue` | Dialog Warga | Panel React untuk Bu Sari dan posko komunitas | Implementasi penuh untuk eksplorasi |

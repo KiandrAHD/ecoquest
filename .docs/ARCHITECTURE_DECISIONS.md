@@ -1,5 +1,7 @@
 # ECOQUEST — Architecture Decisions
 
+> **Historical decisions:** AD-12 and section 1b record the pre-campaign four-indicator baseline. Current runtime uses six named indicators and save schema v6; see AD-30 below and `PERSISTENCE.md`.
+
 Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan selama implementasi. Dokumen produk di `.ECOQUEST_Project_Documentation/` tetap menjadi sumber kebenaran produk.
 
 ## Gameplay UI Refinement — Fullscreen Stage
@@ -38,6 +40,13 @@ Dokumen ini mencatat keputusan teknis, asumsi, dan perbedaan yang ditemukan sela
 | AD-21 | Geography murni shared module dikonsumsi Phaser map dan static landing SVG | Disetujui refinement | Landing tidak boot Phaser, tetapi river, roads, district anchors, dan island proportions tetap konsisten. |
 | AD-22 | World-map initial framing memakai content bounds, bukan full atmosphere bounds | Disetujui refinement | Island mengisi viewport tanpa memotong landmark; zoom/pan tetap clamped. |
 | AD-23 | Gameplay viewport memakai responsive 75vh desktop, touch controls, dan Fullscreen API fallback | Disetujui refinement | Play area lebih besar tanpa mengubah Phaser stack atau lifecycle tunggal. |
+
+## AD-30 — Campaign expansion baseline (5 December 2026)
+
+- **Decision:** Current campaign has exactly six linear missions: River → Market → Education → Green → Energy → Waste. `power-the-future` keeps its historical ID and occupies Mission 05.
+- **Decision:** Current canonical city state has six indicators: `waterQuality`, `wasteManagement`, `environmentalAwareness`, `biodiversity`, `energyEfficiency`, `circularEconomy`.
+- **Decision:** Save schema is v6. Legacy four-indicator saves use explicit mapping; progression repair opens only the first missing chapter and never cascades.
+- **Decision:** Story flags and ending evaluation remain deterministic domain data. Terminal Mission 06 transitions to a read-only Final City Report, then Finale/Post-Test.
 
 ## 1b. Phase 2 — Core Game Foundation
 
