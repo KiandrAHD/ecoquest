@@ -15,5 +15,6 @@ export const APP_META = {
   storageKeys: {
     settings: "ecoquest.settings.v1",
     progress: "ecoquest.progress.v1",
+    save: "ecoquest.save.v1",
   },
 } as const;

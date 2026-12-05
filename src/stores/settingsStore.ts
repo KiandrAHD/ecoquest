@@ -24,6 +24,12 @@ export interface SettingsStoreState extends SettingsState {
   update: (partial: Partial<SettingsState>) => void;
   /** Restore every default and remove the stored payload (progress untouched). */
   reset: () => void;
+  /**
+   * Erase stored preferences entirely and fall back to defaults in memory
+   * WITHOUT writing them back. Used by "delete all local data" so the device
+   * returns to a true first-run state.
+   */
+  eraseAll: () => void;
 }
 
 function prefersReducedMotion(): boolean {
@@ -49,21 +55,26 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
 
   update: (partial) => {
     set(partial);
-    const { update: _update, reset: _reset, ...values } = get();
+    const { update: _update, reset: _reset, eraseAll: _eraseAll, ...values } = get();
     saveSettings(values);
   },
 
   reset: () => {
     clearSettings();
     set({ ...DEFAULT_SETTINGS });
-    const { update: _update, reset: _reset, ...values } = get();
+    const { update: _update, reset: _reset, eraseAll: _eraseAll, ...values } = get();
     saveSettings(values);
+  },
+
+  eraseAll: () => {
+    clearSettings();
+    set({ ...DEFAULT_SETTINGS });
   },
 }));
 
 /** Reads the current preferences without subscribing (for non-React callers). */
 export function getSettings(): SettingsState {
-  const { update: _update, reset: _reset, ...values } = useSettingsStore.getState();
+  const { update: _update, reset: _reset, eraseAll: _eraseAll, ...values } = useSettingsStore.getState();
   return values;
 }
 
@@ -75,7 +86,7 @@ export function getSettings(): SettingsState {
 export function useSettings(): SettingsState {
   return useSettingsStore(
     useShallow((state) => {
-      const { update: _update, reset: _reset, ...values } = state;
+      const { update: _update, reset: _reset, eraseAll: _eraseAll, ...values } = state;
       return values;
     }),
   );

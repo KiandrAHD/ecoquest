@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, Ref } from "react";
 
 interface SecondaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "ghost" | "outline";
+  variant?: "ghost" | "outline" | "danger";
   size?: "md" | "lg" | "sm";
   ref?: Ref<HTMLButtonElement>;
 }
@@ -26,7 +26,9 @@ export function SecondaryButton({
   const styles =
     variant === "ghost"
       ? "bg-transparent text-forest hover:bg-mint active:translate-y-[1px]"
-      : "border border-border bg-paper text-ink hover:border-forest/40 hover:bg-mint active:translate-y-[1px]";
+      : variant === "danger"
+        ? "border border-red-800/40 bg-paper text-red-800 hover:border-red-800 hover:bg-red-50 active:translate-y-[1px]"
+        : "border border-border bg-paper text-ink hover:border-forest/40 hover:bg-mint active:translate-y-[1px]";
 
   return (
     <button ref={ref} className={`${base} ${styles} ${className}`} disabled={disabled} {...props}>

@@ -72,6 +72,10 @@ export function AboutSettings() {
           <dd className="text-ink">
             <code className="font-mono text-xs">{APP_META.storageKeys.settings}</code> · tersimpan otomatis
           </dd>
+          <dt className="font-bold text-muted">Progres misi</dt>
+          <dd className="text-ink">
+            <code className="font-mono text-xs">{APP_META.storageKeys.save}</code> · tersimpan otomatis
+          </dd>
           <dt className="font-bold text-muted">Jurnal penemuan</dt>
           <dd className="text-ink">
             <code className="font-mono text-xs">{APP_META.storageKeys.progress}</code> · {discoveries.length} penemuan

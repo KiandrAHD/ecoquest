@@ -17,6 +17,8 @@ import {
   saveProgress,
   type ProgressSnapshot,
 } from "@/services/storage/progressStorage";
+import { clearAllLocalData } from "@/services/storage/clearAllData";
+import { useSettingsStore } from "@/stores/settingsStore";
 
 /** Metadata emitted by Phaser when the player inspects a world object. */
 export interface VisitMeta {
@@ -109,6 +111,12 @@ export interface AppState {
   hydrateProgress: () => void;
   /** Deletes persisted exploration progress and clears in-memory state. */
   resetProgress: () => void;
+  /**
+   * Deletes ALL local data (game save, exploration journal, and settings),
+   * resets every store to its fresh state, and returns to the main menu.
+   * The game can then be replayed from the very beginning.
+   */
+  eraseAllLocalData: () => void;
   resetSession: () => void;
 }
 
@@ -277,6 +285,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   resetProgress: () => {
     clearProgress();
     set({ visitedObjects: {}, discoveries: [], objectiveTotal: 0, interactTarget: null, learningObjectId: null, dialogueObjectId: null, navigationTarget: null, lastSavedAt: null });
+  },
+
+  eraseAllLocalData: () => {
+    // Storage first, then in-memory resets. None of the resets below write
+    // back to storage (game reset only clears, settings erase does not save),
+    // so the device is left with no ECOQUEST payload at all.
+    clearAllLocalData();
+    useGameStore.getState().resetProgress();
+    useSettingsStore.getState().eraseAll();
+    set({ ...initialState, screen: "menu" });
   },
 
   resetSession: () => set({ ...initialState }),

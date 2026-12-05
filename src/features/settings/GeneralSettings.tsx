@@ -5,6 +5,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toggle } from "@/components/ui/Toggle";
 import { LANGUAGES, type LanguageId } from "@/data/settings";
 import { SETTINGS_STORAGE_KEY } from "@/services/storage/settingsStorage";
+import { useAppStore } from "@/stores/appStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { SettingsDivider, SettingsSection } from "@/features/settings/SettingsSection";
 
@@ -21,7 +22,9 @@ export function GeneralSettings() {
   const confirmBeforeExit = useSettingsStore((state) => state.confirmBeforeExit);
   const update = useSettingsStore((state) => state.update);
   const reset = useSettingsStore((state) => state.reset);
+  const eraseAllLocalData = useAppStore((state) => state.eraseAllLocalData);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [confirmingErase, setConfirmingErase] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -64,6 +67,24 @@ export function GeneralSettings() {
         </div>
       </SettingsSection>
 
+      <SettingsSection
+        title="Zona berbahaya"
+        description="Mulai ulang permainan dari titik nol. Semua data lokal di perangkat ini akan dihapus."
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div>
+            <p className="font-body text-sm font-bold text-ink">Hapus semua data lokal</p>
+            <p className="mt-0.5 font-body text-xs text-muted">
+              Menghapus progres misi, keputusan, skor, jurnal penemuan, dan pengaturan. Permainan dimulai
+              kembali dari awal; tindakan ini tidak dapat dibatalkan.
+            </p>
+          </div>
+          <SecondaryButton variant="danger" size="sm" onClick={() => setConfirmingErase(true)}>
+            Hapus semua data
+          </SecondaryButton>
+        </div>
+      </SettingsSection>
+
       <p className="font-body text-xs leading-relaxed text-muted">
         Preferensi disimpan otomatis di perangkat ini melalui kunci{" "}
         <code className="rounded bg-cream px-1 py-0.5 font-mono text-[0.8em] text-ink">{SETTINGS_STORAGE_KEY}</code>.
@@ -81,6 +102,20 @@ export function GeneralSettings() {
           setConfirmingReset(false);
         }}
         onCancel={() => setConfirmingReset(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmingErase}
+        title="Hapus semua data lokal?"
+        body="Progres misi, keputusan kota, skor mini-game, jurnal penemuan, dan pengaturan akan dihapus dari perangkat ini. Permainan akan dimulai kembali dari awal."
+        warning="Tindakan ini tidak dapat dibatalkan."
+        confirmLabel="Ya, hapus semua data"
+        tone="danger"
+        onConfirm={() => {
+          setConfirmingErase(false);
+          eraseAllLocalData();
+        }}
+        onCancel={() => setConfirmingErase(false)}
       />
     </div>
   );
