@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { getStoryRegionMap, type StoryBlock, type StoryRegionMap } from "@/data/story-mode/regionMaps";
+import { getStoryRegionMap, type StoryRegionMap } from "@/data/story-mode/regionMaps";
+import { getStoryCharacter } from "@/data/story-mode/characterDefinitions";
 import { getActiveStoryRegion, setActiveStoryRegion } from "@/game/config/storyRegionRegistry";
 import { SCENE_KEYS } from "@/game/config/sceneKeys";
 import { gameBridge } from "@/game/bridge/eventBridge";
@@ -14,6 +15,13 @@ import {
   normalizeMoveInput,
   type StoryBox,
 } from "./storyGeometry";
+import {
+  ensureAmbientTexture,
+  ensureLeafTexture,
+  ensureStoryTextures,
+  type StoryTextureKeys,
+} from "./storyTextures";
+import { createActor, lookForCharacter, type StoryActor } from "./storyCharacterRenderer";
 
 const SPEED = 190;
 /** Foot collision box half-extents (world pixels). */
@@ -31,15 +39,30 @@ interface StorySceneData {
   spawn?: { x: number; y: number; facing: Facing };
 }
 
+/** Nearest cardinal direction for sprite art (diagonal input maps to the dominant axis). */
+function cardinalFacing(facing: Facing): Facing {
+  return facing;
+}
+
 /**
- * Isolated orthogonal Story Mode world. Geometry is deliberately code-drawn
- * placeholder art (not Mission Mode isometric art). Collision, input, scene
- * cleanup, and bridge events stay inside the Story runtime.
+ * Isolated orthogonal 2.5D Story Mode world.
+ *
+ * Art direction: cohesive stylized top-down 2.5D — textured ground, flowing
+ * water, layered foliage with canopy overlays and drop shadows, buildings, and
+ * animated characters with idle/walk cycles. All art is generated once into the
+ * Phaser texture cache (no external asset pipeline, no per-frame object churn)
+ * and is documented placeholder art (see `VISUAL_REDESIGN_REPORT.md`).
+ *
+ * Collision, input, scene cleanup and bridge events stay inside the Story
+ * runtime; Mission Mode is never touched. Visual geometry is intentionally
+ * separate from collision geometry: a tree's canopy is tall but its footprint
+ * (and the blocker box) is the base tile only.
  */
 export class StoryWorldScene extends Phaser.Scene {
   private map!: StoryRegionMap;
   private player!: Phaser.GameObjects.Container;
-  private playerArt!: Phaser.GameObjects.Graphics;
+  private playerActor!: StoryActor;
+  private npcActors: StoryActor[] = [];
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> | null = null;
   private touch = { x: 0, y: 0 };
@@ -57,6 +80,9 @@ export class StoryWorldScene extends Phaser.Scene {
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private pauseBackground: Phaser.GameObjects.Rectangle | null = null;
   private pauseLabel: Phaser.GameObjects.Text | null = null;
+  private ambientOverlay: Phaser.GameObjects.Image | null = null;
+  private waterTiles: Phaser.GameObjects.TileSprite[] = [];
+  private reducedMotion = false;
   private spawnOverride: { x: number; y: number; facing: Facing } | null = null;
   private restarting = false;
 
@@ -74,19 +100,31 @@ export class StoryWorldScene extends Phaser.Scene {
     this.seenZones.clear();
     this.seenExits.clear();
     this.blockers = [];
+    this.npcActors = [];
+    this.waterTiles = [];
     this.paused = false;
     this.dialogueOpen = false;
     this.interacting = false;
     this.restarting = false;
     this.targetId = null;
     this.target = null;
+    this.reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const active = getActiveStoryRegion();
     this.map = getStoryRegionMap(active.regionId) ?? (getStoryRegionMap("greenhaven-village") as StoryRegionMap);
 
-    this.drawMap();
+    const keys = ensureStoryTextures(this, this.map.palette);
+    this.drawGround(keys);
+    this.drawWater(keys);
+    this.drawBlockers(keys);
+    this.renderInteractables();
+    this.renderExits();
     this.createPlayer();
     this.createPrompt();
+    this.createAtmosphere(keys);
     this.createInput();
     this.bindBridge();
     this.setupCamera();
@@ -105,86 +143,170 @@ export class StoryWorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanupRun());
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
+    this.animate(delta);
     if (this.paused || this.restarting || this.dialogueOpen) return;
     this.move(delta);
     this.updateTarget();
     this.updateZones();
     this.updateExits();
+    for (const actor of this.npcActors) actor.update(time, delta);
+    this.playerActor.update(time, delta);
   }
 
   // --- world rendering ------------------------------------------------------
 
-  private drawMap(): void {
+  private drawGround(keys: StoryTextureKeys): void {
     const { tileSize, cols, rows, palette } = this.map;
-    const ground = this.add.graphics().setDepth(-1000);
-    ground.fillStyle(palette.ground, 1).fillRect(0, 0, cols * tileSize, rows * tileSize);
-    for (let y = 0; y < rows; y += 1) {
-      for (let x = 0; x < cols; x += 1) {
-        if ((x + y) % 5 !== 0) continue;
-        ground
-          .fillStyle(palette.groundAlt, 0.18)
-          .fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
-      }
-    }
-    ground
-      .fillStyle(palette.path, 0.65)
-      .fillRect(0, Math.floor(rows / 2) * tileSize - tileSize, cols * tileSize, tileSize * 2);
+    const width = cols * tileSize;
+    const height = rows * tileSize;
+    this.add
+      .tileSprite(0, 0, width, height, keys.grass[0])
+      .setOrigin(0, 0)
+      .setDepth(-1000);
+    // A second variant at low alpha breaks up the tiling without extra objects.
+    this.add
+      .tileSprite(0, 0, width, height, keys.grass[1])
+      .setOrigin(0, 0)
+      .setAlpha(0.35)
+      .setDepth(-999);
 
-    for (const water of this.map.water) this.drawBlock(ground, water, palette.water);
-    for (const block of this.map.blockers) {
-      const color =
-        block.kind === "tree" ? 0x4f8f5a : block.kind === "building" ? palette.wall : 0x69645c;
-      this.drawBlock(ground, block, color);
-      this.blockers.push({
-        x: block.x * tileSize,
-        y: block.y * tileSize,
-        w: block.w * tileSize,
-        h: block.h * tileSize,
-      });
-    }
+    // Central dirt path band connecting the village edges.
+    const bandHeight = tileSize * 2;
+    const bandY = Math.floor(rows / 2) * tileSize - tileSize;
+    this.add
+      .tileSprite(0, bandY, width, bandHeight, keys.path[0])
+      .setOrigin(0, 0)
+      .setAlpha(0.95)
+      .setDepth(-995);
 
-    this.renderInteractables();
-    this.renderExits();
-    this.renderAmbientLabel();
+    // Subtle regional tint so each region reads differently.
+    this.add
+      .rectangle(0, 0, width, height, palette.groundAlt, 0.06)
+      .setOrigin(0, 0)
+      .setDepth(-994);
   }
 
-  private drawBlock(g: Phaser.GameObjects.Graphics, block: StoryBlock, color: number): void {
+  private drawWater(keys: StoryTextureKeys): void {
     const s = this.map.tileSize;
-    const x = block.x * s;
-    const y = block.y * s;
-    g.fillStyle(color, block.kind === "water" ? 0.88 : 1).fillRoundedRect(
-      x + 2,
-      y + 2,
-      block.w * s - 4,
-      block.h * s - 4,
-      block.kind === "tree" ? 16 : 5,
-    );
-    if (block.kind === "water") {
-      g.lineStyle(2, 0xe5fbff, 0.6).lineBetween(x + 7, y + s / 2, x + block.w * s - 7, y + s / 2);
+    for (const block of this.map.water) {
+      const tile = this.add
+        .tileSprite(block.x * s, block.y * s, block.w * s, block.h * s, keys.water[0])
+        .setOrigin(0, 0)
+        .setDepth(-990);
+      // Soft shoreline where the water meets the ground.
+      this.add
+        .rectangle(block.x * s, block.y * s, block.w * s, 6, 0xf4eccf, 0.5)
+        .setOrigin(0, 0)
+        .setDepth(-989);
+      this.waterTiles.push(tile);
+    }
+  }
+
+  private drawBlockers(keys: StoryTextureKeys): void {
+    const s = this.map.tileSize;
+    const trees: Phaser.GameObjects.Image[] = [];
+    for (const block of this.map.blockers) {
+      const x = block.x * s;
+      const y = block.y * s;
+      const w = block.w * s;
+      const h = block.h * s;
+
+      // Collision geometry is always the block's base rectangle.
+      this.blockers.push({ x, y, w, h });
+
+      if (block.kind === "tree") {
+        const variant = (block.x + block.y) % keys.tree.length;
+        const tree = this.add
+          .image(x + w / 2, y + h, keys.tree[variant])
+          .setOrigin(0.5, 1)
+          .setDepth(depthFor(y + h));
+        trees.push(tree);
+      } else if (block.kind === "building") {
+        const variant = (block.x * 3 + block.y) % keys.house.length;
+        this.add
+          .image(x + w / 2, y + h, keys.house[variant])
+          .setOrigin(0.5, 1)
+          .setDepth(depthFor(y + h));
+      } else if (block.kind === "rock") {
+        this.add
+          .image(x + w / 2, y + h, keys.rock)
+          .setOrigin(0.5, 1)
+          .setDepth(depthFor(y + h));
+      } else {
+        // wall (map border): reads as a leafy hedge.
+        const hedge = this.add.graphics().setDepth(-996);
+        hedge.fillStyle(this.map.palette.accent, 0.85).fillRoundedRect(x, y, w, h, 6);
+        hedge.fillStyle(0x1f5233, 0.4).fillRect(x, y + h - Math.min(6, h), w, Math.min(6, h));
+      }
+    }
+
+    if (!this.reducedMotion) {
+      trees.forEach((tree, index) => {
+        this.tweens.add({
+          targets: tree,
+          angle: { from: -1.4, to: 1.4 },
+          duration: 2200 + (index % 4) * 260,
+          yoyo: true,
+          repeat: -1,
+          ease: "Sine.easeInOut",
+        });
+      });
     }
   }
 
   private renderInteractables(): void {
+    const playerAccent = getStoryCharacter("player")?.accent ?? "#3f7a52";
     for (const item of this.map.interactables) {
-      const color = item.kind === "npc" ? 0xe0a33e : item.kind === "collect" ? 0x9a70c7 : 0x4f8fb0;
-      const icon = this.add
-        .circle(item.x, item.y - 10, item.kind === "npc" ? 16 : 12, color)
-        .setDepth(depthFor(item.y));
+      if (item.kind === "npc") {
+        const accent = item.characterId ? getStoryCharacter(item.characterId)?.accent ?? playerAccent : playerAccent;
+        const actor = createActor(this, item.x, item.y, lookForCharacter(item.id, accent), "down");
+        this.npcActors.push(actor);
+        this.bindInteractHit(actor.container, item, true);
+      } else {
+        const marker = this.add.graphics();
+        const color = item.kind === "collect" ? 0x9a70c7 : 0x4f8fb0;
+        marker.fillStyle(color, 1).fillRoundedRect(-11, -30, 22, 22, 6);
+        marker.fillStyle(0xfffffb, 0.9).fillRoundedRect(-7, -26, 14, 14, 4);
+        marker.fillStyle(color, 1).fillTriangle(-4, -12, 4, -12, 0, -4);
+        const container = this.add.container(item.x, item.y, [marker]).setDepth(depthFor(item.y));
+        if (!this.reducedMotion) {
+          this.tweens.add({
+            targets: container,
+            y: item.y - 6,
+            duration: 1100,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut",
+          });
+        }
+        this.bindInteractHit(container, item, false);
+      }
+
       this.add
-        .text(item.x, item.y - 38, item.label, {
+        .text(item.x, item.y - 46, item.label, {
           fontFamily: "Nunito, sans-serif",
           fontSize: "12px",
           color: "#20302b",
           backgroundColor: "#fffff0",
-          padding: { x: 4, y: 2 },
+          padding: { x: 5, y: 3 },
         })
         .setOrigin(0.5)
         .setDepth(depthFor(item.y) + 0.5);
-      icon
-        .setInteractive({ useHandCursor: true })
-        .on("pointerup", () => this.interact(item));
     }
+  }
+
+  private bindInteractHit(
+    target: Phaser.GameObjects.Container,
+    item: Interactable,
+    isNpc: boolean,
+  ): void {
+    const radius = isNpc ? 20 : 16;
+    const hit = this.add
+      .circle(0, isNpc ? -14 : -18, radius, 0xffffff, 0.001)
+      .setInteractive({ useHandCursor: true })
+      .on("pointerup", () => this.interact(item));
+    target.add(hit);
   }
 
   private renderExits(): void {
@@ -192,9 +314,11 @@ export class StoryWorldScene extends Phaser.Scene {
       const marker = this.add
         .circle(exit.x, exit.y, 22, this.map.palette.accent, 0.45)
         .setDepth(depthFor(exit.y));
-      this.tweens.add({ targets: marker, alpha: 0.85, duration: 800, yoyo: true, repeat: -1 });
+      if (!this.reducedMotion) {
+        this.tweens.add({ targets: marker, alpha: 0.85, duration: 800, yoyo: true, repeat: -1 });
+      }
       this.add
-        .text(exit.x, exit.y - 34, exit.label, {
+        .text(exit.x, exit.y - 40, exit.label, {
           fontFamily: "Nunito, sans-serif",
           fontSize: "12px",
           color: "#20302b",
@@ -206,17 +330,44 @@ export class StoryWorldScene extends Phaser.Scene {
     }
   }
 
-  private renderAmbientLabel(): void {
-    this.add
-      .text(16, 14, `${this.map.ambient} · Placeholder art`, {
-        fontFamily: "Nunito, sans-serif",
-        fontSize: "13px",
-        color: "#20302b",
-        backgroundColor: "#fffff0",
-        padding: { x: 8, y: 5 },
-      })
+  private createAtmosphere(_keys: StoryTextureKeys): void {
+    const camera = this.cameras.main;
+    this.ambientOverlay = this.add
+      .image(camera.width / 2, camera.height / 2, ensureAmbientTexture(this))
       .setScrollFactor(0)
-      .setDepth(2000);
+      .setDepth(2050)
+      .setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.layoutAmbient(camera.width, camera.height);
+
+    if (this.reducedMotion) return;
+
+    const mapWidth = this.map.cols * this.map.tileSize;
+    const emitter = this.add.particles(0, 0, ensureLeafTexture(this, this.map.palette), {
+      x: { min: 0, max: mapWidth },
+      y: -20,
+      lifespan: 9000,
+      speedY: { min: 18, max: 40 },
+      speedX: { min: -22, max: 22 },
+      scale: { min: 0.5, max: 1 },
+      alpha: { start: 0.9, end: 0 },
+      rotate: { min: 0, max: 360 },
+      frequency: 900,
+      quantity: 1,
+    });
+    emitter.setDepth(2020);
+  }
+
+  private layoutAmbient(width: number, height: number): void {
+    this.ambientOverlay?.setPosition(width / 2, height / 2);
+    this.ambientOverlay?.setDisplaySize(width, height);
+  }
+
+  private animate(delta: number): void {
+    if (this.reducedMotion) return;
+    for (const tile of this.waterTiles) {
+      tile.tilePositionX += delta * 0.02;
+      tile.tilePositionY -= delta * 0.006;
+    }
   }
 
   // --- player ---------------------------------------------------------------
@@ -239,9 +390,9 @@ export class StoryWorldScene extends Phaser.Scene {
   private createPlayer(): void {
     const spawn = this.resolveSpawn();
     this.facing = spawn.facing;
-    this.playerArt = this.add.graphics();
-    this.player = this.add.container(spawn.x, spawn.y, [this.playerArt]).setDepth(depthFor(spawn.y));
-    this.drawPlayer();
+    const accent = getStoryCharacter("player")?.accent ?? "#3f7a52";
+    this.playerActor = createActor(this, spawn.x, spawn.y, lookForCharacter("player", accent), spawn.facing);
+    this.player = this.playerActor.container;
   }
 
   private resolveSpawn(): { x: number; y: number; facing: Facing } {
@@ -256,8 +407,6 @@ export class StoryWorldScene extends Phaser.Scene {
       facing: this.map.spawn.facing,
     });
 
-    // A stale checkpoint saved inside new collision geometry must never trap
-    // the player. Fall back to the authored spawn, then scan for a free tile.
     for (const candidate of candidates) {
       if (this.isFree(candidate.x, candidate.y)) return candidate;
     }
@@ -279,17 +428,6 @@ export class StoryWorldScene extends Phaser.Scene {
       this.map.rows * this.map.tileSize,
       this.blockers,
     );
-  }
-
-  private drawPlayer(): void {
-    const g = this.playerArt;
-    g.clear();
-    g.fillStyle(0x223f65).fillCircle(0, -10, 11);
-    g.fillStyle(0xf0bb8d).fillCircle(0, -23, 8);
-    g.fillStyle(0x2d6c4a).fillRect(-9, -2, 18, 13);
-    g.fillStyle(0x20302b).fillRect(-9, 11, 7, 9).fillRect(2, 11, 7, 9);
-    const eye = this.facing === "left" ? -3 : this.facing === "right" ? 3 : 0;
-    g.fillStyle(0x20302b).fillCircle(eye, -24, 1.5);
   }
 
   // --- input ----------------------------------------------------------------
@@ -326,6 +464,7 @@ export class StoryWorldScene extends Phaser.Scene {
   private applyViewportMetrics(width = this.scale.width, height = this.scale.height): void {
     this.cameras.main.setZoom(cameraZoomFor(width, height));
     this.layoutPauseLayer(width, height);
+    this.layoutAmbient(width, height);
   }
 
   // --- simulation -----------------------------------------------------------
@@ -344,8 +483,15 @@ export class StoryWorldScene extends Phaser.Scene {
     );
 
     if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) this.interact(this.target);
-    if (move.facing) this.facing = move.facing;
-    if (move.x === 0 && move.y === 0) return;
+    if (move.facing) {
+      this.facing = move.facing;
+      this.playerActor.setFacing(cardinalFacing(move.facing));
+    }
+    if (move.x === 0 && move.y === 0) {
+      this.playerActor.setMoving(false);
+      return;
+    }
+    this.playerActor.setMoving(true);
 
     const step = (Math.min(delta, MAX_FRAME_STEP_MS) / 1000) * SPEED;
     const mapWidth = this.map.cols * this.map.tileSize;
@@ -359,7 +505,6 @@ export class StoryWorldScene extends Phaser.Scene {
       this.player.y += move.y * step;
     }
     this.player.setDepth(depthFor(this.player.y));
-    this.drawPlayer();
   }
 
   private updateTarget(): void {
@@ -406,8 +551,6 @@ export class StoryWorldScene extends Phaser.Scene {
       collectibleId: item.collectibleId,
     };
     gameBridge.emit(GAME_EVENTS.STORY_INTERACTION_REQUESTED, payload);
-    // Short lock only prevents duplicate same-frame interactions; the dialogue
-    // layer owns the real "conversation open" lock.
     this.time.delayedCall(180, () => {
       this.interacting = false;
     });
@@ -522,9 +665,12 @@ export class StoryWorldScene extends Phaser.Scene {
   private cleanupRun(): void {
     for (const fn of this.cleanup) fn();
     this.cleanup = [];
+    this.npcActors = [];
+    this.waterTiles = [];
     this.pauseLayer = null;
     this.pauseBackground = null;
     this.pauseLabel = null;
     this.prompt = null;
+    this.ambientOverlay = null;
   }
 }
