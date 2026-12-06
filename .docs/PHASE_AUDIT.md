@@ -69,6 +69,11 @@ Status: `[/]`
 
 Evidence: `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` on push and pull request, uploading `dist` as an artifact. Release docs: `.docs/RELEASE_CHECKLIST.md`, `.docs/RELEASE_NOTES.md`, `.docs/KNOWN_ISSUES.md`, `.docs/PRODUCTION_DEPLOYMENT.md`. No remote run observed, no deployment performed, no authorization granted.
 
+### Phase 8 — Accessibility, Onboarding and Mobile UX
+Status: `[/]`
+
+Deliverables implemented: main-menu "Cara Bermain" with an honest video fallback + recording spec, a persisted 7-step interactive tutorial driven by real bridge events, analog joystick + contextual interact button + HUD hint, tap-to-move on the existing A*, and clearer objective guidance. New persistence key `ecoquest.onboarding.v1` (schema v1, revision-gated) — campaign/settings/journal keys unchanged. Automated gate: 38 files / 273 tests pass, lint/typecheck/build pass. New tests: `tutorialFlow` (7), `tapToMove` (5), `mobileControls` (7), `phase8ResponsiveAccessibility` (10), `phase8HowToPlay` (6). Docs: `.docs/phase-8/*`. **Not verified:** production-browser walkthrough, real devices, screen readers, contrast/FPS, human playtest, and remote push of the last six commits (DNS failure). See `.docs/phase-8/PHASE_8_FINAL_REPORT.md`.
+
 ## Bug register
 
 | ID | Severity | Finding | Status | Evidence |
@@ -100,3 +105,12 @@ Evidence: `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, `npm run typ
 7. Phase 7 deployment and competition video remain unauthorized / out of scope.
 
 QA artefacts for these gaps: `.docs/qa/` and `.docs/playtesting/`.
+
+## Phase 8 additions to the gap list
+
+8. Push the Phase 8 commits `9a99f93`, `6c001af`, `eb885c5`, `83ad104`, `25b2d4e`, and the docs commit to `origin/main` once DNS resolves (`git push origin main`).
+9. Browser walkthrough of the interactive tutorial + tap-to-move on the production build.
+10. Real-device joystick/tap verification and measured mobile FPS.
+11. Screen-reader, 200% zoom, forced-colors, and axe/Lighthouse contrast checks for the new controls.
+12. Record the tutorial video per `.docs/phase-8/VIDEO_TUTORIAL_SPECIFICATION.md` (currently a spec, `TUTORIAL_VIDEO.available === false`).
+13. Execute `.docs/phase-8/USER_ACCEPTANCE_TEST.md` with a brand-new human player.

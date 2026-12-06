@@ -8,7 +8,7 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 
 - [x] TypeScript strict build passes: `npm run typecheck`.
 - [x] Lint passes: `npm run lint`.
-- [x] Automated tests pass: `npm run test` — 33 files / 238 tests.
+- [x] Automated tests pass: `npm run test` - 38 files / 273 tests.
 - [x] Production build passes: `npm run build`.- [x] No secrets or `.env` files added. `.gitignore` excludes environment files.
 - [x] Product docs under `.ECOQUEST_Project_Documentation/` remain read-only.
 
@@ -32,6 +32,8 @@ Legend: `[x] Verified` · `[/] Implemented, not fully verified` · `[ ] Pending`
 - [x] `viewport-fit=cover` enabled so safe-area insets apply on notched devices.
 - [/] Manual responsive checks at 360×640, 390×844, 768×1024, 1366×768, 1920×1080. Browser DOM overflow checks pass at 360/390/768 on six major non-game screens; full visual/touch matrix pending.
 - [/] Real touch-device checks (virtual controls, scrolling, fullscreen/safe areas) pending.
+- [x] Phase 8 onboarding + mobile controls implemented and automated-tested: menu Cara Bermain, honest video fallback, 7-step interactive tutorial, analog joystick + D-pad, contextual interact verb, HUD hint, tap-to-move. See `.docs/phase-8/PHASE_8_FINAL_REPORT.md`.
+- [/] Phase 8 browser/device/screen-reader verification and human UAT pending (`.docs/phase-8/USER_ACCEPTANCE_TEST.md`).
 - [/] Screen reader and contrast audit with NVDA/VoiceOver/TalkBack and contrast tool pending.
 
 ## Performance

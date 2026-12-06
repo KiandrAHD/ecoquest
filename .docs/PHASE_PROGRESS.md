@@ -4,6 +4,49 @@
 
 ---
 
+## Session — 6 December 2026 — Phase 8: Accessibility, onboarding & mobile UX
+
+**Branch:** `main` · **Gate:** lint pass · typecheck pass · test 273/273 (38 files) · build pass.
+
+### Commits
+
+| SHA | Message | Pushed |
+|---|---|---|
+| `c41ec0e` | `docs(phase-8): add initial UX and mobile audit` | yes |
+| `24bf42a` | `feat(onboarding): add how-to-play menu and video tutorial` | yes |
+| `9a99f93` | `feat(onboarding): add guided first-time interactive tutorial` | local only (DNS failure) |
+| `6c001af` | `feat(mobile): redesign gameplay HUD and touch controls` | local only (DNS failure) |
+| `eb885c5` | `feat(mobile): add tap-to-move navigation` | local only (DNS failure) |
+| `83ad104` | `feat(gameplay): improve contextual hints and objective guidance` | local only (DNS failure) |
+| `25b2d4e` | `test(qa): add phase 8 responsive and accessibility coverage` | local only (DNS failure) |
+| *pending* | `docs(phase-8): record implementation and QA results` | local only |
+
+`git push origin main` failed after `24bf42a` with `Could not resolve host: github.com`. No force push, no rewrite, no deployment was attempted.
+
+### Implemented
+
+- Main menu: Mulai, **Cara Bermain**, Lanjutkan (only with real progress), Pengaturan.
+- `TutorialVideo` (lazy chunk, 3.98 kB) with an **honest** fallback: `TUTORIAL_VIDEO.available === false`, six-chapter storyboard, and a documented recording brief instead of a fake source.
+- New onboarding persistence in its own key `ecoquest.onboarding.v1` (schema v1, revision-gated). Campaign save (`ecoquest.save.v1` v6), settings, and journal keys untouched.
+- Interactive tutorial state machine (`tutorialFlow.ts`) advancing only on real `PLAYER_MOVED`, `interacted:eco-companion`, first non-ECO objective interaction, and `learning`/`minigame` panel opens. Skip and replay supported; settings toggle `autoTutorial`.
+- Analog joystick (`axisX`/`axisY` on the existing `PLAYER_INPUT`) plus a D-pad mode toggle; one movement system, no second pathfinder. Deadzone 0.15, quantized emission, release on cancel/blur/hide/pause/unmount.
+- Contextual interact verbs (Bicara / Baca / Periksa / Tanya) and a HUD hint button showing the active objective's hint and target label.
+- Tap-to-move reusing `planTapRoute` → `findGridPath`; cancelled by manual input, hotspot tap, pause, recovery; ignored when `tapToMove` setting is off.
+- Compact objective line now shows destination label + distance + "tekan E" when arrived.
+
+### Automated tested
+
+`npm run test` → 38 files, 273 tests pass, including `tutorialFlow` (7), `tapToMove` (5), `mobileControls` (7), `phase8ResponsiveAccessibility` (10), `phase8HowToPlay` (6). Build: `index` 472.98 kB (gzip 138.28), `GameCanvas` 1,453.58 kB (gzip 383.74), `GamePrototype` 100.28 kB, `TutorialVideo` 3.98 kB lazy.
+
+### Pending
+
+- Browser walkthrough of the tutorial on the production build, on device, and with a screen reader.
+- Real touch-device, FPS, and contrast measurements.
+- Human playtest with a brand-new player.
+- Remote push of the last six commits.
+
+---
+
 ## Session — 5 December 2026 — Phase 7.1–7.5 execution
 
 **Branch:** `main` · **Gate:** lint pass · typecheck pass · test 238/238 (33 files) · build pass.
