@@ -71,30 +71,22 @@ CSS 73.32 kB (gzip 13.16).
 |---|---|---|---|
 | `c41ec0e` | `docs(phase-8): add initial UX and mobile audit` | 0 — audit | **pushed** |
 | `24bf42a` | `feat(onboarding): add how-to-play menu and video tutorial` | 1 — menu + Cara Bermain | **pushed** |
-| `9a99f93` | `feat(onboarding): add guided first-time interactive tutorial` | 2 — tutorial interaktif | **gagal** (DNS) |
-| `6c001af` | `feat(mobile): redesign gameplay HUD and touch controls` | 3 — HUD + joystick | **gagal** (DNS) |
-| `eb885c5` | `feat(mobile): add tap-to-move navigation` | 4 — tap-to-move | **gagal** (DNS) |
-| `83ad104` | `feat(gameplay): improve contextual hints and objective guidance` | 5 — panduan tujuan | **gagal** (DNS) |
-| `25b2d4e` | `test(qa): add phase 8 responsive and accessibility coverage` | 6 — QA | **gagal** (DNS) |
-| *lihat `git log -1`* | `docs(phase-8): record implementation and QA results` | 7 — dokumentasi | **gagal** (DNS) |
+| `9a99f93` | `feat(onboarding): add guided first-time interactive tutorial` | 2 — tutorial interaktif | **pushed** |
+| `6c001af` | `feat(mobile): redesign gameplay HUD and touch controls` | 3 — HUD + joystick | **pushed** |
+| `eb885c5` | `feat(mobile): add tap-to-move navigation` | 4 — tap-to-move | **pushed** |
+| `83ad104` | `feat(gameplay): improve contextual hints and objective guidance` | 5 — panduan tujuan | **pushed** |
+| `25b2d4e` | `test(qa): add phase 8 responsive and accessibility coverage` | 6 — QA | **pushed** |
+| `b8dffe8` | `docs(phase-8): record implementation and QA results` | 7 — dokumentasi | **pushed** |
 
-`git push origin main` gagal pada percobaan pertama setelah `24bf42a` dengan
-`fatal: unable to access ... Could not resolve host: github.com`. Tidak ada force
-push, tidak ada penulisan ulang history, tidak ada deploy produksi. Commit tetap ada
-lokal dan harus di-push ulang saat jaringan/DNS pulih:
-
-```
-git push origin main
-```
+Push pertama gagal dengan `fatal: unable to access ... Could not resolve host: github.com`, lalu berhasil saat diulang (`24bf42a..b8dffe8  main -> main`). Tidak ada force push, penulisan ulang history, atau deploy produksi. `origin/main` sudah sinkron dengan `main` lokal.
 
 ## H. Yang belum dikerjakan (jujur)
 
-1. Push remote 6 commit terakhir (DNS gagal di lingkungan ini).
-2. Walkthrough browser produksi untuk tutorial + tap-to-move.
-3. Verifikasi perangkat nyata (Android/iOS), FPS, dan thumb reach.
-4. Screen reader (NVDA/VoiceOver/TalkBack), zoom 200%, forced colors, axe/Lighthouse contrast.
-5. Playtest manusia dengan pemain baru (18 butir UAT).
-6. Rekaman video tutorial asli (spec sudah siap di `VIDEO_TUTORIAL_SPECIFICATION.md`).
+1. Walkthrough browser produksi untuk tutorial + tap-to-move.
+2. Verifikasi perangkat nyata (Android/iOS), FPS, dan thumb reach.
+3. Screen reader (NVDA/VoiceOver/TalkBack), zoom 200%, forced colors, axe/Lighthouse contrast.
+4. Playtest manusia dengan pemain baru (18 butir UAT).
+5. Rekaman video tutorial asli (spec sudah siap di `VIDEO_TUTORIAL_SPECIFICATION.md`).
 
 ## I. Cara memverifikasi ulang
 

@@ -72,7 +72,7 @@ Evidence: `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, `npm run typ
 ### Phase 8 — Accessibility, Onboarding and Mobile UX
 Status: `[/]`
 
-Deliverables implemented: main-menu "Cara Bermain" with an honest video fallback + recording spec, a persisted 7-step interactive tutorial driven by real bridge events, analog joystick + contextual interact button + HUD hint, tap-to-move on the existing A*, and clearer objective guidance. New persistence key `ecoquest.onboarding.v1` (schema v1, revision-gated) — campaign/settings/journal keys unchanged. Automated gate: 38 files / 273 tests pass, lint/typecheck/build pass. New tests: `tutorialFlow` (7), `tapToMove` (5), `mobileControls` (7), `phase8ResponsiveAccessibility` (10), `phase8HowToPlay` (6). Docs: `.docs/phase-8/*`. **Not verified:** production-browser walkthrough, real devices, screen readers, contrast/FPS, human playtest, and remote push of the last six commits (DNS failure). See `.docs/phase-8/PHASE_8_FINAL_REPORT.md`.
+Deliverables implemented: main-menu "Cara Bermain" with an honest video fallback + recording spec, a persisted 7-step interactive tutorial driven by real bridge events, analog joystick + contextual interact button + HUD hint, tap-to-move on the existing A*, and clearer objective guidance. New persistence key `ecoquest.onboarding.v1` (schema v1, revision-gated) — campaign/settings/journal keys unchanged. Automated gate: 38 files / 273 tests pass, lint/typecheck/build pass. New tests: `tutorialFlow` (7), `tapToMove` (5), `mobileControls` (7), `phase8ResponsiveAccessibility` (10), `phase8HowToPlay` (6). Docs: `.docs/phase-8/*`. All eight Phase 8 commits pushed to `origin/main` (`24bf42a..b8dffe8`). **Not verified:** production-browser walkthrough, real devices, screen readers, contrast/FPS, and human playtest. See `.docs/phase-8/PHASE_8_FINAL_REPORT.md`.
 
 ## Bug register
 
@@ -108,7 +108,7 @@ QA artefacts for these gaps: `.docs/qa/` and `.docs/playtesting/`.
 
 ## Phase 8 additions to the gap list
 
-8. Push the Phase 8 commits `9a99f93`, `6c001af`, `eb885c5`, `83ad104`, `25b2d4e`, and the docs commit to `origin/main` once DNS resolves (`git push origin main`).
+8. ~~Push the Phase 8 commits~~ DONE (`24bf42a..b8dffe8`).
 9. Browser walkthrough of the interactive tutorial + tap-to-move on the production build.
 10. Real-device joystick/tap verification and measured mobile FPS.
 11. Screen-reader, 200% zoom, forced-colors, and axe/Lighthouse contrast checks for the new controls.

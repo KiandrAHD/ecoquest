@@ -16,7 +16,7 @@ This register lists open risks honestly. Closed defects belong in `.docs/PHASE_A
 | KI-08 | High release risk | Open | Dialogs now trap focus and virtual controls accept keyboard input, but no screen-reader or keyboard-only end-to-end session has been run, so WCAG 2.2 AA conformance is unproven. | Accessibility claims must stay qualified until AT verification is recorded. | Run the procedure in `.docs/qa/ACCESSIBILITY_AUDIT.md`. |
 | KI-09 | Medium | Open | No fresh continuous browser playthrough was achieved this session; the smoke test stopped at the pre-test screen. | Campaign/report/ending UI evidence still rests on tests rather than observation. | Record landing → six missions → post-test → reports → ending in one session. |
 | KI-10 | High release risk | Open | Phase 8's interactive tutorial, joystick, and tap-to-move are automated-tested (DOM) but not yet browser-, device-, or screen-reader-verified; the video tutorial is a spec only (`TUTORIAL_VIDEO.available === false`). | Onboarding "zero guesswork" claim and mobile feel are unproven on real hardware. | Run `.docs/phase-8/USER_ACCEPTANCE_TEST.md` on desktop + one phone; record the video per `.docs/phase-8/VIDEO_TUTORIAL_SPECIFICATION.md`. |
-| KI-11 | Medium | Open | Six Phase 8 commits are local only; `git push origin main` failed with `Could not resolve host: github.com`. | Remote `main` is behind local `main`. | Re-run `git push origin main` when networking is available; no history rewrite was performed. |
+| KI-11 | Low | Resolved | Six Phase 8 commits were momentarily local-only after `git push origin main` failed with `Could not resolve host: github.com`. | None remaining. | Retried successfully: `24bf42a..b8dffe8 main -> main`. |
 
 ## No known unresolved data-loss defect
 

@@ -14,14 +14,14 @@
 |---|---|---|
 | `c41ec0e` | `docs(phase-8): add initial UX and mobile audit` | yes |
 | `24bf42a` | `feat(onboarding): add how-to-play menu and video tutorial` | yes |
-| `9a99f93` | `feat(onboarding): add guided first-time interactive tutorial` | local only (DNS failure) |
-| `6c001af` | `feat(mobile): redesign gameplay HUD and touch controls` | local only (DNS failure) |
-| `eb885c5` | `feat(mobile): add tap-to-move navigation` | local only (DNS failure) |
-| `83ad104` | `feat(gameplay): improve contextual hints and objective guidance` | local only (DNS failure) |
-| `25b2d4e` | `test(qa): add phase 8 responsive and accessibility coverage` | local only (DNS failure) |
-| *pending* | `docs(phase-8): record implementation and QA results` | local only |
+| `9a99f93` | `feat(onboarding): add guided first-time interactive tutorial` | yes |
+| `6c001af` | `feat(mobile): redesign gameplay HUD and touch controls` | yes |
+| `eb885c5` | `feat(mobile): add tap-to-move navigation` | yes |
+| `83ad104` | `feat(gameplay): improve contextual hints and objective guidance` | yes |
+| `25b2d4e` | `test(qa): add phase 8 responsive and accessibility coverage` | yes |
+| `b8dffe8` | `docs(phase-8): record implementation and QA results` | yes |
 
-`git push origin main` failed after `24bf42a` with `Could not resolve host: github.com`. No force push, no rewrite, no deployment was attempted.
+`git push origin main` initially failed with `Could not resolve host: github.com` and then succeeded on retry (`24bf42a..b8dffe8`). No force push, no rewrite, no deployment.
 
 ### Implemented
 
@@ -43,7 +43,6 @@
 - Browser walkthrough of the tutorial on the production build, on device, and with a screen reader.
 - Real touch-device, FPS, and contrast measurements.
 - Human playtest with a brand-new player.
-- Remote push of the last six commits.
 
 ---
 
