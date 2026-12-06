@@ -13,6 +13,7 @@ import { LearningReport } from "@/features/education/LearningReport";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { useAppStore } from "@/stores/appStore";
 import { StoryModeScreen } from "@/features/story-mode/StoryModeScreen";
+import { SaveSlotsScreen } from "@/features/save-slots/SaveSlotsScreen";
 
 /**
  * Phaser is only needed by the world map and the mission world. Both screens
@@ -58,6 +59,7 @@ export function App() {
     "post-test": <PostTest />,
     "learning-report": <LearningReport />,
     "story-mode": <StoryModeScreen />,
+    "save-slots": <SaveSlotsScreen />,
     "game-prototype": (
       <Suspense fallback={<ScreenLoading label="Memuat dunia misi..." />}>
         <GamePrototype />

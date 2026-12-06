@@ -15,7 +15,8 @@ export type ScreenId =
   | "pre-test"
   | "post-test"
   | "learning-report"
-  | "story-mode";
+  | "story-mode"
+  | "save-slots";
 
 export type PanelId = "learning" | "dialogue" | "decision" | "minigame";
 

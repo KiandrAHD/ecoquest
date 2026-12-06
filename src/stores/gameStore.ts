@@ -44,7 +44,6 @@ import {
   clearGameSave,
   createDefaultDomainState,
   loadGameSave,
-  saveGameSave,
 } from "@/services/storage/gameSave";
 import { clampEcoCoins } from "@/domain/invariants";
 import {
@@ -52,6 +51,13 @@ import {
   retainPermanentWorldEffects,
 } from "@/game/systems/world-effects/worldStateTransitions";
 import { createEmptyStoryModeState, type StoryModeState } from "@/domain/story-mode/storyTypes";
+import {
+  loadSlots,
+  getSlot,
+  persistGameState,
+  setActiveSlot,
+} from "@/services/storage/saveSlots";
+import type { SaveSlotId } from "@/services/storage/saveSlots";
 
 /** Explicit persistence status so the UI can surface real save failures. */
 export type SaveStatus = "idle" | "saved" | "error" | "unavailable";
@@ -91,6 +97,10 @@ export interface GameStoreState extends GameDomainState {
   resetStoryMode: () => void;
   /** Resets ONLY Mission Mode progression; Story Mode data is preserved. */
   resetMissionProgressOnly: () => void;
+  /** Loads a domain state snapshot into the store without saving. Returns success. */
+  loadDomainState: (state: GameDomainState) => boolean;
+  /** Marks a slot as the active autosave target. */
+  setActiveSlotId: (slotId: SaveSlotId | null) => void;
 }
 
 function withMission(
@@ -205,7 +215,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       storyMode: partial.storyMode ?? current.storyMode,
     };
     const state = settleMissionCompletion(draft);
-    const ok = saveGameSave(state);
+    const ok = persistGameState(state);
     return {
       player: state.player,
       city: state.city,
@@ -232,12 +242,41 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     hydrated: false,
 
     hydrate: () => {
+      // Prefer the active slot (migrated legacy or explicitly selected).
+      // When a slot system exists and an active slot has state, load it.
+      // Fall back to the legacy single-key save for backward compatibility.
+      try {
+        const slots = loadSlots();
+        if (slots.activeSlotId) {
+          const active = getSlot(slots, slots.activeSlotId);
+          if (active?.state) {
+            set({ ...active.state, lastSavedAt: active.lastPlayedAt, saveStatus: "saved", hydrated: true });
+            return;
+          }
+        }
+      } catch {
+        /* fall through to legacy */
+      }
       const loaded = loadGameSave();
       if (loaded) {
         set({ ...loaded.state, lastSavedAt: loaded.savedAt, saveStatus: "saved", hydrated: true });
         return;
       }
       set({ ...createDefaultDomainState(), lastSavedAt: null, saveStatus: "idle", hydrated: true });
+    },
+
+    loadDomainState: (state) => {
+      set({
+        ...state,
+        saveStatus: "idle",
+        lastSavedAt: null,
+        hydrated: true,
+      });
+      return true;
+    },
+
+    setActiveSlotId: (slotId) => {
+      setActiveSlot(slotId);
     },
 
     /**

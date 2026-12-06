@@ -29,6 +29,7 @@ const MUSIC_BY_SCREEN: Record<ScreenId, MusicCategory> = {
   "learning-report": "menu",
   "game-prototype": "game",
   "story-mode": "game",
+  "save-slots": "menu",
 };
 
 /**

@@ -3,15 +3,20 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { hasResumableProgress } from "@/data/tutorialContent";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
+import { StoryModeHeroCard } from "@/features/menu/StoryModeHeroCard";
+import { listSlots } from "@/features/save-slots/saveSlotActions";
 
 /** Main menu: clear first-run path plus safe continuation for an existing campaign. */
 export function MainMenu() {
   const navigate = useAppStore((state) => state.navigate);
+  const openSaveSlots = useAppStore((state) => state.openSaveSlots);
   const openSettings = useAppStore((state) => state.openSettings);
   const progress = useGameStore((state) => state.progression);
   const completions = useGameStore((state) => state.missionCompletions);
   const storyMode = useGameStore((state) => state.storyMode);
   const resumableStory = storyMode.status !== "not-started";
+  const storySlotExists = listSlots().some((slot) => slot.mode === "story" && slot.state !== null);
+  const storyStatus = storySlotExists || resumableStory ? (storyMode.status === "completed" ? "COMPLETED" : "STORY IN PROGRESS") : "NEW ADVENTURE";
   const resumable = hasResumableProgress({
     missionCompletions: completions.length,
     hasInProgressOrCompleted: Object.values(progress.missions).some(
@@ -29,11 +34,13 @@ export function MainMenu() {
         <h1 className="mt-2 font-display text-4xl font-bold text-ink">Siap membantu Nusantara Valley?</h1>
         <p className="mx-auto mt-4 max-w-md font-body leading-relaxed text-muted">Temukan masalah, pelajari pilihan, dan bantu kota fiktif ini mengambil langkah menuju masa depan yang lebih baik.</p>
         <div className="mt-8 grid gap-3">
-          <PrimaryButton size="lg" onClick={() => navigate("world-map")}>Mulai Permainan <span aria-hidden="true">→</span></PrimaryButton>
-          {resumable ? <SecondaryButton variant="outline" size="lg" onClick={() => navigate("world-map")}>Lanjutkan Permainan</SecondaryButton> : null}
-          <SecondaryButton variant="outline" size="lg" onClick={() => navigate("story-mode")}>
-            {resumableStory ? "Lanjutkan Story Mode" : "New Adventure — Story Mode"}
-          </SecondaryButton>
+          <PrimaryButton size="lg" onClick={() => openSaveSlots("mission")}>Mulai Permainan <span aria-hidden="true">→</span></PrimaryButton>
+          {resumable ? <SecondaryButton variant="outline" size="lg" onClick={() => openSaveSlots("mission")}>Lanjutkan Permainan</SecondaryButton> : null}
+          <StoryModeHeroCard
+            statusLabel={storyStatus}
+            ctaLabel={resumableStory ? "Lanjutkan Story" : "Mulai Petualangan"}
+            onOpen={() => openSaveSlots("story")}
+          />
           <SecondaryButton variant="outline" onClick={() => navigate("how-to-play")}>Cara Bermain <span aria-hidden="true">·</span> Tutorial & kontrol</SecondaryButton>
           <SecondaryButton variant="ghost" onClick={openSettings}>Pengaturan</SecondaryButton>
         </div>

@@ -19,6 +19,7 @@ import {
 } from "@/services/storage/progressStorage";
 import { clearAllLocalData } from "@/services/storage/clearAllData";
 import { useSettingsStore } from "@/stores/settingsStore";
+import type { SaveSlotMode } from "@/services/storage/saveSlots";
 
 /** Metadata emitted by Phaser when the player inspects a world object. */
 export interface VisitMeta {
@@ -81,8 +82,11 @@ export interface AppState {
   navigationTarget: NavigationTarget | null;
   /** ISO timestamp of the last successful local save, or null. */
   lastSavedAt: string | null;
+  /** Mode requested by the game-style save slot selector. */
+  saveSlotMode: SaveSlotMode | null;
 
   navigate: (screen: ScreenId) => void;
+  openSaveSlots: (mode: SaveSlotMode) => void;
   openPanel: (panel: PanelId) => void;
   closePanel: () => void;
   openSettings: () => void;
@@ -140,6 +144,7 @@ const initialState = {
   interactTarget: null as InteractTarget | null,
   navigationTarget: null as NavigationTarget | null,
   lastSavedAt: null as string | null,
+  saveSlotMode: null as SaveSlotMode | null,
 };
 
 function persistedSnapshot(state: AppState): ProgressSnapshot {
@@ -167,6 +172,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ),
       activePanel: null,
     })),
+  openSaveSlots: (mode) => set({ screen: "save-slots", saveSlotMode: mode, activePanel: null }),
   openPanel: (panel) => set({ activePanel: panel }),
   closePanel: () => set({ activePanel: null }),
   openSettings: () => set({ settingsOpen: true }),
