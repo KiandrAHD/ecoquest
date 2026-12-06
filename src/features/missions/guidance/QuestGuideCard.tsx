@@ -59,7 +59,9 @@ export function QuestGuideCard({ missionId, onOpenDecision, onOpenMiniGame, onOp
           <span className="block font-body text-[0.62rem] font-extrabold uppercase tracking-[0.12em] text-market">ECO · Tahap aktif</span>
           <span className="block truncate font-display text-sm font-bold text-ink">{active.title}</span>
           {!expanded ? (
-            <span className="mt-0.5 block truncate font-body text-[0.68rem] text-muted">{active.instructions}</span>
+            <span className="mt-0.5 block truncate font-body text-[0.68rem] text-muted">
+              {active.destinationLabel ? `${active.destinationLabel}${distance !== null ? ` · ${distance} tile` : ""}${arrived ? " · tekan E" : ""}` : active.instructions}
+            </span>
           ) : null}
         </span>
         <ChevronDownIcon open={expanded} className="h-4 w-4 shrink-0 text-muted" />

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDownIcon, FullscreenIcon, GamepadIcon, JournalIcon, MusicIcon, PauseIcon, QuizIcon, ScaleIcon, SettingsIcon } from "@/components/ui/Icons";
+import { ChevronDownIcon, FullscreenIcon, GamepadIcon, InfoIcon, JournalIcon, MusicIcon, PauseIcon, QuizIcon, ScaleIcon, SettingsIcon } from "@/components/ui/Icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { summarizeInspection } from "@/engine/mission";
 import { getMissionDefinition } from "@/data/missionDefinitions";
@@ -68,6 +68,7 @@ export function MissionHud({
   guide = null,
 }: MissionHudProps) {
   const [expanded, setExpanded] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
   const openSettings = useAppStore((state) => state.openSettings);
   const progress = useGameStore((state) => state.progression.missions[missionId]);
   const musicEnabled = useSettingsStore((state) => state.musicEnabled);
@@ -158,6 +159,17 @@ export function MissionHud({
           ) : null}
         </div>
         {guide}
+        {hintOpen && activeObjective ? (
+          <div className="pointer-events-auto w-fit max-w-[min(22rem,calc(100vw-1.5rem))] rounded-control border border-water/40 bg-water-soft/95 px-3 py-2 shadow-sm backdrop-blur-sm">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-body text-[0.62rem] font-extrabold uppercase tracking-[0.12em] text-water">Petunjuk tujuan</p>
+              <button type="button" onClick={() => setHintOpen(false)} className="rounded-control px-1 font-body text-xs font-bold text-muted hover:bg-cream focus-visible:outline-3 focus-visible:outline-water" aria-label="Tutup petunjuk">✕</button>
+            </div>
+            <p className="mt-0.5 font-body text-xs font-bold text-ink">{activeObjective.title}</p>
+            <p className="mt-1 font-body text-xs leading-relaxed text-ink">{activeObjective.guidance?.hint ?? "Ikuti penanda tujuan dan jalur emas."}</p>
+            {activeObjective.guidance?.targetLabel ? <p className="mt-1 font-body text-[0.65rem] font-bold text-market">Cari: {activeObjective.guidance.targetLabel}</p> : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="pointer-events-auto mr-0 flex max-w-[calc(100vw-8.5rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-control border border-border/70 bg-paper/92 p-1 shadow-sm backdrop-blur-sm sm:max-w-[calc(100vw-1.5rem)]">
@@ -190,6 +202,16 @@ export function MissionHud({
             <JournalIcon />
           </button>
         ) : null}
+        <button
+          type="button"
+          className={`${HUD_BUTTON} ${hintOpen ? "bg-water-soft" : ""}`}
+          aria-label={hintOpen ? "Sembunyikan petunjuk tujuan" : "Tampilkan petunjuk tujuan"}
+          aria-pressed={hintOpen}
+          title="Petunjuk tujuan"
+          onClick={() => setHintOpen((value) => !value)}
+        >
+          <InfoIcon />
+        </button>
         <button
           type="button"
           className={HUD_BUTTON}
