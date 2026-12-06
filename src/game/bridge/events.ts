@@ -79,6 +79,10 @@ export const GAME_EVENTS = {
   STORY_RESUME_GAME: "STORY_RESUME_GAME",
   /** React -> Phaser: the player pressed the Story interact control. */
   STORY_REQUEST_INTERACT: "STORY_REQUEST_INTERACT",
+  /** React -> Phaser: a Story dialogue is open; freeze movement and input. */
+  STORY_DIALOGUE_OPEN: "STORY_DIALOGUE_OPEN",
+  /** React -> Phaser: the Story dialogue closed; restore movement and input. */
+  STORY_DIALOGUE_CLOSE: "STORY_DIALOGUE_CLOSE",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -317,4 +321,6 @@ export interface GameEventMap {
   STORY_PAUSE_GAME: EmptyPayload;
   STORY_RESUME_GAME: EmptyPayload;
   STORY_REQUEST_INTERACT: EmptyPayload;
+  STORY_DIALOGUE_OPEN: EmptyPayload;
+  STORY_DIALOGUE_CLOSE: EmptyPayload;
 }

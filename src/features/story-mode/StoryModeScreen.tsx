@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { StoryDialogueOverlay } from "./StoryDialogueOverlay";
+import { StoryJournalDialog } from "./StoryJournalDialog";
+import { StoryEndingOverlay } from "./StoryEndingOverlay";
 import { GameCanvas } from "@/game/components/GameCanvas";
 import { VirtualController } from "@/features/game-ui/VirtualController";
 import { gameBridge } from "@/game/bridge/eventBridge";
@@ -15,7 +18,10 @@ import {
   discoverStoryLocation,
   enterStoryRegion,
   recordDialogueEvent,
+  reachStoryTarget,
   saveStoryCheckpoint,
+  evaluateAndRecordEnding,
+  resetStoryAdventure,
 } from "./storyModeActions";
 
 const DEFAULT_REGION = "greenhaven-village";
@@ -32,6 +38,9 @@ export function StoryModeScreen() {
   const [target, setTarget] = useState<StoryInteractTargetPayload>({ id: null, label: "", prompt: "", kind: null });
   const [paused, setPaused] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [dialogueId, setDialogueId] = useState<string | null>(null);
+  const [journalOpen, setJournalOpen] = useState(false);
+  const endingId = storyMode.endingId;
   const toastTimer = useRef<number | undefined>(undefined);
   const initialised = useRef(false);
 
@@ -52,25 +61,35 @@ export function StoryModeScreen() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   };
 
-  // Fresh adventure: enter the prologue region and offer the opening quest.
-  // Later dialogue/cutscene systems take over these transitions idempotently.
+  // Ending commitment: `evaluateAndRecordEnding` commits to the store and
+  // returns the ending id, so the overlay reads `storyMode.endingId` with no
+  // duplicated React state. Idempotent: an already-recorded ending is a no-op.
   useEffect(() => {
-    if (initialised.current) return;
-    initialised.current = true;
-    const state = useGameStore.getState().storyMode;
-    if (state.status === "not-started") {
-      enterStoryRegion(DEFAULT_REGION, DEFAULT_EPISODE);
-      applyStoryEvent({
-        effects: [
-          { type: "set-flag", flag: "ep-prologue-started" },
-          { type: "start-quest", questId: "mq-arrival" },
-        ],
-      });
-    }
-  }, []);
+    if (storyMode.endingId) return;
+    if (!storyMode.flags.includes("campaign-ready-to-end")) return;
+    evaluateAndRecordEnding();
+  }, [storyMode.flags, storyMode.endingId]);
 
   useEffect(() => {
     const offs = [
+      // Fresh adventure bootstrap runs on world readiness, an event callback,
+      // so the opening region, first quest, and intro dialogue are committed
+      // exactly once without a state-in-effect cascade.
+      gameBridge.on(GAME_EVENTS.STORY_SCENE_READY, () => {
+        if (initialised.current) return;
+        initialised.current = true;
+        const state = useGameStore.getState().storyMode;
+        if (state.status !== "not-started") return;
+        enterStoryRegion(DEFAULT_REGION, DEFAULT_EPISODE);
+        applyStoryEvent({
+          effects: [
+            { type: "set-flag", flag: "ep-prologue-started" },
+            { type: "start-quest", questId: "mq-arrival" },
+          ],
+        });
+        setDialogueId("dlg-intro");
+        gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_OPEN, {});
+      }),
       gameBridge.on(GAME_EVENTS.STORY_REGION_CHANGED, (payload) => {
         enterStoryRegion(payload.regionId, payload.episodeId);
       }),
@@ -80,10 +99,13 @@ export function StoryModeScreen() {
           if (collectStoryItem(payload.collectibleId)) showToast("Koleksi baru tersimpan di jurnal.");
         } else if (payload.dialogueId) {
           recordDialogueEvent(payload.dialogueId, payload.characterId, payload.objectId);
+          setDialogueId(payload.dialogueId);
+          gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_OPEN, {});
         }
       }),
       gameBridge.on(GAME_EVENTS.STORY_LOCATION_DISCOVERED, (payload) => {
         discoverStoryLocation(payload.locationId, payload.label);
+        reachStoryTarget(payload.locationId);
         showToast(`Lokasi ditemukan: ${payload.label}`);
       }),
       gameBridge.on(GAME_EVENTS.STORY_EXIT_ENTERED, (payload) => {
@@ -116,6 +138,7 @@ export function StoryModeScreen() {
   }, []);
 
   const togglePause = () => {
+    if (dialogueId || journalOpen || endingId) return;
     if (paused) {
       gameBridge.emit(GAME_EVENTS.STORY_RESUME_GAME, {});
     } else {
@@ -144,9 +167,17 @@ export function StoryModeScreen() {
         </span>
         <button
           type="button"
+          onClick={() => setJournalOpen(true)}
+          aria-label="Buka jurnal"
+          className="min-h-11 rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
+        >
+          📖 Jurnal
+        </button>
+        <button
+          type="button"
           onClick={togglePause}
           aria-label={paused ? "Lanjutkan" : "Jeda"}
-          className="rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
+          className="min-h-11 rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
         >
           {paused ? "▶ Lanjut" : "⏸ Jeda"}
         </button>
@@ -161,6 +192,17 @@ export function StoryModeScreen() {
           </p>
         ) : null}
 
+        {dialogueId ? (
+          <StoryDialogueOverlay
+            key={dialogueId}
+            dialogueId={dialogueId}
+            onClose={() => {
+              setDialogueId(null);
+              gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_CLOSE, {});
+            }}
+          />
+        ) : null}
+
         {paused ? (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-ink/55 px-4">
             <div className="w-full max-w-sm rounded-card border border-border bg-paper p-6 text-center shadow-card">
@@ -170,14 +212,21 @@ export function StoryModeScreen() {
                 <button
                   type="button"
                   onClick={togglePause}
-                  className="rounded-full bg-leaf px-5 py-2.5 font-body font-bold text-white"
+                  className="min-h-11 rounded-full bg-leaf px-5 py-2.5 font-body font-bold text-white"
                 >
                   Lanjutkan
                 </button>
                 <button
                   type="button"
+                  onClick={() => setJournalOpen(true)}
+                  className="min-h-11 rounded-full border border-border px-5 py-2.5 font-body font-bold text-ink"
+                >
+                  Jurnal Petualangan
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigate("menu")}
-                  className="rounded-full border border-border px-5 py-2.5 font-body font-bold text-ink"
+                  className="min-h-11 rounded-full border border-border px-5 py-2.5 font-body font-bold text-ink"
                 >
                   Kembali ke Menu
                 </button>
@@ -199,6 +248,19 @@ export function StoryModeScreen() {
             {target.prompt || "Interaksi"}
           </button>
         </div>
+
+        <StoryJournalDialog open={journalOpen} onClose={() => setJournalOpen(false)} />
+
+        {endingId ? (
+          <StoryEndingOverlay
+            endingId={endingId}
+            onMenu={() => navigate("menu")}
+            onNewAdventure={() => {
+              resetStoryAdventure();
+              navigate("story-mode");
+            }}
+          />
+        ) : null}
       </section>
     </main>
   );

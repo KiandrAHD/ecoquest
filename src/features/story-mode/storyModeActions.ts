@@ -1,5 +1,6 @@
 import type { StoryEffect } from "@/domain/story-mode/storyConditions";
 import type { StoryQuestDomainEvent } from "@/domain/story-mode/questTypes";
+import type { DialogueChoice, DialogueNode } from "@/domain/story-mode/dialogueTypes";
 import type {
   StoryFacing,
   StoryModeState,
@@ -16,6 +17,7 @@ import {
 import { STORY_QUEST_MAP, getStoryQuest } from "@/data/story-mode/questDefinitions";
 import { STORY_QUESTS } from "@/data/story-mode/questDefinitions";
 import { STORY_ENDING_RULES } from "@/data/story-mode/endingDefinitions";
+import { getStoryDialogue } from "@/data/story-mode/dialogueDefinitions";
 import { STORY_EPISODES } from "@/data/story-mode/regionDefinitions";
 import { evaluateStoryConditions } from "@/engine/story-mode/storyConditionEvaluator";
 
@@ -101,21 +103,65 @@ export function applyStoryEvent(input: StoryEventInput): void {
 
 // --- verified domain events from gameplay ---------------------------------
 
-export function recordDialogueEvent(dialogueId: string, characterId?: string, dialogueObjectId?: string): void {
+/**
+ * Records a verified interaction with a world object. Talk events key on the
+ * character id and interact events on the object id, so repeat interactions stay
+ * idempotent without depending on the dialogue id.
+ */
+export function recordInteraction(input: {
+  dialogueId?: string;
+  characterId?: string;
+  objectId: string;
+}): void {
   const questEvents: StoryQuestDomainEvent[] = [];
-  if (characterId) {
-    questEvents.push({ type: "talk", targetId: characterId, eventKey: `talk:${characterId}:${dialogueId}` });
+  if (input.characterId) {
+    questEvents.push({ type: "talk", targetId: input.characterId, eventKey: `talk:${input.characterId}` });
   }
-  if (dialogueObjectId) {
-    questEvents.push({ type: "interact", targetId: dialogueObjectId, eventKey: `interact:${dialogueObjectId}` });
-  }
-  applyStoryEvent({ questEvents, dialogueId });
+  questEvents.push({ type: "interact", targetId: input.objectId, eventKey: `interact:${input.objectId}` });
+  applyStoryEvent({ questEvents, dialogueId: input.dialogueId });
+}
+
+export function recordDialogueEvent(dialogueId: string, characterId?: string, dialogueObjectId?: string): void {
+  recordInteraction({ dialogueId, characterId, objectId: dialogueObjectId ?? dialogueId });
 }
 
 export function recordChoiceEvent(choiceId: string, optionId: string): void {
   applyStoryEvent({
     questEvents: [{ type: "choice", targetId: choiceId, eventKey: `choice:${choiceId}:${optionId}` }],
   });
+}
+
+/** Applies a dialogue node's entry effects exactly once (idempotent effects). */
+export function enterDialogueNode(dialogueId: string, node: DialogueNode): void {
+  if (!node.effects || node.effects.length === 0) return;
+  applyStoryEvent({ effects: node.effects, dialogueId });
+}
+
+/**
+ * Commits a dialogue choice: applies its effects and derives a `choice` quest
+ * event from any `record-choice` effect so quest objectives keyed on the choice
+ * id advance without duplicating authored data.
+ */
+export function chooseDialogueOption(dialogueId: string, choice: DialogueChoice): void {
+  const effects = choice.effects ?? [];
+  const questEvents: StoryQuestDomainEvent[] = [];
+  for (const effect of effects) {
+    if (effect.type === "record-choice") {
+      questEvents.push({
+        type: "choice",
+        targetId: effect.choiceId,
+        eventKey: `choice:${effect.choiceId}:${effect.optionId}`,
+      });
+    }
+  }
+  applyStoryEvent({ effects, questEvents, dialogueId });
+}
+
+/** Marks a one-time dialogue as watched so it does not replay. */
+export function completeStoryDialogue(dialogueId: string): void {
+  const definition = getStoryDialogue(dialogueId);
+  if (definition?.repeatable) return;
+  markDialogueCompleted(dialogueId);
 }
 
 export function collectStoryItem(itemId: string): boolean {

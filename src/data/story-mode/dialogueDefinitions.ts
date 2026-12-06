@@ -17,6 +17,7 @@ export const STORY_DIALOGUES: DialogueDefinition[] = [
         id: "i1",
         speakerId: "player",
         text: "Akhirnya sampai juga. Greenhaven Village. Udara terasa bersih, tetapi ada yang mengganggu dari arah sungai.",
+        nextNodeId: "i2",
       },
       {
         id: "i2",

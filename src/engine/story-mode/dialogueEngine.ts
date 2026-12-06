@@ -43,8 +43,15 @@ export function resolveNextNode(
   const next = findDialogueNode(definition, node.nextNodeId);
   if (!next) return null;
   if (!evaluateStoryConditions(state, next.conditions)) {
-    // Skip past a node whose conditions no longer hold, but never beyond a
-    // terminal node; this prevents a permanently locked dialogue.
+    // The direct target is gated. A sibling `entry` node whose conditions pass
+    // is the authored alternative branch (e.g. "not ready" vs "ready"), so it
+    // takes priority over skipping.
+    for (const candidate of definition.nodes) {
+      if (!candidate.entry || candidate === next) continue;
+      if (evaluateStoryConditions(state, candidate.conditions)) return candidate;
+    }
+    // Otherwise skip past the failed node, but never beyond a terminal node;
+    // this prevents a permanently locked dialogue.
     return resolveNextNode(definition, next, state);
   }
   return next;
