@@ -1,4 +1,10 @@
 import type { LevelMap } from "@/game/art/districtLayout";
+import { findGridPath, type GridPoint } from "@/game/systems/navigation/gridAStar";
+
+/** Minimal walkability surface needed by route planning helpers. */
+export interface WalkableGrid {
+  isWalkable: (x: number, y: number) => boolean;
+}
 
 /**
  * Deterministic nearest safe cell.
@@ -38,4 +44,32 @@ export function nearestWalkableCell(
     }
   }
   return null;
+}
+
+/**
+ * Plans a tap-to-move route on the shared A* grid.
+ *
+ * Returns the waypoints to walk (excluding the start cell), or `null` when no
+ * route exists. This is the exact same pathfinding the hotspot auto-walk uses,
+ * so tap-to-move never drifts onto a second movement system. A tap on the
+ * player's own cell yields an empty array (already there).
+ */
+export function planTapRoute(
+  grid: WalkableGrid,
+  start: GridPoint,
+  goal: GridPoint,
+  width: number,
+  height: number,
+): GridPoint[] | null {
+  const path = findGridPath(start, goal, {
+    width,
+    height,
+    allowDiagonal: false,
+    isWalkable: (point) => grid.isWalkable(point.x, point.y),
+  });
+  if (!path) return null;
+  if (path.length <= 1) return [];
+  const waypoints = path.slice(1);
+  // Every waypoint must be walkable end to end; otherwise the tap is ignored.
+  return waypoints.every((point) => grid.isWalkable(point.x, point.y)) ? waypoints : null;
 }

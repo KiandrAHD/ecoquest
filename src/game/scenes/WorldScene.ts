@@ -15,7 +15,7 @@ import { WorldEffectRenderer } from "@/game/systems/world-effects/WorldEffectRen
 import type { WorldEffectPlacement } from "@/game/systems/world-effects/worldEffectTypes";
 import type { WorldEffectDefinition } from "@/domain/types";
 import type { MissionId } from "@/types";
-import { nearestWalkableCell } from "@/game/systems/navigation/walkability";
+import { nearestWalkableCell, planTapRoute } from "@/game/systems/navigation/walkability";
 import { findNearestHotspot } from "@/game/systems/interaction/proximity";
 import { attachKeyboardFocusGuard } from "@/game/input/keyboardFocusGuard";
 
@@ -60,6 +60,7 @@ export class WorldScene extends Phaser.Scene {
   private tapMarker: Phaser.GameObjects.Graphics | null = null;
   private playerMovedAccumulator = 0;
   private tapToMoveEnabled = true;
+  private readonly onGroundPointerDown = (pointer: Phaser.Input.Pointer): void => this.handleGroundTap(pointer);
 
   private waterShine: Phaser.GameObjects.Graphics | null = null;
   private highlightRing: Phaser.GameObjects.Graphics | null = null;
@@ -376,9 +377,8 @@ export class WorldScene extends Phaser.Scene {
    */
   private createTapInput(): void {
     this.tapMarker = this.add.graphics().setDepth(2.2).setVisible(false);
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
-      this.handleGroundTap(pointer);
-    });
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onGroundPointerDown);
+    this.cleanupFns.push(() => this.input.off(Phaser.Input.Events.POINTER_DOWN, this.onGroundPointerDown));
   }
 
   private handleGroundTap(pointer: Phaser.Input.Pointer): void {
@@ -406,14 +406,19 @@ export class WorldScene extends Phaser.Scene {
       const safeStart = nearestWalkableCell(this.map, start.x, start.y, 8);
       if (safeStart) start = safeStart;
     }
-    const { cols, rows } = this.grid;
-    const path = findGridPath(start, safe, {
-      width: cols,
-      height: rows,
-      allowDiagonal: false,
-      isWalkable: (point) => this.map?.isWalkable(point.x, point.y) === true,
-    });
-    const waypoints = path && path.length > 1 ? path.slice(1).map(toScreen) : [toScreen(safe)];
+    const route = planTapRoute(this.map, start, safe, this.grid.cols, this.grid.rows);
+    if (!route) {
+      this.showHint("Lokasi itu tidak bisa dijangkau");
+      this.drawTapMarker(pointer.worldX, pointer.worldY, false);
+      return;
+    }
+    if (route.length === 0) {
+      // Already standing on the tapped cell: confirm the tap, walk nowhere.
+      const here = toScreen(safe);
+      this.drawTapMarker(here.x, here.y, true);
+      return;
+    }
+    const waypoints = route.map(toScreen);
     this.targetPoint = { waypoints, hotspotId: null };
     const destination = waypoints[waypoints.length - 1];
     this.drawTapMarker(destination.x, destination.y, true);
