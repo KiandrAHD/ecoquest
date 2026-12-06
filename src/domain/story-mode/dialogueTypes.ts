@@ -1,5 +1,6 @@
 import type { StoryEffect, StoryCondition } from "./storyConditions";
 import type { StoryCharacterId, StoryDialogueId } from "./storyTypes";
+import type { PortraitExpression } from "./worldTypes";
 
 export interface DialogueChoice {
   id: string;
@@ -12,6 +13,8 @@ export interface DialogueChoice {
 export interface DialogueNode {
   id: string;
   speakerId?: StoryCharacterId;
+  /** Optional facial expression for the speaker's portrait (defaults to the character default). */
+  expression?: PortraitExpression;
   text: string;
   nextNodeId?: string;
   choices?: DialogueChoice[];

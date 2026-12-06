@@ -17,6 +17,38 @@ export interface StoryCharacterDefinition {
   biography: string;
   regionId: StoryRegionId;
   accent: string;
+  /** Portrait presentation metadata (frame colours + pose). Look is derived from id+accent. */
+  portrait?: StoryPortraitDefinition;
+}
+
+/** Facial expressions supported by the portrait system. */
+export type PortraitExpression =
+  | "neutral"
+  | "happy"
+  | "sad"
+  | "surprised"
+  | "concerned"
+  | "angry"
+  | "thinking";
+
+export const PORTRAIT_EXPRESSIONS: readonly PortraitExpression[] = [
+  "neutral",
+  "happy",
+  "sad",
+  "surprised",
+  "concerned",
+  "angry",
+  "thinking",
+] as const;
+
+/** Per-character portrait frame/pose presentation. */
+export interface StoryPortraitDefinition {
+  /** CSS colour for the portrait backdrop. */
+  background: string;
+  /** CSS colour for the portrait ring/frame. */
+  ring: string;
+  /** Rendered pose (head-and-shoulders bust). */
+  pose?: "bust" | "head";
 }
 
 export interface StoryCollectibleDefinition {
