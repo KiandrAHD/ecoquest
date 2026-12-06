@@ -51,12 +51,7 @@ import {
   retainPermanentWorldEffects,
 } from "@/game/systems/world-effects/worldStateTransitions";
 import { createEmptyStoryModeState, type StoryModeState } from "@/domain/story-mode/storyTypes";
-import {
-  loadSlots,
-  getSlot,
-  persistGameState,
-  setActiveSlot,
-} from "@/services/storage/saveSlots";
+import { loadSlots, getSlot, persistGameState, setActiveSlot } from "@/services/storage/saveSlots";
 import type { SaveSlotId } from "@/services/storage/saveSlots";
 
 /** Explicit persistence status so the UI can surface real save failures. */

@@ -5,7 +5,6 @@
 
 import { useGameStore } from "@/stores/gameStore";
 import { useAppStore } from "@/stores/appStore";
-import { createDefaultDomainState } from "@/services/storage/gameSave";
 import {
   loadSlots,
   getSlot,
@@ -41,12 +40,6 @@ export function startNewGameInSlot(slotId: SaveSlotId, mode: SaveSlotMode): bool
   // active slot so subsequent autosaves target the right slot.
   useGameStore.getState().loadDomainState(created.state);
   useGameStore.getState().setActiveSlotId(slotId);
-  // Mirror to the legacy key so downstream code stays consistent.
-  try {
-    createDefaultDomainState(); // noop, ensures import graph loaded
-  } catch {
-    /* ignore */
-  }
   useAppStore.getState().navigate(nextScreenForMode(mode));
   return true;
 }

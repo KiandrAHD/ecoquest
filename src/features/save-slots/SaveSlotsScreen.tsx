@@ -50,6 +50,7 @@ function SlotCard({
 
   const artworkVariant = mismatch ? "mismatch" : occupied ? (slot.mode ?? requestedMode) : requestedMode;
   const displayMode = slot.mode ?? requestedMode;
+  const continueLabel = `${inProgress ? "Lanjutkan" : "Mulai"} — ${modeLabel(displayMode)}`;
 
   return (
     <article
@@ -121,7 +122,7 @@ function SlotCard({
                 onClick={() => onContinue(slot)}
                 className="min-h-12 rounded-control bg-forest px-5 py-3 font-body font-bold text-paper shadow-[0_3px_0_0_var(--color-forest-dark)] transition-all hover:bg-forest-dark focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {inProgress ? `Lanjutkan — ${modeLabel(displayMode)}` : `Mulai — ${modeLabel(displayMode)}`}
+                {continueLabel}
               </button>
               <button
                 type="button"

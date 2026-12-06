@@ -14,9 +14,14 @@ export function MainMenu() {
   const progress = useGameStore((state) => state.progression);
   const completions = useGameStore((state) => state.missionCompletions);
   const storyMode = useGameStore((state) => state.storyMode);
-  const resumableStory = storyMode.status !== "not-started";
   const storySlotExists = listSlots().some((slot) => slot.mode === "story" && slot.state !== null);
-  const storyStatus = storySlotExists || resumableStory ? (storyMode.status === "completed" ? "COMPLETED" : "STORY IN PROGRESS") : "NEW ADVENTURE";
+  const resumableStory = storyMode.status !== "not-started" || storySlotExists;
+  const storyStatus: "NEW ADVENTURE" | "STORY IN PROGRESS" | "COMPLETED" =
+    storyMode.status === "completed"
+      ? "COMPLETED"
+      : resumableStory
+        ? "STORY IN PROGRESS"
+        : "NEW ADVENTURE";
   const resumable = hasResumableProgress({
     missionCompletions: completions.length,
     hasInProgressOrCompleted: Object.values(progress.missions).some(
