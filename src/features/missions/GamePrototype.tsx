@@ -22,6 +22,8 @@ import { InteractButton, InteractionPrompt } from "@/features/game-ui/InteractBu
 import { MissionHud } from "@/features/game-ui/MissionHud";
 import { PauseMenu } from "@/features/game-ui/PauseMenu";
 import { VirtualController } from "@/features/game-ui/VirtualController";
+import { InteractiveTutorial } from "@/features/onboarding/InteractiveTutorial";
+import { useOnboardingStore, shouldAutoShowTutorial } from "@/stores/onboardingStore";
 import { MissionTransitionOverlay } from "@/features/missions/transitions/MissionTransitionOverlay";
 import { MissionBriefing } from "@/features/missions/guidance/MissionBriefing";
 import { QuestGuideCard } from "@/features/missions/guidance/QuestGuideCard";
@@ -78,6 +80,11 @@ export function GamePrototype() {
   const markBriefingSeen = useGameStore((s) => s.markBriefingSeen);
   const showTutorialHints = useSettingsStore((state) => state.showTutorialHints);
   const showInteractionPrompts = useSettingsStore((state) => state.showInteractionPrompts);
+  const autoTutorial = useSettingsStore((state) => state.autoTutorial);
+  const onboardingStatus = useOnboardingStore((state) => state.status);
+  const replayingTutorial = useOnboardingStore((state) => state.replaying);
+  const hydrateOnboarding = useOnboardingStore((state) => state.hydrate);
+  const onboardingHydrated = useOnboardingStore((state) => state.hydrated);
   const keyboardHints = useSettingsStore((state) => state.keyboardHints);
   const touchControls = useSettingsStore((state) => state.touchControls);
   const [controllerVisible, setControllerVisible] = useState(
@@ -137,6 +144,10 @@ export function GamePrototype() {
       }
     }
   }
+
+  useEffect(() => {
+    hydrateOnboarding();
+  }, [hydrateOnboarding]);
 
   useEffect(() => {
     if (gameStatus === "ready") setPaused(false);
@@ -216,6 +227,8 @@ export function GamePrototype() {
 
   const statusLabel = gameStatus === "ready" ? "Dunia siap · progres tersimpan lokal" : gameStatus === "error" ? "Dunia bermasalah" : "Memuat dunia…";
   const touchVisible = touchControls !== "never" && controllerVisible;
+  const tutorialEnabled = onboardingHydrated && mission.id === "save-our-river" && !briefingOpen
+    && shouldAutoShowTutorial({ status: onboardingStatus, replaying: replayingTutorial }, autoTutorial);
   const { isFullscreen, canFullscreen } = useFullscreenStage();
 
   return (
@@ -248,6 +261,7 @@ export function GamePrototype() {
                 onSkip={() => markBriefingSeen(mission.id)}
               />
             ) : null}
+            {tutorialEnabled ? <InteractiveTutorial enabled /> : null}
             <MissionHud
               missionNumber={mission.number}
               title={mission.titleIndonesia}

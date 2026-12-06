@@ -53,6 +53,8 @@ export const GAME_EVENTS = {
   RESTART_MISSION: "RESTART_MISSION",
   /** Phaser -> React: route/waypoint changed (drives distance + direction in the guide). */
   NAVIGATION_UPDATED: "NAVIGATION_UPDATED",
+  /** Phaser -> React: player moved in the world (tutorial validation). */
+  PLAYER_MOVED: "PLAYER_MOVED",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -125,6 +127,12 @@ export interface PlayerInputPayload {
   down: boolean;
   left: boolean;
   right: boolean;
+  /**
+   * Optional analog vector in screen space (-1..1 each). Absent or zero means
+   * "no analog input" and the booleans above are used (keyboard/D-pad path).
+   */
+  axisX?: number;
+  axisY?: number;
 }
 
 export interface FocusHotspotPayload {
@@ -161,6 +169,8 @@ export interface WorldPreferencesPayload {
   displayFont: string;
   /** Multiplier applied to in-canvas font sizes. */
   fontScale: number;
+  /** Allow tap/click-to-move on empty ground. */
+  tapToMove?: boolean;
 }
 
 export interface EmptyPayload {
@@ -176,6 +186,14 @@ export interface NavigationUpdatePayload {
   state: QuestRouteStatePayload;
   /** Perkiraan jarak tempuh dalam satuan tile. */
   distanceTiles: number;
+}
+
+export interface PlayerMovedPayload {
+  /** World position, useful for validation and debug only. */
+  x: number;
+  y: number;
+  /** True when this frame applied manual or auto movement. */
+  moving: boolean;
 }
 
 /**
@@ -206,4 +224,5 @@ export interface GameEventMap {
   SET_WORLD_PREFS: WorldPreferencesPayload;
   RESTART_MISSION: EmptyPayload;
   NAVIGATION_UPDATED: NavigationUpdatePayload;
+  PLAYER_MOVED: PlayerMovedPayload;
 }

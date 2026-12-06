@@ -52,10 +52,14 @@ export class WorldScene extends Phaser.Scene {
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> | null = null;
   private touchInput = { up: false, down: false, left: false, right: false };
+  private touchAxis = { x: 0, y: 0 };
   private facing: "up" | "down" | "left" | "right" = "down";
   private walkPhase = 0;
   private moving = false;
   private targetPoint: { waypoints: Array<{ x: number; y: number }>; hotspotId: string | null } | null = null;
+  private tapMarker: Phaser.GameObjects.Graphics | null = null;
+  private playerMovedAccumulator = 0;
+  private tapToMoveEnabled = true;
 
   private waterShine: Phaser.GameObjects.Graphics | null = null;
   private highlightRing: Phaser.GameObjects.Graphics | null = null;
@@ -105,6 +109,8 @@ export class WorldScene extends Phaser.Scene {
     this.blockedInputMs = 0;
     this.recoveryCooldownMs = 0;
     this.touchInput = { up: false, down: false, left: false, right: false };
+    this.touchAxis = { x: 0, y: 0 };
+    this.playerMovedAccumulator = 0;
 
     this.reducedMotion =
       typeof window !== "undefined" &&
@@ -138,6 +144,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.highlightRing = this.add.graphics().setDepth(4);
     this.createHotspotZones();
+    this.createTapInput();
     this.createParticles();
     this.createPlayer();
     this.updateNavigationRoute();
@@ -361,6 +368,76 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Tap-to-move on empty ground. Reuses the same A* and the same `targetPoint`
+   * the click-to-hotspot path uses, so there is exactly one auto-walk system.
+   * Taps that hit a hotspot zone are ignored here — the zone already owns its
+   * walk-and-interact behaviour — which prevents double routing.
+   */
+  private createTapInput(): void {
+    this.tapMarker = this.add.graphics().setDepth(2.2).setVisible(false);
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
+      this.handleGroundTap(pointer);
+    });
+  }
+
+  private handleGroundTap(pointer: Phaser.Input.Pointer): void {
+    if (this.paused || !this.map || !this.player || !this.tapToMoveEnabled) return;
+    if (pointer.rightButtonDown()) return;
+    // A tap that lands on an interactive object (hotspot zone / marker) belongs
+    // to that object, not to tap-to-move.
+    if (this.input.hitTestPointer(pointer).length > 0) return;
+
+    const grid = this.screenToGrid(pointer.worldX, pointer.worldY);
+    const safe = nearestWalkableCell(this.map, grid.gx, grid.gy, 10, 0, (gx, gy) => {
+      const point = isoToScreen(gx, gy, this.origin, PLAYER_ELEVATION);
+      return this.canStand(point.x, point.y);
+    });
+    if (!safe) {
+      this.showHint("Lokasi itu tidak bisa dijangkau");
+      this.drawTapMarker(pointer.worldX, pointer.worldY, false);
+      return;
+    }
+
+    const toScreen = (point: GridPoint) => isoToScreen(point.x, point.y, this.origin, PLAYER_ELEVATION);
+    const rawStart = this.screenToGrid(this.player.x, this.player.y);
+    let start: GridPoint = { x: Math.round(rawStart.gx), y: Math.round(rawStart.gy) };
+    if (!this.map.isWalkable(start.x, start.y)) {
+      const safeStart = nearestWalkableCell(this.map, start.x, start.y, 8);
+      if (safeStart) start = safeStart;
+    }
+    const { cols, rows } = this.grid;
+    const path = findGridPath(start, safe, {
+      width: cols,
+      height: rows,
+      allowDiagonal: false,
+      isWalkable: (point) => this.map?.isWalkable(point.x, point.y) === true,
+    });
+    const waypoints = path && path.length > 1 ? path.slice(1).map(toScreen) : [toScreen(safe)];
+    this.targetPoint = { waypoints, hotspotId: null };
+    const destination = waypoints[waypoints.length - 1];
+    this.drawTapMarker(destination.x, destination.y, true);
+  }
+
+  private drawTapMarker(x: number, y: number, valid: boolean): void {
+    const g = this.tapMarker;
+    if (!g) return;
+    g.clear();
+    const color = valid ? ISO_COLORS.gold : 0xd96a4a;
+    g.lineStyle(3, color, 0.95);
+    g.strokeEllipse(x, y + 8, 46, 22);
+    g.lineStyle(2, color, 0.55);
+    g.strokeEllipse(x, y + 8, 64, 30);
+    g.fillStyle(color, valid ? 0.9 : 0.7);
+    g.fillCircle(x, y - 8, 5);
+    g.setVisible(true);
+  }
+
+  private clearTapMarker(): void {
+    this.tapMarker?.clear();
+    this.tapMarker?.setVisible(false);
+  }
+
   private createParticles(): void {
     for (let i = 0; i < 14; i += 1) {
       const g = this.add.graphics().setDepth(7000);
@@ -477,11 +554,19 @@ export class WorldScene extends Phaser.Scene {
     const up = Boolean(this.cursors?.up.isDown) || Boolean(this.keys?.W.isDown) || this.touchInput.up;
     const down = Boolean(this.cursors?.down.isDown) || Boolean(this.keys?.S.isDown) || this.touchInput.down;
 
-    let vx = (right ? 1 : 0) - (left ? 1 : 0);
-    let vy = (down ? 1 : 0) - (up ? 1 : 0);
+    // One movement system, two input shapes: an analog vector when the joystick
+    // is active, otherwise the digital booleans from keyboard/D-pad. Only one of
+    // them is ever non-zero at a time, so nothing double-counts.
+    const analogX = this.touchAxis.x;
+    const analogY = this.touchAxis.y;
+    const hasAnalog = Math.abs(analogX) > 0.0001 || Math.abs(analogY) > 0.0001;
+
+    let vx = hasAnalog ? analogX : (right ? 1 : 0) - (left ? 1 : 0);
+    let vy = hasAnalog ? analogY : (down ? 1 : 0) - (up ? 1 : 0);
 
     if (vx !== 0 || vy !== 0) {
       this.targetPoint = null;
+      this.clearTapMarker();
     } else if (this.targetPoint) {
       const waypoint = this.targetPoint.waypoints[0];
       const hotspot = this.village?.hotspots.find((item) => item.id === this.targetPoint?.hotspotId);
@@ -498,6 +583,7 @@ export class WorldScene extends Phaser.Scene {
         const isFinalWaypoint = this.targetPoint.waypoints.length === 1;
         if ((isFinalWaypoint && distance < 8) || hotspotDistance < arrivalRange) {
           this.targetPoint = null;
+          this.clearTapMarker();
           if (hotspot) this.interact(hotspot);
           return;
         }
@@ -553,6 +639,17 @@ export class WorldScene extends Phaser.Scene {
     if (moved < 0.5) this.blockedInputMs += Math.min(delta, 50);
     else this.blockedInputMs = 0;
     if (this.blockedInputMs >= 900 && this.recoveryCooldownMs === 0) this.recoverFromStuck();
+
+    // Throttled movement signal: tutorials/telemetry only need "did the player
+    // actually move", so this fires after a small accumulated distance instead
+    // of every frame.
+    if (moved >= 0.5) {
+      this.playerMovedAccumulator += moved;
+      if (this.playerMovedAccumulator >= 48) {
+        this.playerMovedAccumulator = 0;
+        gameBridge.emit(GAME_EVENTS.PLAYER_MOVED, { x: this.player.x, y: this.player.y, moving: true });
+      }
+    }
   }
 
   private recoverFromStuck(): void {
@@ -572,6 +669,7 @@ export class WorldScene extends Phaser.Scene {
     const point = isoToScreen(safe.x, safe.y, this.origin, PLAYER_ELEVATION);
     this.player.setPosition(point.x, point.y);
     this.targetPoint = null;
+    this.clearTapMarker();
     this.updateNavigationRoute();
     console.warn(`[WorldScene] player recovery: ${this.missionId} -> ${safe.x},${safe.y}`);
     this.hintText?.setText("Posisi diamankan · coba jalan lagi");
@@ -740,6 +838,7 @@ export class WorldScene extends Phaser.Scene {
   /** Clicking a hotspot walks there first instead of teleporting. */
   private walkToHotspot(hotspot: LevelHotspot): void {
     if (!this.player || !this.map) return;
+    this.clearTapMarker();
     const grid = this.screenToGrid(hotspot.x, hotspot.y + 34);
     // The authored "stand here" point may sit inside a prop footprint. Resolve
     // it to the nearest cell whose full player footprint is actually free, so
@@ -809,6 +908,7 @@ export class WorldScene extends Phaser.Scene {
     this.hintText?.setVisible(!paused);
     if (paused) {
       this.targetPoint = null;
+      this.clearTapMarker();
       this.hovered = null;
       this.reportInteractTarget();
     } else {
@@ -828,6 +928,8 @@ export class WorldScene extends Phaser.Scene {
         this.showInteractionPrompts = payload.interactionPrompts;
         this.cameraFollowEnabled = payload.cameraFollow;
         this.reducedMotion = payload.reducedMotion;
+        this.tapToMoveEnabled = payload.tapToMove ?? true;
+        if (!this.tapToMoveEnabled) this.clearTapMarker();
         this.bodyFont = payload.bodyFont;
         this.displayFont = payload.displayFont;
         this.userFontScale = payload.fontScale;
@@ -845,6 +947,13 @@ export class WorldScene extends Phaser.Scene {
           left: Boolean(payload.left),
           right: Boolean(payload.right),
         };
+        this.touchAxis = { x: Number(payload.axisX) || 0, y: Number(payload.axisY) || 0 };
+        // Any manual input cancels auto-walk and its marker.
+        if (this.touchInput.up || this.touchInput.down || this.touchInput.left || this.touchInput.right
+          || this.touchAxis.x !== 0 || this.touchAxis.y !== 0) {
+          this.targetPoint = null;
+          this.clearTapMarker();
+        }
       }),
       gameBridge.on(GAME_EVENTS.REQUEST_INTERACT, () => this.interact(this.hovered)),
       gameBridge.on(GAME_EVENTS.FOCUS_HOTSPOT, (payload) => {

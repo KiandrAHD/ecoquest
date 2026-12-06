@@ -120,7 +120,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   // Mirror gameplay/tipography preferences into the Phaser scenes. Re-sent when
   // a scene reports ready because it may mount after the first push.
-  const { showInteractionPrompts, cameraFollow, reducedMotion, bodyFont, displayFont, fontScale, interfaceScale } =
+  const { showInteractionPrompts, cameraFollow, reducedMotion, bodyFont, displayFont, fontScale, interfaceScale, tapToMove } =
     settings;
   useEffect(() => {
     const push = (): void => {
@@ -131,6 +131,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         bodyFont: bodyFontStack(bodyFont),
         displayFont: displayFontStack(displayFont),
         fontScale: effectiveFontScale({ fontScale, interfaceScale }),
+        tapToMove,
       });
     };
     push();
@@ -140,7 +141,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       offReady();
       offMapReady();
     };
-  }, [showInteractionPrompts, cameraFollow, reducedMotion, bodyFont, displayFont, fontScale, interfaceScale]);
+  }, [showInteractionPrompts, cameraFollow, reducedMotion, bodyFont, displayFont, fontScale, interfaceScale, tapToMove]);
 
   return <>{children}</>;
 }
