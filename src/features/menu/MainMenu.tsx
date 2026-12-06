@@ -10,6 +10,8 @@ export function MainMenu() {
   const openSettings = useAppStore((state) => state.openSettings);
   const progress = useGameStore((state) => state.progression);
   const completions = useGameStore((state) => state.missionCompletions);
+  const storyMode = useGameStore((state) => state.storyMode);
+  const resumableStory = storyMode.status !== "not-started";
   const resumable = hasResumableProgress({
     missionCompletions: completions.length,
     hasInProgressOrCompleted: Object.values(progress.missions).some(
@@ -29,6 +31,9 @@ export function MainMenu() {
         <div className="mt-8 grid gap-3">
           <PrimaryButton size="lg" onClick={() => navigate("world-map")}>Mulai Permainan <span aria-hidden="true">→</span></PrimaryButton>
           {resumable ? <SecondaryButton variant="outline" size="lg" onClick={() => navigate("world-map")}>Lanjutkan Permainan</SecondaryButton> : null}
+          <SecondaryButton variant="outline" size="lg" onClick={() => navigate("story-mode")}>
+            {resumableStory ? "Lanjutkan Story Mode" : "New Adventure — Story Mode"}
+          </SecondaryButton>
           <SecondaryButton variant="outline" onClick={() => navigate("how-to-play")}>Cara Bermain <span aria-hidden="true">·</span> Tutorial & kontrol</SecondaryButton>
           <SecondaryButton variant="ghost" onClick={openSettings}>Pengaturan</SecondaryButton>
         </div>

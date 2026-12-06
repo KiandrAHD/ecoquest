@@ -60,6 +60,7 @@ if (import.meta.env.DEV || import.meta.env.PREVIEW) {
           missionCompletions: state.missionCompletions,
           worldState: state.worldState,
           story: state.story,
+          storyMode: state.storyMode,
         };
       },
       // Visual QA unlocks every authored mission through the app's own module

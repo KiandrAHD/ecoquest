@@ -10,6 +10,8 @@ import type {
   ReflectionEntry,
 } from "@/domain/types";
 import { createEmptyAssessmentProgress } from "@/domain/types";
+import { createEmptyStoryModeState } from "@/domain/story-mode/storyTypes";
+import { normalizeStoryModeState } from "@/services/storage/storyModeSave";
 import type { MissionId } from "@/types";
 import { clampEcoCoins, normalizeIndicators } from "@/domain/invariants";
 import { MISSION_DEFINITIONS } from "@/data/missionDefinitions";
@@ -27,7 +29,7 @@ import { createInitialProgression, reconcileProgression } from "@/engine/mission
  * migration can branch on `version`.
  */
 export const GAME_SAVE_KEY = "ecoquest.save.v1";
-export const GAME_SAVE_VERSION = 6;
+export const GAME_SAVE_VERSION = 7;
 
 /**
  * Migrasi v1 -> v2: `worldState` ditambahkan untuk konsekuensi lingkungan.
@@ -40,6 +42,9 @@ export const GAME_SAVE_VERSION = 6;
  *   progres energi pemain lama tidak hilang. Save lama tetap valid:
  *   `normalizeGameSave` mengisi field baru dengan state aman, memetakan
  *   indikator lama ke indikator baru, dan memperbaiki rantai unlock.
+ * Migrasi v6 -> v7: `storyMode` ditambahkan sebagai namespace progresi Story
+ *   Mode yang terisolasi. Save lama tetap valid: field Mission Mode tidak
+ *   disentuh, dan `normalizeStoryModeState` mengisi state Story Mode kosong.
  */
 
 export interface StoredGameSave {
@@ -73,6 +78,7 @@ export function createDefaultDomainState(): GameDomainState {
     missionCompletions: [],
     worldState: { appliedEffectIds: [], permanentEffectIds: [] },
     story: { flags: [], committedDecisionIds: [] },
+    storyMode: createEmptyStoryModeState(),
   };
 }
 
@@ -358,6 +364,7 @@ export function normalizeGameSave(raw: unknown): GameDomainState {
     missionCompletions: normalizeMissionCompletions(source.missionCompletions, progression, completionTimestamp),
     worldState: normalizeWorldState(source.worldState),
     story: normalizeStory(source.story),
+    storyMode: normalizeStoryModeState(source.storyMode),
   };
 }
 

@@ -12,6 +12,7 @@ import { PostTest } from "@/features/education/PostTest";
 import { LearningReport } from "@/features/education/LearningReport";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { useAppStore } from "@/stores/appStore";
+import { StoryModeScreen } from "@/features/story-mode/StoryModeScreen";
 
 /**
  * Phaser is only needed by the world map and the mission world. Both screens
@@ -40,7 +41,7 @@ function ScreenLoading({ label }: { label: string }) {
 
 export function App() {
   const screen = useAppStore((state) => state.screen);
-  const showHeader = screen !== "game-prototype";
+  const showHeader = screen !== "game-prototype" && screen !== "story-mode";
   const page = {
     landing: <LandingPage />,
     menu: <MainMenu />,
@@ -56,6 +57,7 @@ export function App() {
     "pre-test": <PreTest />,
     "post-test": <PostTest />,
     "learning-report": <LearningReport />,
+    "story-mode": <StoryModeScreen />,
     "game-prototype": (
       <Suspense fallback={<ScreenLoading label="Memuat dunia misi..." />}>
         <GamePrototype />

@@ -51,6 +51,7 @@ import {
   registerWorldEffects,
   retainPermanentWorldEffects,
 } from "@/game/systems/world-effects/worldStateTransitions";
+import { createEmptyStoryModeState, type StoryModeState } from "@/domain/story-mode/storyTypes";
 
 /** Explicit persistence status so the UI can surface real save failures. */
 export type SaveStatus = "idle" | "saved" | "error" | "unavailable";
@@ -82,6 +83,14 @@ export interface GameStoreState extends GameDomainState {
   markBriefingSeen: (missionId: MissionId) => void;
   /** Sets narrative flags (used when a story event is acknowledged). */
   markStoryFlags: (flags: string[]) => void;
+
+  // --- Story Mode (isolated namespace; never touches Mission Mode state) ---
+  /** Applies a validated Story Mode state transition and autosaves it. */
+  commitStoryMode: (updater: (state: StoryModeState) => StoryModeState) => void;
+  /** Starts (or restarts) a Story Mode adventure without touching Mission Mode. */
+  resetStoryMode: () => void;
+  /** Resets ONLY Mission Mode progression; Story Mode data is preserved. */
+  resetMissionProgressOnly: () => void;
 }
 
 function withMission(
@@ -193,6 +202,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       missionCompletions: partial.missionCompletions ?? current.missionCompletions,
       worldState: partial.worldState ?? current.worldState,
       story: partial.story ?? current.story,
+      storyMode: partial.storyMode ?? current.storyMode,
     };
     const state = settleMissionCompletion(draft);
     const ok = saveGameSave(state);
@@ -209,6 +219,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       missionCompletions: state.missionCompletions,
       worldState: state.worldState,
       story: state.story,
+      storyMode: state.storyMode,
       saveStatus: ok ? "saved" : "unavailable",
       lastSavedAt: ok ? new Date().toISOString() : current.lastSavedAt,
     };
@@ -229,10 +240,46 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set({ ...createDefaultDomainState(), lastSavedAt: null, saveStatus: "idle", hydrated: true });
     },
 
+    /**
+     * Full game reset. Kept for explicit "erase everything" flows; it clears
+     * both Mission Mode and Story Mode. Mission-only reset is
+     * {@link resetMissionProgressOnly}.
+     */
     resetProgress: () => {
       clearGameSave();
       set({ ...createDefaultDomainState(), lastSavedAt: null, saveStatus: "idle", hydrated: true });
     },
+
+    resetMissionProgressOnly: () =>
+      set((state) => {
+        // Only Mission Mode fields are replaced. Story Mode progression is
+        // carried across untouched, and the save stays atomic.
+        const defaults = createDefaultDomainState();
+        return autosave({
+          player: defaults.player,
+          city: defaults.city,
+          progression: defaults.progression,
+          learning: defaults.learning,
+          miniGames: defaults.miniGames,
+          assessments: defaults.assessments,
+          briefingsSeen: defaults.briefingsSeen,
+          reflections: defaults.reflections,
+          decisionHistory: defaults.decisionHistory,
+          missionCompletions: defaults.missionCompletions,
+          worldState: defaults.worldState,
+          story: defaults.story,
+          storyMode: state.storyMode,
+        });
+      }),
+
+    commitStoryMode: (updater) =>
+      set((state) => {
+        const next = updater(state.storyMode);
+        if (next === state.storyMode) return {};
+        return autosave({ storyMode: next });
+      }),
+
+    resetStoryMode: () => set(() => autosave({ storyMode: createEmptyStoryModeState() })),
 
     startMission: (missionId) =>
       set((state) => autosave({ progression: withMission(state.progression, missionId, startMission) })),

@@ -43,7 +43,7 @@ describe("onboarding storage and existing save compatibility", () => {
     const state = normalizeGameSave({ version: GAME_SAVE_VERSION, state: {} });
     expect(state.player.ecoCoins).toBe(150);
     expect(state.progression.missions["save-our-river"].status).toBe("available");
-    expect(GAME_SAVE_VERSION).toBe(6);
+    expect(GAME_SAVE_VERSION).toBe(7);
   });
 
   it("loads pending by default and persists complete/skip states", async () => {

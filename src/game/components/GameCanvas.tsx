@@ -14,6 +14,9 @@ interface GameCanvasProps {
   kind?: GameKind;
   /** Mission whose district the shared WorldScene should load. */
   missionId?: MissionId | null;
+  /** Story region the Story WorldScene should load (kind "story" only). */
+  storyRegionId?: string | null;
+  storyEpisodeId?: string | null;
 }
 
 /**
@@ -28,7 +31,7 @@ interface GameCanvasProps {
  * the Fullscreen API live in the surrounding {@link GameplayStage}, so the whole
  * stage — not just the canvas — becomes the fullscreen element.
  */
-export function GameCanvas({ className, kind = "mission", missionId }: GameCanvasProps) {
+export function GameCanvas({ className, kind = "mission", missionId, storyRegionId, storyEpisodeId }: GameCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -111,7 +114,7 @@ export function GameCanvas({ className, kind = "mission", missionId }: GameCanva
     });
 
     try {
-      gameRef.current = createGame(container, { kind, missionId: selectedMissionId });
+      gameRef.current = createGame(container, { kind, missionId: selectedMissionId, storyRegionId, storyEpisodeId });
       if (import.meta.env.DEV || import.meta.env.PREVIEW) {
         window.__ECOQUEST_GAME__ = gameRef.current;
       }
@@ -146,6 +149,8 @@ export function GameCanvas({ className, kind = "mission", missionId }: GameCanva
   }, [
     kind,
     selectedMissionId,
+    storyRegionId,
+    storyEpisodeId,
     openPanel,
     recordGameEvent,
     recordVisit,

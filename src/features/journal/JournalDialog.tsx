@@ -63,7 +63,7 @@ export function JournalDialog() {
   const discoveries = useAppStore((state) => state.discoveries);
   const lastSavedAt = useAppStore((state) => state.lastSavedAt);
   const resetProgress = useAppStore((state) => state.resetProgress);
-  const resetGameProgress = useGameStore((state) => state.resetProgress);
+  const resetGameProgress = useGameStore((state) => state.resetMissionProgressOnly);
   const progression = useGameStore((state) => state.progression);
   const gameLastSavedAt = useGameStore((state) => state.lastSavedAt);
   const decisionHistory = useGameStore((state) => state.decisionHistory);

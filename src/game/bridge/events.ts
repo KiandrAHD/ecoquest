@@ -55,6 +55,30 @@ export const GAME_EVENTS = {
   NAVIGATION_UPDATED: "NAVIGATION_UPDATED",
   /** Phaser -> React: player moved in the world (tutorial validation). */
   PLAYER_MOVED: "PLAYER_MOVED",
+
+  // --- Story Mode (isolated; never reinterprets mission events) ---
+  /** Phaser -> React: the Story Mode world scene finished building. */
+  STORY_SCENE_READY: "STORY_SCENE_READY",
+  /** Phaser -> React: the nearest Story interactable changed (or none). */
+  STORY_INTERACT_TARGET_CHANGED: "STORY_INTERACT_TARGET_CHANGED",
+  /** Phaser -> React: the player triggered an interactable / collectible. */
+  STORY_INTERACTION_REQUESTED: "STORY_INTERACTION_REQUESTED",
+  /** Phaser -> React: the player entered a discovery zone. */
+  STORY_LOCATION_DISCOVERED: "STORY_LOCATION_DISCOVERED",
+  /** Phaser -> React: the player reached a region exit. */
+  STORY_EXIT_ENTERED: "STORY_EXIT_ENTERED",
+  /** Phaser -> React: the active region changed. */
+  STORY_REGION_CHANGED: "STORY_REGION_CHANGED",
+  /** Phaser -> React: a safe checkpoint position was reported. */
+  STORY_CHECKPOINT_SAVED: "STORY_CHECKPOINT_SAVED",
+  /** React -> Phaser: load a region (with an optional spawn override). */
+  STORY_SET_REGION: "STORY_SET_REGION",
+  /** React -> Phaser: pause Story Mode input and simulation. */
+  STORY_PAUSE_GAME: "STORY_PAUSE_GAME",
+  /** React -> Phaser: resume Story Mode input and simulation. */
+  STORY_RESUME_GAME: "STORY_RESUME_GAME",
+  /** React -> Phaser: the player pressed the Story interact control. */
+  STORY_REQUEST_INTERACT: "STORY_REQUEST_INTERACT",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -196,6 +220,63 @@ export interface PlayerMovedPayload {
   moving: boolean;
 }
 
+export type StoryFacingPayload = "up" | "down" | "left" | "right";
+
+export interface StorySceneReadyPayload {
+  regionId: string;
+  episodeId: string;
+}
+
+/** Regexp-free union of Story interactable kinds (kept in sync with content). */
+export type StoryInteractKindPayload = "npc" | "object" | "inspect" | "collect";
+
+export interface StoryInteractTargetPayload {
+  id: string | null;
+  label: string;
+  prompt: string;
+  kind: StoryInteractKindPayload | null;
+}
+
+export interface StoryInteractionPayload {
+  id: string;
+  kind: StoryInteractKindPayload;
+  objectId: string;
+  characterId?: string;
+  dialogueId?: string;
+  collectibleId?: string;
+}
+
+export interface StoryLocationDiscoveredPayload {
+  locationId: string;
+  label: string;
+}
+
+export interface StoryExitPayload {
+  exitId: string;
+  label: string;
+  toRegionId: string;
+  toEpisodeId: string;
+}
+
+export interface StoryRegionChangedPayload {
+  regionId: string;
+  episodeId: string;
+}
+
+export interface StoryCheckpointPayload {
+  regionId: string;
+  episodeId: string;
+  x: number;
+  y: number;
+  facing: StoryFacingPayload;
+}
+
+export interface StorySetRegionPayload {
+  regionId: string;
+  episodeId: string;
+  spawn?: { x: number; y: number; facing: StoryFacingPayload };
+}
+
 /**
  * Typed mapping of every event to its payload. Used to make the bridge fully typed.
  */
@@ -225,4 +306,15 @@ export interface GameEventMap {
   RESTART_MISSION: EmptyPayload;
   NAVIGATION_UPDATED: NavigationUpdatePayload;
   PLAYER_MOVED: PlayerMovedPayload;
+  STORY_SCENE_READY: StorySceneReadyPayload;
+  STORY_INTERACT_TARGET_CHANGED: StoryInteractTargetPayload;
+  STORY_INTERACTION_REQUESTED: StoryInteractionPayload;
+  STORY_LOCATION_DISCOVERED: StoryLocationDiscoveredPayload;
+  STORY_EXIT_ENTERED: StoryExitPayload;
+  STORY_REGION_CHANGED: StoryRegionChangedPayload;
+  STORY_CHECKPOINT_SAVED: StoryCheckpointPayload;
+  STORY_SET_REGION: StorySetRegionPayload;
+  STORY_PAUSE_GAME: EmptyPayload;
+  STORY_RESUME_GAME: EmptyPayload;
+  STORY_REQUEST_INTERACT: EmptyPayload;
 }

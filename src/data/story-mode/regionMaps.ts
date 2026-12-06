@@ -1,0 +1,326 @@
+import type { StoryCondition } from "@/domain/story-mode/storyConditions";
+import type { StoryFacing, StoryRegionId } from "@/domain/story-mode/storyTypes";
+import type { StoryInteractableDefinition } from "@/domain/story-mode/worldTypes";
+import { STORY_TILE_SIZE } from "./regionDefinitions";
+
+export interface StoryBlock {
+  /** Tile coordinates. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: "wall" | "water" | "building" | "tree" | "rock";
+}
+
+export interface StoryDiscoveryZone {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  radius: number;
+}
+
+export interface StoryRegionExit {
+  id: string;
+  label: string;
+  /** World position (logical pixels). */
+  x: number;
+  y: number;
+  radius: number;
+  toRegionId: StoryRegionId;
+  toEpisodeId: string;
+  requires?: StoryCondition[];
+}
+
+export interface StoryRegionMap {
+  regionId: StoryRegionId;
+  episodeId: string;
+  tileSize: number;
+  cols: number;
+  rows: number;
+  palette: {
+    ground: number;
+    groundAlt: number;
+    path: number;
+    water: number;
+    wall: number;
+    accent: number;
+  };
+  spawn: { tileX: number; tileY: number; facing: StoryFacing };
+  blockers: StoryBlock[];
+  water: StoryBlock[];
+  interactables: StoryInteractableDefinition[];
+  discoveryZones: StoryDiscoveryZone[];
+  exits: StoryRegionExit[];
+  ambient: string;
+}
+
+function border(cols: number, rows: number, thickness = 1): StoryBlock[] {
+  return [
+    { x: 0, y: 0, w: cols, h: thickness, kind: "wall" },
+    { x: 0, y: rows - thickness, w: cols, h: thickness, kind: "wall" },
+    { x: 0, y: 0, w: thickness, h: rows, kind: "wall" },
+    { x: cols - thickness, y: 0, w: thickness, h: rows, kind: "wall" },
+  ];
+}
+
+function rect(x: number, y: number, w: number, h: number, kind: StoryBlock["kind"]): StoryBlock {
+  return { x, y, w, h, kind };
+}
+
+const GREENHAVEN: StoryRegionMap = {
+  regionId: "greenhaven-village",
+  episodeId: "ep-prologue",
+  tileSize: STORY_TILE_SIZE,
+  cols: 40,
+  rows: 30,
+  palette: { ground: 0xcfe6b8, groundAlt: 0xbfdca6, path: 0xe6d9b0, water: 0x6fb3d8, wall: 0x8a6a4a, accent: 0x7ab04a },
+  spawn: { tileX: 20, tileY: 16, facing: "down" },
+  blockers: [
+    ...border(40, 30),
+    rect(6, 8, 5, 4, "building"),
+    rect(27, 7, 6, 4, "building"),
+    rect(9, 20, 3, 3, "tree"),
+    rect(30, 21, 3, 3, "tree"),
+    rect(22, 22, 4, 2, "rock"),
+    rect(17, 6, 2, 2, "building"),
+  ],
+  water: [rect(2, 24, 36, 4, "water")],
+  interactables: [
+    { id: "aruna", kind: "npc", x: 20 * 32, y: 14 * 32, label: "Aruna", prompt: "Bicara dengan Aruna", characterId: "aruna", dialogueId: "dlg-aruna" },
+    { id: "rangga", kind: "npc", x: 16 * 32, y: 11 * 32, label: "Pak Rangga", prompt: "Bicara dengan Pak Rangga", characterId: "rangga", dialogueId: "dlg-rangga" },
+    { id: "tari", kind: "npc", x: 26 * 32, y: 12 * 32, label: "Bu Tari", prompt: "Bicara dengan Bu Tari", characterId: "tari", dialogueId: "dlg-tari" },
+    { id: "tiko", kind: "npc", x: 12 * 32, y: 17 * 32, label: "Tiko", prompt: "Bicara dengan Tiko", characterId: "tiko", dialogueId: "dlg-tiko" },
+    { id: "clue-river-silt", kind: "inspect", x: 13 * 32, y: 21 * 32, label: "Endapan Lumpur", prompt: "Periksa endapan lumpur", dialogueId: "dlg-clue-silt" },
+    { id: "clue-river-foam", kind: "inspect", x: 26 * 32, y: 21 * 32, label: "Busa Sungai", prompt: "Periksa busa sungai", dialogueId: "dlg-clue-foam" },
+    { id: "collect-doc-notice", kind: "collect", x: 8 * 32, y: 15 * 32, label: "Pengumuman Desa", prompt: "Ambil pengumuman", collectibleId: "doc-greenhaven-notice" },
+    { id: "collect-compass", kind: "collect", x: 30 * 32, y: 17 * 32, label: "Kompas Tua", prompt: "Ambil kompas", collectibleId: "relic-old-compass" },
+    { id: "collect-moss", kind: "collect", x: 6 * 32, y: 22 * 32, label: "Lumut Air", prompt: "Ambil contoh lumut", collectibleId: "nature-moss-sample" },
+    { id: "collect-well-memory", kind: "collect", x: 34 * 32, y: 12 * 32, label: "Kenangan Sumur", prompt: "Periksa kenangan sumur", collectibleId: "memory-fragment-well" },
+  ],
+  discoveryZones: [
+    { id: "greenhaven-market-square", label: "Alun-Alun Desa", x: 20 * 32, y: 12 * 32, radius: 70 },
+    { id: "greenhaven-riverbank", label: "Tepian Sungai", x: 20 * 32, y: 21 * 32, radius: 80 },
+    { id: "greenhaven-old-well", label: "Sumur Lama", x: 34 * 32, y: 12 * 32, radius: 60 },
+  ],
+  exits: [
+    {
+      id: "exit-greenhaven-woods",
+      label: "Jalan ke Whispering Woods",
+      x: 39 * 32,
+      y: 16 * 32,
+      radius: 60,
+      toRegionId: "whispering-woods",
+      toEpisodeId: "ep-woods",
+      requires: [
+        { type: "flag-is-set", flag: "prologue-complete" },
+        { type: "region-is-unlocked", regionId: "whispering-woods" },
+      ],
+    },
+  ],
+  ambient: "Greenhaven Village — sungai kecil desa",
+};
+
+const WOODS: StoryRegionMap = {
+  regionId: "whispering-woods",
+  episodeId: "ep-woods",
+  tileSize: STORY_TILE_SIZE,
+  cols: 44,
+  rows: 32,
+  palette: { ground: 0xbfe0b0, groundAlt: 0xa9d49a, path: 0xd8c89a, water: 0x6fb3d8, wall: 0x5a4634, accent: 0x4f8f5a },
+  spawn: { tileX: 3, tileY: 16, facing: "right" },
+  blockers: [
+    ...border(44, 32),
+    rect(8, 8, 4, 4, "tree"),
+    rect(15, 12, 5, 5, "tree"),
+    rect(24, 7, 6, 4, "tree"),
+    rect(31, 15, 5, 6, "tree"),
+    rect(12, 22, 6, 4, "tree"),
+    rect(26, 23, 7, 4, "tree"),
+    rect(20, 17, 3, 3, "rock"),
+  ],
+  water: [rect(20, 28, 20, 3, "water")],
+  interactables: [
+    { id: "nara", kind: "npc", x: 6 * 32, y: 15 * 32, label: "Nara", prompt: "Bicara dengan Nara", characterId: "nara", dialogueId: "dlg-nara" },
+    { id: "woods-sick-tree", kind: "inspect", x: 15 * 32, y: 10 * 32, label: "Pohon Sakit", prompt: "Periksa pohon sakit", dialogueId: "dlg-woods-sick-tree" },
+    { id: "woods-hidden-grove", kind: "inspect", x: 38 * 32, y: 24 * 32, label: "Koridor Tersembunyi", prompt: "Periksa koridor hewan" },
+    { id: "collect-woods-logbook", kind: "collect", x: 24 * 32, y: 13 * 32, label: "Buku Catatan Hutan", prompt: "Ambil buku catatan", collectibleId: "document-woods-logbook" },
+  ],
+  discoveryZones: [
+    { id: "woods-old-trail", label: "Jalur Lama", x: 10 * 32, y: 15 * 32, radius: 70 },
+    { id: "woods-hidden-grove", label: "Koridor Hewan Tersembunyi", x: 38 * 32, y: 24 * 32, radius: 80 },
+  ],
+  exits: [
+    { id: "exit-woods-greenhaven", label: "Kembali ke Greenhaven", x: 32, y: 16 * 32, radius: 60, toRegionId: "greenhaven-village", toEpisodeId: "ep-prologue" },
+    {
+      id: "exit-woods-river",
+      label: "Jalan ke Silverstream",
+      x: 43 * 32,
+      y: 8 * 32,
+      radius: 60,
+      toRegionId: "silverstream-river",
+      toEpisodeId: "ep-river",
+      requires: [
+        { type: "flag-is-set", flag: "woods-complete" },
+        { type: "region-is-unlocked", regionId: "silverstream-river" },
+      ],
+    },
+  ],
+  ambient: "Whispering Woods — hutan berkeanekaragaman tinggi",
+};
+
+const RIVER: StoryRegionMap = {
+  regionId: "silverstream-river",
+  episodeId: "ep-river",
+  tileSize: STORY_TILE_SIZE,
+  cols: 44,
+  rows: 30,
+  palette: { ground: 0xc8e2d0, groundAlt: 0xb4d8bf, path: 0xe0d4ac, water: 0x4f8fb0, wall: 0x6a6a72, accent: 0x4f8fb0 },
+  spawn: { tileX: 3, tileY: 15, facing: "right" },
+  blockers: [...border(44, 30), rect(6, 6, 4, 3, "rock"), rect(34, 20, 5, 4, "rock"), rect(16, 22, 4, 3, "building")],
+  water: [rect(2, 12, 40, 6, "water")],
+  interactables: [
+    { id: "sari", kind: "npc", x: 6 * 32, y: 10 * 32, label: "Dr. Sari", prompt: "Bicara dengan Dr. Sari", characterId: "sari", dialogueId: "dlg-sari" },
+    { id: "river-sample-upstream", kind: "inspect", x: 10 * 32, y: 20 * 32, label: "Titik Hulu", prompt: "Ambil sampel hulu", dialogueId: "dlg-river-sample-up" },
+    { id: "river-sample-downstream", kind: "inspect", x: 36 * 32, y: 20 * 32, label: "Titik Hilir", prompt: "Ambil sampel hilir", dialogueId: "dlg-river-sample-down" },
+    { id: "collect-river-gauge", kind: "collect", x: 30 * 32, y: 8 * 32, label: "Alat Ukur Sungai", prompt: "Ambil alat ukur", collectibleId: "relic-river-gauge" },
+  ],
+  discoveryZones: [
+    { id: "river-upstream", label: "Hulu Jernih", x: 10 * 32, y: 18 * 32, radius: 70 },
+    { id: "river-downstream", label: "Hilir Keruh", x: 36 * 32, y: 18 * 32, radius: 70 },
+  ],
+  exits: [
+    { id: "exit-river-woods", label: "Kembali ke Whispering Woods", x: 32, y: 15 * 32, radius: 60, toRegionId: "whispering-woods", toEpisodeId: "ep-woods" },
+    {
+      id: "exit-river-emberfield",
+      label: "Jalan ke Emberfield",
+      x: 43 * 32,
+      y: 15 * 32,
+      radius: 60,
+      toRegionId: "emberfield-town",
+      toEpisodeId: "ep-emberfield",
+      requires: [
+        { type: "flag-is-set", flag: "river-complete" },
+        { type: "region-is-unlocked", regionId: "emberfield-town" },
+      ],
+    },
+  ],
+  ambient: "Silverstream River — sungai utama Verdantia",
+};
+
+const EMBERFIELD: StoryRegionMap = {
+  regionId: "emberfield-town",
+  episodeId: "ep-emberfield",
+  tileSize: STORY_TILE_SIZE,
+  cols: 42,
+  rows: 32,
+  palette: { ground: 0xe6d2a8, groundAlt: 0xdcc48f, path: 0xc9a86a, water: 0x6fb3d8, wall: 0x9a5f3a, accent: 0xc58b3a },
+  spawn: { tileX: 3, tileY: 16, facing: "right" },
+  blockers: [
+    ...border(42, 32),
+    rect(7, 6, 5, 4, "building"),
+    rect(16, 6, 5, 4, "building"),
+    rect(27, 7, 6, 4, "building"),
+    rect(9, 22, 5, 4, "building"),
+    rect(28, 22, 6, 4, "building"),
+    rect(20, 15, 3, 3, "rock"),
+  ],
+  water: [],
+  interactables: [
+    { id: "suri", kind: "npc", x: 14 * 32, y: 13 * 32, label: "Bu Suri", prompt: "Bicara dengan Bu Suri", characterId: "suri", dialogueId: "dlg-suri" },
+    { id: "emberfield-sorting-bin", kind: "inspect", x: 22 * 32, y: 14 * 32, label: "Tempat Pemilahan", prompt: "Periksa tempat pemilahan", dialogueId: "dlg-emberfield-sorting" },
+    { id: "collect-emberfield-seed", kind: "collect", x: 30 * 32, y: 18 * 32, label: "Benih Lokal", prompt: "Ambil benih lokal", collectibleId: "nature-emberfield-seed" },
+  ],
+  discoveryZones: [{ id: "emberfield-market", label: "Pasar Emberfield", x: 20 * 32, y: 12 * 32, radius: 80 }],
+  exits: [
+    { id: "exit-emberfield-river", label: "Kembali ke Silverstream", x: 32, y: 16 * 32, radius: 60, toRegionId: "silverstream-river", toEpisodeId: "ep-river" },
+    {
+      id: "exit-emberfield-sunpeak",
+      label: "Jalan ke Sunpeak",
+      x: 41 * 32,
+      y: 16 * 32,
+      radius: 60,
+      toRegionId: "sunpeak-highlands",
+      toEpisodeId: "ep-sunpeak",
+      requires: [
+        { type: "flag-is-set", flag: "emberfield-complete" },
+        { type: "region-is-unlocked", regionId: "sunpeak-highlands" },
+      ],
+    },
+  ],
+  ambient: "Emberfield Town — kota pasar dan daur ulang",
+};
+
+const SUNPEAK: StoryRegionMap = {
+  regionId: "sunpeak-highlands",
+  episodeId: "ep-sunpeak",
+  tileSize: STORY_TILE_SIZE,
+  cols: 42,
+  rows: 30,
+  palette: { ground: 0xe8dcae, groundAlt: 0xd8c98c, path: 0xc9b072, water: 0x6fb3d8, wall: 0x8a7a5a, accent: 0xd0a94a },
+  spawn: { tileX: 3, tileY: 15, facing: "right" },
+  blockers: [...border(42, 30), rect(8, 6, 4, 3, "rock"), rect(20, 8, 5, 4, "rock"), rect(30, 18, 5, 4, "rock"), rect(14, 20, 4, 3, "rock")],
+  water: [],
+  interactables: [
+    { id: "bayu", kind: "npc", x: 6 * 32, y: 14 * 32, label: "Bayu", prompt: "Bicara dengan Bayu", characterId: "bayu", dialogueId: "dlg-bayu" },
+    { id: "sunpeak-panel-site", kind: "inspect", x: 22 * 32, y: 12 * 32, label: "Lokasi Panel Surya", prompt: "Periksa lokasi panel", dialogueId: "dlg-sunpeak-panel-site" },
+    { id: "collect-sunpeak-plan", kind: "collect", x: 30 * 32, y: 10 * 32, label: "Rencana Energi", prompt: "Ambil rencana energi", collectibleId: "document-sunpeak-plan" },
+  ],
+  discoveryZones: [{ id: "sunpeak-ridge", label: "Punggungan Berangin", x: 22 * 32, y: 16 * 32, radius: 80 }],
+  exits: [
+    { id: "exit-sunpeak-emberfield", label: "Kembali ke Emberfield", x: 32, y: 15 * 32, radius: 60, toRegionId: "emberfield-town", toEpisodeId: "ep-emberfield" },
+    {
+      id: "exit-sunpeak-sanctuary",
+      label: "Jalan ke Forgotten Sanctuary",
+      x: 41 * 32,
+      y: 15 * 32,
+      radius: 60,
+      toRegionId: "forgotten-sanctuary",
+      toEpisodeId: "ep-finale",
+      requires: [
+        { type: "flag-is-set", flag: "sunpeak-complete" },
+        { type: "region-is-unlocked", regionId: "forgotten-sanctuary" },
+      ],
+    },
+  ],
+  ambient: "Sunpeak Highlands — dataran tinggi energi bersih",
+};
+
+const SANCTUARY: StoryRegionMap = {
+  regionId: "forgotten-sanctuary",
+  episodeId: "ep-finale",
+  tileSize: STORY_TILE_SIZE,
+  cols: 40,
+  rows: 30,
+  palette: { ground: 0xbcd8a8, groundAlt: 0xa8ca94, path: 0xd8cc9a, water: 0x6fb3d8, wall: 0x4a5a44, accent: 0x5a8b5a },
+  spawn: { tileX: 4, tileY: 15, facing: "right" },
+  blockers: [
+    ...border(40, 30),
+    rect(8, 6, 4, 4, "tree"),
+    rect(24, 6, 5, 4, "tree"),
+    rect(10, 21, 5, 4, "tree"),
+    rect(26, 21, 5, 4, "tree"),
+    rect(18, 13, 4, 4, "rock"),
+  ],
+  water: [rect(15, 25, 12, 3, "water")],
+  interactables: [
+    { id: "penjaga", kind: "npc", x: 6 * 32, y: 14 * 32, label: "Penjaga Hutan", prompt: "Bicara dengan Penjaga", characterId: "penjaga", dialogueId: "dlg-penjaga" },
+    { id: "sanctuary-heart", kind: "inspect", x: 20 * 32, y: 14 * 32, label: "Jantung Lembah", prompt: "Capai jantung lembah" },
+    { id: "collect-sanctuary-stone", kind: "collect", x: 33 * 32, y: 20 * 32, label: "Batu Kenangan", prompt: "Periksa batu kenangan", collectibleId: "memory-sanctuary-stone" },
+  ],
+  discoveryZones: [{ id: "sanctuary-heart", label: "Jantung Lembah", x: 20 * 32, y: 14 * 32, radius: 90 }],
+  exits: [
+    { id: "exit-sanctuary-sunpeak", label: "Kembali ke Sunpeak", x: 32, y: 15 * 32, radius: 60, toRegionId: "sunpeak-highlands", toEpisodeId: "ep-sunpeak" },
+  ],
+  ambient: "The Forgotten Sanctuary — lembah tempat semua jalur bertemu",
+};
+
+export const STORY_REGION_MAPS: StoryRegionMap[] = [GREENHAVEN, WOODS, RIVER, EMBERFIELD, SUNPEAK, SANCTUARY];
+
+export const STORY_REGION_MAP_BY_ID: ReadonlyMap<string, StoryRegionMap> = new Map(
+  STORY_REGION_MAPS.map((map) => [map.regionId, map]),
+);
+
+export function getStoryRegionMap(regionId: string): StoryRegionMap | undefined {
+  return STORY_REGION_MAP_BY_ID.get(regionId);
+}

@@ -1,4 +1,5 @@
 import type { MissionId } from "@/types";
+import type { StoryModeState } from "@/domain/story-mode/storyTypes";
 
 /**
  * Six city simulation indicator keys. Range 0-100, clamped at every boundary.
@@ -362,6 +363,8 @@ export interface GameDomainState {
   worldState: WorldState;
   /** Narrative flags and committed story decisions. */
   story: StoryState;
+  /** Independent Story Mode progression. Never reuse `story` for this domain. */
+  storyMode: StoryModeState;
 }
 
 /** Result of validating/applying a decision. Includes before/after snapshot. */
