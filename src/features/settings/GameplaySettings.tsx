@@ -1,7 +1,10 @@
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { Toggle } from "@/components/ui/Toggle";
 import { TOUCH_CONTROL_OPTIONS, type TouchControlMode } from "@/data/settings";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useOnboardingStore } from "@/stores/onboardingStore";
+import { useAppStore } from "@/stores/appStore";
 import { SettingsDivider, SettingsSection } from "@/features/settings/SettingsSection";
 
 const TOUCH_OPTIONS = TOUCH_CONTROL_OPTIONS.map((option) => ({
@@ -16,7 +19,20 @@ export function GameplaySettings() {
   const cameraFollow = useSettingsStore((state) => state.cameraFollow);
   const touchControls = useSettingsStore((state) => state.touchControls);
   const keyboardHints = useSettingsStore((state) => state.keyboardHints);
+  const autoTutorial = useSettingsStore((state) => state.autoTutorial);
+  const tapToMove = useSettingsStore((state) => state.tapToMove);
   const update = useSettingsStore((state) => state.update);
+  const startReplay = useOnboardingStore((state) => state.startReplay);
+  const closeSettings = useAppStore((state) => state.closeSettings);
+  const selectMission = useAppStore((state) => state.selectMission);
+  const navigate = useAppStore((state) => state.navigate);
+
+  const replayTutorial = (): void => {
+    closeSettings();
+    startReplay();
+    selectMission("save-our-river");
+    navigate("game-prototype");
+  };
 
   return (
     <div className="space-y-6">
@@ -44,11 +60,23 @@ export function GameplaySettings() {
           checked={cameraFollow}
           onChange={(value) => update({ cameraFollow: value })}
         />
+        <SettingsDivider />
+        <Toggle
+          label="Tutorial otomatis pemain baru"
+          description="Menampilkan tutorial interaktif saat pertama kali masuk Mission 01. Kamu selalu bisa melewatinya atau mengulanginya dari sini."
+          checked={autoTutorial}
+          onChange={(value) => update({ autoTutorial: value })}
+        />
+        <SettingsDivider />
+        <div className="py-3">
+          <SecondaryButton variant="outline" onClick={replayTutorial}>Ulangi tutorial interaktif</SecondaryButton>
+          <p className="mt-2 font-body text-xs text-muted">Tutorial tidak mengubah progres misi, Eco Coins, atau keputusan kota.</p>
+        </div>
       </SettingsSection>
 
       <SettingsSection
         title="Kontrol perangkat"
-        description="Pilih kapan D-pad layar sentuh ditampilkan."
+        description="Pilih kapan kontrol sentuh ditampilkan."
       >
         <div className="py-2">
           <SegmentedControl<TouchControlMode>
@@ -59,6 +87,13 @@ export function GameplaySettings() {
             columnsClassName="grid-cols-1 sm:grid-cols-3"
           />
         </div>
+        <SettingsDivider />
+        <Toggle
+          label="Ketuk tanah untuk berjalan"
+          description="Tap-to-move di area aman pada layar sentuh dan mouse. Joystick/manual selalu dapat membatalkannya."
+          checked={tapToMove}
+          onChange={(value) => update({ tapToMove: value })}
+        />
       </SettingsSection>
 
       <SettingsSection title="Panduan kontrol" description="Ringkasan tombol yang saat ini aktif.">

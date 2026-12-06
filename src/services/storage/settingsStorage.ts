@@ -76,6 +76,8 @@ export function normalizeSettings(raw: unknown): SettingsState {
     showInteractionPrompts: pickBoolean(source.showInteractionPrompts, DEFAULT_SETTINGS.showInteractionPrompts),
     cameraFollow: pickBoolean(source.cameraFollow, DEFAULT_SETTINGS.cameraFollow),
     touchControls: pickEnum(source.touchControls, TOUCH_CONTROL_MODES, DEFAULT_SETTINGS.touchControls),
+    autoTutorial: pickBoolean(source.autoTutorial, DEFAULT_SETTINGS.autoTutorial),
+    tapToMove: pickBoolean(source.tapToMove, DEFAULT_SETTINGS.tapToMove),
   };
 }
 

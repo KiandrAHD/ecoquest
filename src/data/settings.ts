@@ -64,6 +64,10 @@ export interface SettingsState {
   showInteractionPrompts: boolean;
   cameraFollow: boolean;
   touchControls: TouchControlMode;
+  /** Auto-show the guided first-time tutorial to a brand-new player. */
+  autoTutorial: boolean;
+  /** Enable tap-to-move navigation in the mission world (touch-friendly). */
+  tapToMove: boolean;
 }
 
 export interface FontOption<T extends string> {
@@ -188,6 +192,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   showInteractionPrompts: true,
   cameraFollow: true,
   touchControls: "auto",
+  autoTutorial: true,
+  tapToMove: true,
 };
 
 export function bodyFontStack(id: FontFamilyId): string {
