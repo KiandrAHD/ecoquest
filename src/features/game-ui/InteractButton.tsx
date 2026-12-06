@@ -20,6 +20,15 @@ interface InteractButtonProps {
 export function InteractButton({ target, paused = false, compact = false }: InteractButtonProps) {
   const disabled = !target || paused;
   const size = compact ? "h-14 w-14" : "h-16 w-16";
+  const action = target?.objectType === "npc" || target?.objectType === "community"
+    ? "Bicara"
+    : target?.objectType === "knowledge"
+      ? "Baca"
+      : target?.objectType === "clue"
+        ? "Periksa"
+        : target?.objectType === "eco"
+          ? "Tanya"
+          : "Interaksi";
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -36,11 +45,11 @@ export function InteractButton({ target, paused = false, compact = false }: Inte
       >
         <span className="flex flex-col items-center leading-none text-white">
           <InteractIcon className="h-5 w-5" />
-          <span className="mt-0.5 font-display text-xs font-extrabold">E</span>
+          <span className="mt-0.5 font-display text-xs font-extrabold">{action}</span>
         </span>
       </button>
       <span className="rounded-full bg-ink/55 px-2 py-0.5 font-body text-[0.65rem] font-bold text-white/90 backdrop-blur-sm">
-        {disabled ? "Dekati objek" : "Interaksi"}
+        {disabled ? "Dekati objek" : `${action} · E`}
       </span>
     </div>
   );
