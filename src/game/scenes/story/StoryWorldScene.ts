@@ -4,9 +4,15 @@ import { getStoryCharacter } from "@/data/story-mode/characterDefinitions";
 import { getActiveStoryRegion, setActiveStoryRegion } from "@/game/config/storyRegionRegistry";
 import { SCENE_KEYS } from "@/game/config/sceneKeys";
 import { gameBridge } from "@/game/bridge/eventBridge";
-import { GAME_EVENTS, type StoryFacingPayload, type StoryInteractionPayload } from "@/game/bridge/events";
+import {
+  GAME_EVENTS,
+  type StoryFacingPayload,
+  type StoryInteractionPayload,
+  type StorySetNavTargetPayload,
+} from "@/game/bridge/events";
 import { attachKeyboardFocusGuard } from "@/game/input/keyboardFocusGuard";
 import { evaluateStoryConditions } from "@/engine/story-mode/storyConditionEvaluator";
+import { selectStoryObjective, evaluateNavTargetAcceptance } from "@/features/story-mode/storyNavigation";
 import { useGameStore } from "@/stores/gameStore";
 import {
   cameraZoomFor,
@@ -29,6 +35,7 @@ import {
 } from "./storyPropTextures";
 import { storyBridgePixels, storyCollisionPixels } from "@/data/story-mode/storyMapCollision";
 import { createActor, lookForCharacter, type StoryActor } from "./storyCharacterRenderer";
+import { collisionDebugEnabled, STORY_DEBUG_KEY } from "./collisionDebug";
 
 const SPEED = 190;
 /** Foot collision box half-extents (world pixels). */
@@ -99,6 +106,9 @@ export class StoryWorldScene extends Phaser.Scene {
   private propKeys: Record<string, string> = {};
   private navMarker: Phaser.GameObjects.Container | null = null;
   private navTargetId: string | null = null;
+  private navObjectiveId: string | null = null;
+  private navRegionId: string | null = null;
+  private navRevision = 0;
   private navRoute: Phaser.GameObjects.Graphics | null = null;
   private debugLayer: Phaser.GameObjects.Graphics | null = null;
   private debugVisible = false;
@@ -138,8 +148,12 @@ export class StoryWorldScene extends Phaser.Scene {
     this.restarting = false;
     this.targetId = null;
     this.target = null;
-    this.navMarker = null;
-    this.navTargetId = null;
+    // Navigation visuals belong to the previous scene instance only. Destroy
+    // (not just null) so a reused scene object can never keep drawing them.
+    this.destroyNavVisuals();
+    this.navRevision = 0;
+    // Collision debug is developer-only and never restored from stale state.
+    this.resetDebugOverlay();
     this.lastTileX = Number.NaN;
     this.lastTileY = Number.NaN;
     this.lastFacing = null;
@@ -701,13 +715,16 @@ export class StoryWorldScene extends Phaser.Scene {
       gameBridge.emit(this.paused ? GAME_EVENTS.STORY_RESUME_GAME : GAME_EVENTS.STORY_PAUSE_GAME, {});
     };
     keyboard.on("keydown-ESC", onEscape);
-    const onDebug = (): void => this.toggleDebug();
-    keyboard.on("keydown-F2", onDebug);
-    this.cleanup.push(
-      () => keyboard.off("keydown-ESC", onEscape),
-      () => keyboard.off("keydown-F2", onDebug),
-      attachKeyboardFocusGuard(keyboard),
-    );
+    const cleanups: Array<() => void> = [() => void keyboard.off("keydown-ESC", onEscape)];
+    // The collision-debug key is only bound when a developer explicitly opted
+    // in; ordinary player input can never reach the overlay.
+    if (collisionDebugEnabled()) {
+      const onDebug = (): void => this.toggleDebug();
+      keyboard.on(`keydown-${STORY_DEBUG_KEY}`, onDebug);
+      cleanups.push(() => void keyboard.off(`keydown-${STORY_DEBUG_KEY}`, onDebug));
+    }
+    cleanups.push(attachKeyboardFocusGuard(keyboard));
+    this.cleanup.push(...cleanups);
   }
 
   private setupCamera(): void {
@@ -873,40 +890,126 @@ export class StoryWorldScene extends Phaser.Scene {
 
   private bindNavigation(): void {
     this.cleanup.push(
-      gameBridge.on(GAME_EVENTS.STORY_SET_NAV_TARGET, (payload) => {
-        if (!payload) {
-          this.clearNavMarker();
-          return;
-        }
-        this.showNavMarker(payload);
-      }),
+      gameBridge.on(GAME_EVENTS.STORY_SET_NAV_TARGET, (payload) => this.applyNavRequest(payload)),
+      // Authoritative progression changes (dialogue choice, quest event,
+      // reset) re-validate the drawn marker against the quest engine so a
+      // completed objective never keeps a ring/pin/route on screen.
+      gameBridge.on(GAME_EVENTS.STORY_REGION_CHANGED, () => this.clearNavMarker()),
+      this.onStoryStateChanged(() => this.revalidateNavTarget()),
     );
     this.reportPlayerMoved();
+  }
+
+  /** Subscribes to authoritative Story Mode store changes. */
+  private onStoryStateChanged(handler: () => void): () => void {
+    return useGameStore.subscribe(handler);
+  }
+
+  /**
+   * Entry point for every navigation request.
+   *
+   * Ordering rules: an older revision can never overwrite a newer target, and
+   * a target whose objective is no longer the authoritative active objective
+   * (or whose region differs from the live scene) is cleared instead of drawn.
+   */
+  private applyNavRequest(
+    payload:
+      | (StorySetNavTargetPayload & { clear?: false })
+      | { clear: true; revision?: number }
+      | null,
+  ): void {
+    const revision = payload && "revision" in payload ? payload.revision : undefined;
+    if (!payload || ("clear" in payload && payload.clear) || !("targetId" in payload)) {
+      if (revision !== undefined) {
+        if (revision < this.navRevision) return; // stale clear: newer target already accepted
+        this.navRevision = revision;
+      }
+      this.clearNavMarker();
+      return;
+    }
+
+    const acceptance = evaluateNavTargetAcceptance({
+      revision,
+      lastRevision: this.navRevision,
+      objectiveId: payload.objectiveId,
+      currentObjectiveId: selectStoryObjective(useGameStore.getState().storyMode)?.objectiveId ?? null,
+      regionId: payload.regionId,
+      sceneRegionId: this.map.regionId,
+    });
+    if (acceptance === "ignore-stale") return;
+    if (revision !== undefined) this.navRevision = Math.max(this.navRevision, revision);
+    if (acceptance === "reject-clear") {
+      this.clearNavMarker();
+      return;
+    }
+    this.showNavMarker(payload);
+  }
+
+  /**
+   * Re-checks the drawn marker against the quest engine. Called whenever the
+   * authoritative Story Mode state changes (objective completion, reset,
+   * region switch). Clears the marker when it is no longer backed by an
+   * active incomplete objective.
+   */
+  private revalidateNavTarget(): void {
+    if (!this.navMarker && !this.navRoute) return;
+    if (this.navRegionId && this.navRegionId !== this.map.regionId) {
+      this.clearNavMarker();
+      return;
+    }
+    const objective = selectStoryObjective(useGameStore.getState().storyMode);
+    if (!objective) {
+      this.clearNavMarker();
+      return;
+    }
+    if (this.navObjectiveId && this.navObjectiveId !== objective.objectiveId) {
+      this.clearNavMarker();
+    }
   }
 
   /**
    * Story-specific route renderer: warm cream path with arrow ticks and a
    * pulsing destination pin. Arrival swaps the path for a soft ring.
    */
-  private showNavMarker(payload: {
-    targetId: string;
-    label: string;
-    x: number;
-    y: number;
-    state?: "path" | "arrived" | "unreachable" | "missing-target";
-    route?: Array<{ x: number; y: number }>;
-  }): void {
+  private showNavMarker(payload: StorySetNavTargetPayload): void {
     const state = payload.state ?? "path";
-    const sameTarget = this.navTargetId === payload.targetId && this.navMarker;
-    if (sameTarget && state === "path") {
-      this.navMarker!.setPosition(payload.x, payload.y);
+    // Re-render only when the same target keeps a plain path state; every
+    // other transition rebuilds so no old label/ring/tween survives.
+    if (this.navTargetId === payload.targetId && this.navMarker && state === "path" && this.navObjectiveId === (payload.objectiveId ?? null)) {
+      this.navMarker.setPosition(payload.x, payload.y);
       this.drawRoute(payload.route);
       return;
     }
     this.clearNavMarker();
 
+    this.navTargetId = payload.targetId;
+    this.navObjectiveId = payload.objectiveId ?? null;
+    this.navRegionId = payload.regionId ?? this.map.regionId;
+
+    if (state === "arrived") {
+      // Arrival is a transient confirmation, not a permanent objective ring:
+      // one expanding pulse that destroys itself and leaves no target behind.
+      const ring = this.add
+        .circle(payload.x, payload.y, 26, 0xe5bc50, 0)
+        .setStrokeStyle(3, 0xe5bc50, 0.9)
+        .setDepth(1840);
+      this.tweens.add({
+        targets: ring,
+        scale: { from: 0.7, to: 1.5 },
+        alpha: { from: 0.9, to: 0 },
+        duration: this.reducedMotion ? 700 : 1300,
+        onComplete: () => ring.destroy(),
+      });
+      return;
+    }
+
+    if (state === "unreachable") {
+      // A blocked target has no walkable route; drawing a route would be a lie.
+      return;
+    }
+
     const pin = this.add.graphics();
-    const pinColor = state === "unreachable" ? 0xd96a4a : 0xe5bc50;
+    const pinColor = 0xe5bc50;
     pin.fillStyle(pinColor, 1).fillTriangle(-12, 0, 12, 0, 0, 20);
     pin.fillStyle(pinColor, 1).fillRoundedRect(-12, -30, 24, 32, 7);
     pin.fillStyle(0xfffdf0, 1).fillRoundedRect(-7, -25, 14, 22, 4);
@@ -924,25 +1027,6 @@ export class StoryWorldScene extends Phaser.Scene {
     this.navMarker = this.add
       .container(payload.x, payload.y, [pin, label])
       .setDepth(1850);
-    this.navTargetId = payload.targetId;
-
-    if (state === "arrived") {
-      const ring = this.add
-        .circle(payload.x, payload.y, 26, 0xe5bc50, 0)
-        .setStrokeStyle(3, 0xe5bc50, 0.9)
-        .setDepth(1840);
-      if (!this.reducedMotion) {
-        this.tweens.add({
-          targets: ring,
-          scale: { from: 0.7, to: 1.5 },
-          alpha: { from: 0.9, to: 0 },
-          duration: 1300,
-          repeat: -1,
-          onComplete: () => ring.destroy(),
-        });
-      }
-      return;
-    }
 
     this.drawRoute(payload.route);
     if (this.reducedMotion) return;
@@ -992,32 +1076,76 @@ export class StoryWorldScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Idempotent navigation cleanup: kills the marker's tweens, destroys the
+   * marker, its children, and the route graphics, then forgets the target.
+   * Safe to call any number of times, before creation, and after shutdown.
+   */
   private clearNavMarker(): void {
-    if (this.navMarker) {
-      this.tweens.killTweensOf(this.navMarker);
-      this.navMarker.destroy();
-    }
-    if (this.navRoute) {
-      this.navRoute.destroy();
-      this.navRoute = null;
-    }
-    this.navMarker = null;
+    this.destroyNavVisuals();
     this.navTargetId = null;
+    this.navObjectiveId = null;
+    this.navRegionId = null;
   }
 
-  /** Collision debug overlay: colliders, foot box, walkability, bridges. */
-  private toggleDebug(): void {
-    this.debugVisible = !this.debugVisible;
-    if (!this.debugLayer) {
-      this.debugLayer = this.add.graphics().setDepth(1950);
-      this.cleanup.push(() => {
-        this.debugLayer?.destroy();
-        this.debugLayer = null;
-      });
+  /** Destroys navigation display objects without touching target bookkeeping. */
+  private destroyNavVisuals(): void {
+    const marker = this.navMarker;
+    this.navMarker = null;
+    if (marker) {
+      try {
+        this.tweens.killTweensOf(marker);
+        marker.each((child: Phaser.GameObjects.GameObject) => {
+          this.tweens.killTweensOf(child);
+        });
+        marker.destroy(true);
+      } catch {
+        // Scene already torn down: the display list is gone with it.
+      }
     }
-    const g = this.debugLayer;
+    const route = this.navRoute;
+    this.navRoute = null;
+    if (route) {
+      try {
+        route.clear();
+        route.destroy();
+      } catch {
+        // Same as above: nothing left to clean.
+      }
+    }
+  }
+
+  /**
+   * Developer-only collision overlay toggle. No player-facing input is bound
+   * to it: the F2 key only reaches this method when collision debug is
+   * explicitly enabled (see `collisionDebugEnabled`).
+   */
+  private toggleDebug(): void {
+    this.setDebugVisible(!this.debugVisible);
+  }
+
+  /**
+   * Applies collision-debug visibility. Enabling draws the overlay; disabling
+   * clears every Graphics command, hides and destroys the layer so no grid or
+   * stale outline can remain on screen or on the display list.
+   */
+  private setDebugVisible(visible: boolean): void {
+    if (visible && !collisionDebugEnabled()) {
+      // Hard guard: production (or un-flagged) builds can never draw it.
+      visible = false;
+    }
+    this.debugVisible = visible;
+    if (!visible) {
+      this.destroyDebugLayer();
+      return;
+    }
+    if (!this.debugLayer) this.debugLayer = this.add.graphics().setDepth(1950);
+    this.drawDebugOverlay(this.debugLayer);
+  }
+
+  private drawDebugOverlay(g: Phaser.GameObjects.Graphics): void {
     g.clear();
-    if (!this.debugVisible) return;
+    g.setVisible(true);
     g.lineStyle(1, 0xff3355, 0.9);
     for (const box of this.blockers) g.strokeRect(box.x, box.y, box.w, box.h);
     g.lineStyle(1, 0x00d0ff, 0.9);
@@ -1028,6 +1156,27 @@ export class StoryWorldScene extends Phaser.Scene {
     g.lineStyle(1, 0xffffff, 0.12);
     for (let y = 0; y <= this.map.rows; y += 1) g.lineBetween(0, y * s, this.map.cols * s, y * s);
     for (let x = 0; x <= this.map.cols; x += 1) g.lineBetween(x * s, 0, x * s, this.map.rows * s);
+  }
+
+  /** Destroys the debug Graphics entirely (idempotent). */
+  private destroyDebugLayer(): void {
+    const layer = this.debugLayer;
+    this.debugLayer = null;
+    if (!layer) return;
+    try {
+      this.tweens.killTweensOf(layer);
+      layer.clear();
+      layer.setVisible(false);
+      layer.destroy();
+    } catch {
+      // Scene already torn down; the display list went with it.
+    }
+  }
+
+  /** Restores the production default: debug off, no layer, no stale state. */
+  private resetDebugOverlay(): void {
+    this.debugVisible = false;
+    this.destroyDebugLayer();
   }
 
   // --- pause overlay --------------------------------------------------------
@@ -1106,16 +1255,11 @@ export class StoryWorldScene extends Phaser.Scene {
   private cleanupRun(): void {
     for (const fn of this.cleanup) fn();
     this.cleanup = [];
-    if (this.navMarker) {
-      this.tweens.killTweensOf(this.navMarker);
-      this.navMarker = null;
-    }
-    if (this.navRoute) {
-      this.navRoute = null;
-    }
-    this.debugLayer = null;
-    this.debugVisible = false;
-    this.navTargetId = null;
+    // Destroy (not just forget) navigation + debug visuals so a restarted or
+    // reused scene can never inherit markers, routes, rings, or the grid.
+    this.clearNavMarker();
+    this.navRevision = 0;
+    this.resetDebugOverlay();
     this.npcActors = [];
     this.npcAmbients = [];
     this.waterTiles = [];
@@ -1124,5 +1268,26 @@ export class StoryWorldScene extends Phaser.Scene {
     this.pauseLabel = null;
     this.prompt = null;
     this.ambientOverlay = null;
+  }
+
+  /** Test/inspection hooks: the lifecycle must be observable without a renderer. */
+  isCollisionDebugVisible(): boolean {
+    return this.debugVisible;
+  }
+
+  hasCollisionDebugLayer(): boolean {
+    return this.debugLayer !== null;
+  }
+
+  hasNavMarker(): boolean {
+    return this.navMarker !== null;
+  }
+
+  hasNavRoute(): boolean {
+    return this.navRoute !== null;
+  }
+
+  currentNavTargetId(): string | null {
+    return this.navTargetId;
   }
 }
