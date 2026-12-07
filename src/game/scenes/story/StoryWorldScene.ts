@@ -433,17 +433,18 @@ export class StoryWorldScene extends Phaser.Scene {
       }
       if (prop.scale) image.setScale(image.scaleX * prop.scale, image.scaleY * prop.scale);
 
-      if (prop.kind === "tree-large" || prop.kind === "tree-small" || prop.kind === "bush") {
+      if (prop.kind === "tree-large" || prop.kind === "tree-small" || prop.kind === "bush" || prop.kind === "flowers") {
         swaying.push(image);
       }
     }
 
     if (this.reducedMotion) return;
     swaying.forEach((image, index) => {
+      const gentle = image.texture.key.includes("flowers");
       this.tweens.add({
         targets: image,
-        angle: { from: -1.1, to: 1.1 },
-        duration: 2400 + (index % 5) * 220,
+        angle: gentle ? { from: -0.7, to: 0.7 } : { from: -1.1, to: 1.1 },
+        duration: (gentle ? 3200 : 2400) + (index % 5) * 220,
         yoyo: true,
         repeat: -1,
         ease: "Sine.easeInOut",

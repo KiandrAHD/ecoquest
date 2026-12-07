@@ -46,20 +46,24 @@ export function lookForCharacter(id: string, accentHex: string): StoryCharacterL
   const hairStyles: StoryCharacterLook["hairStyle"][] = ["short", "long", "bun", "cap", "hat", "short", "bun"];
 
   const accent = hexToNumber(accentHex, 0x3f7a52);
-  // Campaign authority: player keeps light skin, blue shirt, dark trousers.
+  // Campaign authority (`src/game/art/iso.ts` ISO_COLORS): the player keeps the
+  // exact light skin, blue shirt and dark trousers used by Mission Mode. Values
+  // are duplicated here as literals on purpose so this module stays Phaser-free
+  // (portraits and tests must not pull in Phaser).
   const authoredPlayer = id === "player";
-  const skin = authoredPlayer ? 0xf4d3b0 : skinTones[hash % skinTones.length];
-  const shirt = authoredPlayer ? 0x2a78b8 : accent;
-  const pants = authoredPlayer ? 0x263746 : shade(accent, -0.5);
+  const skin = authoredPlayer ? 0xf3c9a3 : skinTones[hash % skinTones.length];
+  const shirt = authoredPlayer ? 0x2f7ad0 : accent;
+  const pants = authoredPlayer ? 0x2f4a63 : shade(accent, -0.5);
+  const hair = authoredPlayer ? 0x3a2a22 : hairTones[(hash >> 3) % hairTones.length];
 
   return {
     skin,
     skinShade: shade(skin, -0.22),
-    hair: hairTones[(hash >> 3) % hairTones.length],
+    hair,
     shirt,
     shirtShade: shade(shirt, -0.24),
     pants,
     accent,
-    hairStyle: hairStyles[(hash >> 6) % hairStyles.length],
+    hairStyle: authoredPlayer ? "short" : hairStyles[(hash >> 6) % hairStyles.length],
   };
 }
