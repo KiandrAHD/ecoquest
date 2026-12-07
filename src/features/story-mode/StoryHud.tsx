@@ -48,7 +48,7 @@ export function StoryHud({
       {/* Top-left: quest panel */}
       <section
         aria-label="Panel misi utama"
-        className="pointer-events-auto absolute left-3 top-3 z-20 w-[min(20rem,72vw)] rounded-card border border-paper/70 bg-ink/80 p-3 text-paper shadow-card backdrop-blur"
+        className="pointer-events-auto absolute left-3 top-3 z-20 w-[calc(100%-6rem)] max-w-[20rem] rounded-card border border-paper/70 bg-ink/80 p-3 text-paper shadow-card backdrop-blur sm:w-[20rem]"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -119,12 +119,12 @@ export function StoryHud({
           <StoryMinimap map={map} target={target} />
           <p
             role="status"
-            className="mt-1.5 max-w-[13rem] rounded-full bg-ink/80 px-2.5 py-1 text-right font-body text-[11px] font-bold text-paper"
+            className="mt-1.5 hidden max-w-[13rem] rounded-full bg-ink/80 px-2.5 py-1 text-right font-body text-[11px] font-bold text-paper sm:block"
           >
             {statusLine}
           </p>
         </div>
-        <div className="pointer-events-auto flex gap-1.5">
+        <div className="pointer-events-auto hidden gap-1.5 sm:flex">
           <button
             type="button"
             onClick={onJournal}
@@ -140,7 +140,7 @@ export function StoryHud({
             {paused ? "Lanjut" : "Jeda"}
           </button>
         </div>
-        <p className="pointer-events-none font-body text-[10px] text-paper/70">
+        <p className="pointer-events-none hidden font-body text-[10px] text-paper/70 sm:block">
           Pemain {player ? `${Math.round(player.x)},${Math.round(player.y)}` : "—"}
         </p>
       </div>

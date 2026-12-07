@@ -73,6 +73,17 @@ Mission Mode regression remains in full suite. Existing navigation test updated 
 - Unverified viewport matrix: `1366x768`, `1024x768`, `768x1024`, `360x800`, `390x844`, `412x915`.
 - Required follow-up: restart known dev server, create/choose Story save slot, verify actual Phaser scene and viewport matrix.
 
+## Visual QA
+
+- Browser automation completed against clean Vite server at `localhost:5199`.
+- Live flow tested: landing → mode menu → Story save slot → confirmation → Greenhaven canvas; existing Story slot resume also tested.
+- Canvas, quest HUD, minmap, world target, player actor and virtual controls appeared live.
+- Viewports tested:
+  - `1366x768`: desktop HUD and expanded terrain-aware minimap clear.
+  - `768x1024`: tablet HUD/minimap clear.
+  - `360x800`: mobile quest panel clear; minimap collapses to compact `Peta` toggle and expands on demand. No overlay collision remains.
+- Minimap now derives paths, water, bridges, collision geometry, landmarks, exits, player facing, and target from live map/runtime data.
+
 ## Commits
 
 - `eae0363b19bd9cb373e74daeace8cceb975d0ac3` — collision foundation and authored Story systems.

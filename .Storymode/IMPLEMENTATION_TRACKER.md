@@ -11,14 +11,24 @@
 | 6 | Narrative consequences and endings | COMPLETED | Ending overlay, ending evaluation wiring, campaign tests | Typecheck, lint, 297 tests; build passed | Full campaign test reaches cooperation and fragile-balance endings; ending overlay/reset flow wired | Pending | Full ending browser playthrough not completed; automated campaign coverage passes. |
 | 7 | Expansion and release polish | COMPLETED | Responsive HUD/journal/pause polish, tracker/report | Typecheck, lint, 297 tests, build; Story browser smoke QA | Mission regression preserved; Story entry, dialogue, journal, pause, mobile layout verified | Pending | Build reports existing large-chunk warning; Story art/assets remain placeholders. |
 | 8 | Critical gameplay revision | COMPLETED (visual QA partial) | Authored Campaign protagonist look, Story HUD/minimap/navigation, authoritative collision, animation polish, focused tests | `npm run typecheck`, `npm run lint`, `npm test` 50 files/375 tests, `npm run build` | Guidance and collision unit coverage passed; live canvas QA needs clean dev server | `eae0363`, `d1796cc` | Existing Vite server blocked clean Story runtime visual pass; viewport matrix remains pending. |
+| 9 | Gameplay responsive/visual polish | COMPLETED | `StoryHud.tsx`, `StoryMinimap.tsx` responsive layout | `npm run typecheck`, `npm run lint`, `npm test` 50 files/375 tests, `npm run build` | Live Story canvas verified at `360x800`, `768x1024`, `1366x768`; HUD/minimap no overlap; minimap expand/collapse | `c909136^` | Remaining tiny viewports (390x844, 412x915) share the same `sm` breakpoint behavior. |
 
 ## Verification evidence
 
 - `npm run typecheck` passed.
 - `npm run lint` passed.
-- `npm test`: 42 files / 297 tests passed.
+- `npm test`: 50 files / 375 tests passed.
 - `npm run build` passed. Vite reports existing chunk-size warning for the main bundle.
-- Browser smoke QA passed at desktop and `390x844` mobile viewport: Story entry, prologue dialogue, journal open/close, and Story HUD rendered.
+- Browser QA passed on the clean dev server (`localhost:5199`): Story save slot creation, checkpoint resume, prologue dialogue, HUD, minimap, and Phaser canvas verified at `360x800` (mobile, minimap collapsed to a toggle), `768x1024` (tablet), and `1366x768` (desktop).
+
+## Visual QA (phase 9)
+
+- Clean dev server on `localhost:5199` (Vite 8.4.0) after restarting the stale pre-existing process.
+- Flow verified live: landing → main menu → Story Mode save slot → "Permainan baru di slot ini" → confirm dialog → Greenhaven Village canvas.
+- Checkpoint resume verified: reload → "Lanjutkan Story" → slot "Lanjutkan" → world restored with saved quest state.
+- `360x800`: quest panel left, minimap collapsed to "Peta" toggle (no overlap with the panel's collapse control), duplicate header buttons hidden, player light skin/blue shirt visible, interaction prompt shown.
+- `768x1024` and `1366x768`: expanded minimap shows terrain, paths, water band, bridges, props, landmarks, and live player/target markers.
+- Minimap expand/collapse works on mobile; expanded overlay covers the quest panel by design and "Kecilkan" restores it.
 
 ## Mission regression assessment
 
