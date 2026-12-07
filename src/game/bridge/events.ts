@@ -87,6 +87,8 @@ export const GAME_EVENTS = {
   STORY_PLAYER_MOVED: "STORY_PLAYER_MOVED",
   /** React -> Phaser: draw/clear the world navigation marker at a target. */
   STORY_SET_NAV_TARGET: "STORY_SET_NAV_TARGET",
+  /** Phaser -> React: throttled stamina/sprint state for the Story HUD. */
+  STORY_STAMINA_CHANGED: "STORY_STAMINA_CHANGED",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -165,6 +167,11 @@ export interface PlayerInputPayload {
    */
   axisX?: number;
   axisY?: number;
+  /**
+   * Hold-to-sprint flag from the on-screen sprint button. Only Story Mode
+   * consumes it; Mission Mode ignores it. Absent means "not held".
+   */
+  sprint?: boolean;
 }
 
 export interface FocusHotspotPayload {
@@ -293,6 +300,13 @@ export interface StoryPlayerMovedPayload {
   tileY: number;
 }
 
+export interface StoryStaminaPayload {
+  /** Rounded 0..100 stamina for the HUD bar. */
+  stamina: number;
+  sprinting: boolean;
+  exhausted: boolean;
+}
+
 export interface StorySetNavTargetPayload {
   targetId: string;
   label: string;
@@ -362,4 +376,5 @@ export interface GameEventMap {
   STORY_DIALOGUE_CLOSE: EmptyPayload;
   STORY_PLAYER_MOVED: StoryPlayerMovedPayload;
   STORY_SET_NAV_TARGET: (StorySetNavTargetPayload & { clear?: false }) | { clear: true; revision?: number } | null;
+  STORY_STAMINA_CHANGED: StoryStaminaPayload;
 }

@@ -24,6 +24,9 @@
 | AD-17 | Region exits require an explicit E/Interact press with a labelled prompt; proximity alone never travels. | Safer recovery and clear textual feedback over surprise portals. |
 | AD-18 | Region-completion guidance (next region, gate direction, pin target) is data-driven in `regionProgression.ts` with directions computed from exit coordinates. | No hardcoded compass text; the forward chain is validated. |
 | AD-19 | `validateStoryProgression()` BFS-checks spawn→target reachability for every region against the authoritative collision model. | Content validity (ids) is necessary but not sufficient; reachability prevents sealed-off mandatory targets. |
+| AD-20 | Choice consequences derive from canonical committed choice records into `regionStates`; flags remain legacy-save fallback only. | One data mapping drives persisted state and world labels. Replays are idempotent and old saves retain their visible consequence. |
+| AD-21 | Story sprint remains scene-local: normalized move vector, clamped delta-time stamina, Shift hold desktop, pointer-held mobile control. | No diagonal speed exploit, no per-frame React input state, no Mission Mode event behavior change. |
+| AD-22 | `StoryErrorBoundary` contains Story-only React render crashes with explicit retry/menu recovery; it never silently catches or reloads. | A bad portrait/content record cannot white-screen app or strand a player. |
 
 ## Creative direction
 

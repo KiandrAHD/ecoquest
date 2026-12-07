@@ -52,6 +52,7 @@ export function StoryModeScreen() {
   const [dialogueId, setDialogueId] = useState<string | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
   const [player, setPlayer] = useState<StoryPlayerMovedPayload | null>(null);
+  const [stamina, setStamina] = useState({ stamina: 100, sprinting: false, exhausted: false });
   const endingId = storyMode.endingId;
   const toastTimer = useRef<number | undefined>(undefined);
   const initialised = useRef(false);
@@ -216,6 +217,7 @@ export function StoryModeScreen() {
       gameBridge.on(GAME_EVENTS.STORY_PAUSE_GAME, () => setPaused(true)),
       gameBridge.on(GAME_EVENTS.STORY_RESUME_GAME, () => setPaused(false)),
       gameBridge.on(GAME_EVENTS.STORY_PLAYER_MOVED, (payload) => setPlayer(payload)),
+      gameBridge.on(GAME_EVENTS.STORY_STAMINA_CHANGED, (payload) => setStamina(payload)),
     ];
     return () => offs.forEach((off) => off());
   }, []);
@@ -297,6 +299,10 @@ export function StoryModeScreen() {
       <section className="relative flex-1">
         <GameCanvas kind="story" storyRegionId={bootRegion.regionId} storyEpisodeId={bootRegion.episodeId} className="absolute inset-0" />
 
+        <div className="pointer-events-none absolute right-3 top-3 z-20 w-36 rounded-full bg-ink/70 p-1 shadow-card" aria-label={`Stamina ${Math.round(stamina.stamina)} persen`}>
+          <div className="h-2 overflow-hidden rounded-full bg-white/30"><div className={`h-full rounded-full ${stamina.exhausted ? "bg-red-300" : "bg-yellow-300"}`} style={{ width: `${stamina.stamina}%` }} /></div>
+        </div>
+
         {map ? (
           <StoryHud
             map={map}
@@ -365,7 +371,7 @@ export function StoryModeScreen() {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 p-3 sm:p-4">
           <div className="pointer-events-auto">
-            <VirtualController disabled={paused} />
+            <VirtualController disabled={paused || Boolean(dialogueId || journalOpen || endingId)} sprint />
           </div>
           <button
             type="button"

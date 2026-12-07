@@ -69,6 +69,80 @@ export function depthFor(footY: number): number {
   return footY;
 }
 
+/**
+ * Sprint + stamina tuning (single source of truth for Story Mode).
+ * All rates are per-second; the scene steps this with clamped frame delta,
+ * so sprint speed never depends on frame rate and diagonals get no boost
+ * (`normalizeMoveInput` already unit-normalizes the move vector).
+ */
+export const STORY_SPRINT_CONFIG = {
+  maxStamina: 100,
+  drainPerSecond: 22,
+  regenPerSecond: 14,
+  recoveryDelayMs: 700,
+  /** Stamina needed to *start* sprinting again after exhaustion. */
+  minStaminaToStart: 10,
+  speedMultiplier: 1.6,
+} as const;
+
+export interface StoryStaminaState {
+  stamina: number;
+  exhausted: boolean;
+  sprinting: boolean;
+  lastDrainMs: number;
+}
+
+export function createStoryStaminaState(): StoryStaminaState {
+  return { stamina: STORY_SPRINT_CONFIG.maxStamina, exhausted: false, sprinting: false, lastDrainMs: -10_000 };
+}
+
+export interface StoryStaminaStepInput {
+  wantSprint: boolean;
+  moving: boolean;
+  /** Frame delta in ms; clamped to 0..100 so tab-switch spikes never drain/regenerate a burst. */
+  dtMs: number;
+  nowMs: number;
+}
+
+/**
+ * Advances stamina one frame. Sprinting drains only while moving; regen
+ * starts after `recoveryDelayMs` without draining. Hitting 0 latches
+ * `exhausted` until stamina recovers to `minStaminaToStart`, so a flickering
+ * Shift key cannot bypass the threshold. Pure and deterministic.
+ */
+export function stepStoryStamina(
+  state: StoryStaminaState,
+  input: StoryStaminaStepInput,
+): StoryStaminaState {
+  const cfg = STORY_SPRINT_CONFIG;
+  const dtMs = Number.isFinite(input.dtMs) ? Math.min(100, Math.max(0, input.dtMs)) : 0;
+  const dtSec = dtMs / 1000;
+  const nowMs = Number.isFinite(input.nowMs) ? input.nowMs : state.lastDrainMs;
+  let { stamina, exhausted, sprinting, lastDrainMs } = state;
+
+  const canSprint =
+    input.wantSprint &&
+    input.moving &&
+    !exhausted &&
+    stamina > 0 &&
+    (sprinting || stamina >= cfg.minStaminaToStart);
+
+  if (canSprint) {
+    stamina = Math.max(0, stamina - cfg.drainPerSecond * dtSec);
+    lastDrainMs = nowMs;
+    sprinting = stamina > 0;
+    if (stamina <= 0) exhausted = true;
+  } else {
+    sprinting = false;
+    if (nowMs - lastDrainMs >= cfg.recoveryDelayMs) {
+      stamina = Math.min(cfg.maxStamina, stamina + cfg.regenPerSecond * dtSec);
+    }
+    if (exhausted && stamina >= cfg.minStaminaToStart) exhausted = false;
+  }
+
+  return { stamina, exhausted, sprinting, lastDrainMs };
+}
+
 /** Camera zoom that keeps a readable view on small screens and wide desktops. */
 export function cameraZoomFor(width: number, height: number): number {
   const zoom = Math.min(width / 760, height / 520);

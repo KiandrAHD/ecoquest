@@ -2,6 +2,8 @@ import { STORY_REGION_MAPS, type StoryRegionMap } from "./regionMaps";
 import { getStoryRegionProgression, forwardExitForRegion } from "./regionProgression";
 import { makeTileWalkable } from "./storyMapCollision";
 import { STORY_QUESTS } from "./questDefinitions";
+import { createEmptyStoryModeState } from "@/domain/story-mode/storyTypes";
+import { resolveObjectiveTarget } from "@/features/story-mode/storyNavigation";
 
 /**
  * Runtime-reachable progression validator.
@@ -83,6 +85,29 @@ export function validateStoryProgression(): string[] {
 
     if (reachable.size === 0) {
       problems.push(`region ${map.regionId}: spawn tile is not walkable`);
+    }
+
+    // Mandatory campaign objectives must be reachable on foot from spawn.
+    for (const quest of STORY_QUESTS.filter((item) => item.regionId === map.regionId && item.type === "main")) {
+      for (const objective of quest.objectives) {
+        if (objective.type === "choice") continue; // resolved in dialogue
+        const target = resolveObjectiveTarget(
+          objective,
+          { map, state: createEmptyStoryModeState() },
+        );
+        if (!target) {
+          problems.push(
+            `region ${map.regionId}: objective ${quest.id}/${objective.id} targets unknown "${objective.targetId}"`,
+          );
+          continue;
+        }
+        const t = tileOf(target.x, target.y);
+        if (!reachableNear(reachable, t.x, t.y)) {
+          problems.push(
+            `region ${map.regionId}: objective ${quest.id}/${objective.id} (${objective.description}) is unreachable from spawn`,
+          );
+        }
+      }
     }
 
     for (const item of map.interactables) {

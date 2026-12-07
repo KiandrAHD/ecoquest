@@ -7,6 +7,7 @@ import {
 } from "@/domain/story-mode/storyTypes";
 import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
 import { getStoryEpisode } from "@/data/story-mode/regionDefinitions";
+import { deriveRegionStatesFromChoices, deriveRegionStatesFromFlags } from "@/engine/story-mode/worldEffectMapping";
 
 /**
  * Story Mode save normalization.
@@ -152,7 +153,10 @@ export function normalizeStoryModeState(raw: unknown): StoryModeState {
     flags: pickStringArray(raw.flags),
     choices: normalizeChoices(raw.choices),
     relationships: normalizeRelationships(raw.relationships),
-    regionStates: normalizeRegionStates(raw.regionStates),
+    regionStates: deriveRegionStatesFromChoices(
+      normalizeChoices(raw.choices),
+      deriveRegionStatesFromFlags(pickStringArray(raw.flags), normalizeRegionStates(raw.regionStates)),
+    ),
     completedDialogueIds: pickStringArray(raw.completedDialogueIds),
     processedQuestEventKeys: pickStringArray(raw.processedQuestEventKeys),
     checkpoint: normalizeCheckpoint(raw.checkpoint),

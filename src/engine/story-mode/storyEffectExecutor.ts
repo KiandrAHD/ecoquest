@@ -4,6 +4,7 @@ import type { StoryModeState } from "@/domain/story-mode/storyTypes";
 import { STORY_EFFECT_TYPES } from "@/domain/story-mode/storyConditions";
 import { deriveQuestLists } from "./questEngine";
 import { evaluateStoryConditions } from "./storyConditionEvaluator";
+import { deriveRegionStatesFromChoices, deriveRegionStatesFromFlags } from "./worldEffectMapping";
 
 export interface StoryEffectContext {
   questDefinitions: ReadonlyMap<string, StoryQuestDefinition>;
@@ -175,5 +176,13 @@ export function applyStoryEffects(
     }
   }
 
+  // Derive persistent world variants from the canonical committed records
+  // (choices first-class, flags as legacy fallback). Idempotent: the same
+  // transaction produces the same regionStates map.
+  const regionStates = deriveRegionStatesFromChoices(
+    state.choices,
+    deriveRegionStatesFromFlags(state.flags, state.regionStates),
+  );
+  state = { ...state, regionStates };
   return { state, appliedTrace: trace };
 }

@@ -36,7 +36,11 @@ export function VirtualController({
   visible = true,
   compact = false,
   disabled = false,
+  sprint = false,
 }: {
+  /** Story-only hold sprint control. Emits PLAYER_INPUT with sprint state. */
+  sprint?: boolean;
+
   visible?: boolean;
   /** Smaller hit area and tighter spacing — used in fullscreen bottom-left. */
   compact?: boolean;
@@ -54,11 +58,55 @@ export function VirtualController({
   const joyCenter = useRef({ x: 0, y: 0 });
   const axisRef = useRef({ x: 0, y: 0 });
   const heldKeys = useRef<Set<string>>(new Set());
+  const sprintHeld = useRef(false);
 
   const emit = useCallback((): void => {
     const s = stateRef.current;
-    gameBridge.emit(GAME_EVENTS.PLAYER_INPUT, { ...s, axisX: 0, axisY: 0 });
+    gameBridge.emit(GAME_EVENTS.PLAYER_INPUT, { ...s, axisX: 0, axisY: 0, sprint: sprintHeld.current });
   }, []);
+
+  /**
+   * Hold-to-sprint: emits the current movement state plus `sprint`, so the
+   * world keeps exactly one input payload shape. Declared after the refs it
+   * reads and never mutates them.
+   */
+  const emitSprint = useCallback(
+    (held: boolean): void => {
+      if (!sprint) return;
+      sprintHeld.current = held;
+      const s = stateRef.current;
+      gameBridge.emit(GAME_EVENTS.PLAYER_INPUT, {
+        up: s.up,
+        down: s.down,
+        left: s.left,
+        right: s.right,
+        axisX: axisRef.current.x,
+        axisY: axisRef.current.y,
+        sprint: held,
+      });
+    },
+    [sprint],
+  );
+
+  // A sprint hold must never survive a pause, blur or unmount.
+  useEffect(() => {
+    if (!sprint || !disabled) return;
+    if (sprintHeld.current) emitSprint(false);
+  }, [disabled, emitSprint, sprint]);
+
+  useEffect(() => {
+    if (!sprint) return;
+    const release = (): void => {
+      if (sprintHeld.current) emitSprint(false);
+    };
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", release);
+    return () => {
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", release);
+      release();
+    };
+  }, [emitSprint, sprint]);
 
   const moveKnob = useCallback((x: number, y: number): void => {
     const knob = knobRef.current;
@@ -80,6 +128,7 @@ export function VirtualController({
       right: false,
       axisX: next.x,
       axisY: next.y,
+      sprint: sprintHeld.current,
     });
   }, []);
 
@@ -87,6 +136,7 @@ export function VirtualController({
     directionPointers.current.clear();
     heldKeys.current.clear();
     joyPointer.current = null;
+    sprintHeld.current = false;
     moveKnob(0, 0);
     const s = stateRef.current;
     const hadDirection = s.up || s.down || s.left || s.right;
@@ -319,6 +369,28 @@ export function VirtualController({
           <div />
         </div>
       )}
+      {sprint ? (
+        <button
+          type="button"
+          aria-label="Tahan untuk berlari"
+          className="min-h-11 rounded-full border border-yellow-200/70 bg-yellow-500/80 px-4 font-body text-sm font-bold text-ink touch-none"
+          onPointerDown={(event) => {
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              /* pointer capture unsupported; pointerup/cancel still release */
+            }
+            emitSprint(true);
+          }}
+          onPointerUp={() => emitSprint(false)}
+          onPointerCancel={() => emitSprint(false)}
+          onLostPointerCapture={() => emitSprint(false)}
+          onPointerLeave={() => emitSprint(false)}
+          onBlur={() => emitSprint(false)}
+        >
+          Lari
+        </button>
+      ) : null}
       <span id="virtual-joystick-hint" className="sr-only">
         Di layar sentuh, seret tuas ke arah yang diinginkan. Dengan keyboard, tahan tombol panah atau WASD.
       </span>

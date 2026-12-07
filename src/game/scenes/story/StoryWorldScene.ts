@@ -18,12 +18,17 @@ import {
   resolveObjectiveTarget,
 } from "@/features/story-mode/storyNavigation";
 import { useGameStore } from "@/stores/gameStore";
+import { resolveStoryWorldEffect } from "@/engine/story-mode/worldEffectMapping";
 import {
   cameraZoomFor,
   canStandAt,
   depthFor,
   normalizeMoveInput,
+  createStoryStaminaState,
+  stepStoryStamina,
+  STORY_SPRINT_CONFIG,
   type StoryBox,
+  type StoryStaminaState,
 } from "./storyGeometry";
 import {
   ensureAmbientTexture,
@@ -89,6 +94,9 @@ export class StoryWorldScene extends Phaser.Scene {
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> | null = null;
   private touch = { x: 0, y: 0 };
+  private sprintHeld = false;
+  private stamina: StoryStaminaState = createStoryStaminaState();
+  private lastStaminaReport = -1;
   private facing: Facing = "down";
   private paused = false;
   private dialogueOpen = false;
@@ -151,6 +159,9 @@ export class StoryWorldScene extends Phaser.Scene {
     this.dialogueOpen = false;
     this.interacting = false;
     this.restarting = false;
+    this.sprintHeld = false;
+    this.stamina = createStoryStaminaState();
+    this.lastStaminaReport = -1;
     this.targetId = null;
     this.target = null;
     this.targetExit = null;
@@ -182,6 +193,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.drawBlockers(keys);
     this.renderInteractables();
     this.renderExits();
+    this.drawWorldEffectSign();
     this.createPlayer();
     this.createPrompt();
     this.createAtmosphere(keys);
@@ -532,6 +544,38 @@ export class StoryWorldScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Persistent consequence of a committed choice: a small sign at the
+   * decision anchor, driven by `regionStates` (already persisted by the
+   * effect executor). Render-only — it never mutates domain state, and it
+   * fades in unless reduced motion is preferred.
+   */
+  private drawWorldEffectSign(): void {
+    const state = useGameStore.getState().storyMode;
+    const effect = resolveStoryWorldEffect(this.map.regionId, state);
+    if (!effect) return;
+    const anchor =
+      this.map.interactables.find((item) => item.id === effect.anchorId) ??
+      this.map.landmarks.find((item) => item.id === effect.anchorId);
+    if (!anchor) return;
+    const x = anchor.x;
+    const y = anchor.y - 72;
+    const sign = this.add
+      .text(x, y, effect.label, {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "13px",
+        color: "#253f31",
+        backgroundColor: "#fdf6e3",
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(depthFor(anchor.y) + 1);
+    if (!this.reducedMotion) {
+      sign.setAlpha(0);
+      this.tweens.add({ targets: sign, alpha: 1, duration: 420 });
+    }
+  }
+
   private renderInteractables(): void {
     const playerAccent = getStoryCharacter("player")?.accent ?? "#3f7a52";
     for (const item of this.map.interactables) {
@@ -722,7 +766,7 @@ export class StoryWorldScene extends Phaser.Scene {
     const keyboard = this.input.keyboard;
     if (!keyboard) return;
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys("W,A,S,D,E") as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = keyboard.addKeys("W,A,S,D,E,SHIFT") as Record<string, Phaser.Input.Keyboard.Key>;
     const onEscape = (): void => {
       gameBridge.emit(this.paused ? GAME_EVENTS.STORY_RESUME_GAME : GAME_EVENTS.STORY_PAUSE_GAME, {});
     };
@@ -773,6 +817,14 @@ export class StoryWorldScene extends Phaser.Scene {
       this.touch.y !== 0 ? this.touch.y : keyboardY,
       this.facing,
     );
+    const wantsSprint = Boolean(this.keys?.SHIFT?.isDown || this.sprintHeld);
+    this.stamina = stepStoryStamina(this.stamina, {
+      wantSprint: wantsSprint && !this.paused && !this.dialogueOpen && !this.restarting,
+      moving: move.x !== 0 || move.y !== 0,
+      dtMs: delta,
+      nowMs: this.time.now,
+    });
+    this.reportStamina();
 
     if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
       if (this.targetExit) this.enterExit(this.targetExit);
@@ -788,7 +840,10 @@ export class StoryWorldScene extends Phaser.Scene {
     }
     this.playerActor.setMoving(true);
 
-    const step = (Math.min(delta, MAX_FRAME_STEP_MS) / 1000) * SPEED;
+    const step =
+      (Math.min(delta, MAX_FRAME_STEP_MS) / 1000) *
+      SPEED *
+      (this.stamina.sprinting ? STORY_SPRINT_CONFIG.speedMultiplier : 1);
     const mapWidth = this.map.cols * this.map.tileSize;
     const mapHeight = this.map.rows * this.map.tileSize;
     const footprint = { halfWidth: FOOT_HALF_WIDTH, halfHeight: FOOT_HALF_HEIGHT };
@@ -800,6 +855,17 @@ export class StoryWorldScene extends Phaser.Scene {
       this.player.y += move.y * step;
     }
     this.player.setDepth(depthFor(this.player.y));
+  }
+
+  private reportStamina(): void {
+    const rounded = Math.round(this.stamina.stamina * 10) / 10;
+    if (rounded === this.lastStaminaReport && !this.stamina.sprinting) return;
+    this.lastStaminaReport = rounded;
+    gameBridge.emit(GAME_EVENTS.STORY_STAMINA_CHANGED, {
+      stamina: rounded,
+      sprinting: this.stamina.sprinting,
+      exhausted: this.stamina.exhausted,
+    });
   }
 
   private updateTarget(): void {
@@ -1223,6 +1289,7 @@ export class StoryWorldScene extends Phaser.Scene {
   private setPaused(value: boolean): void {
     this.paused = value;
     this.touch = { x: 0, y: 0 };
+    this.sprintHeld = false;
     if (!this.pauseLayer) {
       this.pauseBackground = this.add.rectangle(0, 0, 1, 1, 0x20302b, 0.58).setOrigin(0);
       this.pauseLabel = this.add
@@ -1272,6 +1339,7 @@ export class StoryWorldScene extends Phaser.Scene {
         else this.interact(this.target);
       }),
       gameBridge.on(GAME_EVENTS.PLAYER_INPUT, (payload) => {
+        this.sprintHeld = Boolean(payload.sprint);
         this.touch = {
           x:
             Number(payload.axisX) ||
