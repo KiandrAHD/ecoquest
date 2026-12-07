@@ -210,6 +210,10 @@ export interface NavTargetAcceptanceInput {
 export function evaluateNavTargetAcceptance(input: NavTargetAcceptanceInput): NavTargetAcceptance {
   if (input.revision !== undefined && input.revision <= input.lastRevision) return "ignore-stale";
   if (input.regionId && input.regionId !== input.sceneRegionId) return "reject-clear";
+  // Region-exit routes are valid navigation intents after the region's main
+  // quest completes; they are not quest objectives and are validated by the
+  // current region plus the authored exit prerequisites in the scene.
+  if (input.objectiveId?.startsWith("transition-") && input.regionId === input.sceneRegionId) return "accept";
   if (input.objectiveId && input.objectiveId !== input.currentObjectiveId) return "reject-clear";
   return "accept";
 }
@@ -261,7 +265,38 @@ export function resolveObjectiveTarget(
   const interactable = map.interactables.find(
     (item) => item.id === objective.targetId && evaluateStoryConditions(state, item.conditions),
   );
-  if (interactable) return { id: interactable.id, label: interactable.label, x: interactable.x, y: interactable.y };
+  if (interactable) {
+    // A collect target that has already entered the journal is no longer a
+    // destination, even if the world prop remains visible.
+    if (
+      objective.type === "collect" &&
+      interactable.collectibleId &&
+      state.collectedItemIds.includes(interactable.collectibleId)
+    ) {
+      return null;
+    }
+    return { id: interactable.id, label: interactable.label, x: interactable.x, y: interactable.y };
+  }
+
+  // Collect objectives key on the collectible id, while the world entity is an
+  // interactable whose `id` differs (`collect-compass` vs `relic-old-compass`).
+  // Resolve through `collectibleId` so a collect objective still has a real
+  // world destination instead of silently falling back to "no target".
+  const collectible = map.interactables.find(
+    (item) =>
+      item.collectibleId === objective.targetId && evaluateStoryConditions(state, item.conditions),
+  );
+  if (
+    collectible &&
+    objective.type === "collect" &&
+    collectible.collectibleId &&
+    state.collectedItemIds.includes(collectible.collectibleId)
+  ) {
+    return null;
+  }
+  if (collectible) {
+    return { id: collectible.id, label: collectible.label, x: collectible.x, y: collectible.y };
+  }
 
   const zone = map.discoveryZones.find((item) => item.id === objective.targetId);
   if (zone) return { id: zone.id, label: zone.label, x: zone.x, y: zone.y };
