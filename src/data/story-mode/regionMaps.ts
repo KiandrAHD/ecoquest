@@ -67,7 +67,20 @@ export type StoryPropKind =
   | "barn"
   | "hedge"
   | "rock-cluster"
-  | "solar-panel";
+  | "solar-panel"
+  // --- environmental landmarks (Story Mode world expansion) ---
+  | "silt-mound"
+  | "algae-patch"
+  | "river-foam"
+  | "compass-stone"
+  | "sick-tree"
+  | "logbook"
+  | "fallen-log"
+  | "fern"
+  | "mushrooms"
+  | "roots"
+  | "canopy-shadow"
+  | "arch-gate";
 
 export interface StoryProp {
   kind: StoryPropKind;
@@ -85,6 +98,11 @@ export interface StoryProp {
   scale?: number;
   /** Override the kind's default collision behaviour. */
   collide?: boolean;
+  /**
+   * Ground decor: drawn with scroll-lain depth below every actor so it never
+   * occludes the player or covers an interactable prompt.
+   */
+  ground?: boolean;
 }
 
 /** Axis-aligned rect (tiles) where a bridge makes water walkable. */
@@ -213,6 +231,12 @@ const GREENHAVEN: StoryRegionMap = {
     { kind: "rock-cluster", x: 3, y: 23, w: 2, h: 1 },
     { kind: "lamp", x: 18, y: 23 },
     { kind: "lamp", x: 22, y: 23 },
+    // Named-location landmarks: the exact clue the player inspects, plus the
+    // east gateway that leads on to Whispering Woods.
+    { kind: "silt-mound", x: 12, y: 23, w: 2, ground: true },
+    { kind: "algae-patch", x: 5, y: 23, w: 2, ground: true },
+    { kind: "river-foam", x: 25, y: 25, w: 2, ground: true },
+    { kind: "arch-gate", x: 37, y: 17, w: 3, h: 2 },
   ],
   landmarks: [
     { id: "greenhaven-market-square", label: "Alun-Alun Desa", x: 20, y: 12 },
@@ -255,94 +279,151 @@ const GREENHAVEN: StoryRegionMap = {
   ambient: "Greenhaven Village — sungai kecil desa",
 };
 
+/**
+ * Whispering Woods — redesigned as three readable clearings joined by trails.
+ *
+ *   1. WEST  — Ranger Station (Nara) on the old trail, reached from Greenhaven.
+ *   2. CENTRE — Whispering Clearing with the diseased trees and the habitat
+ *      corridor; the two mandatory inspections sit here.
+ *   3. EAST  — the crossing to Silverstream, gated by a wooden arch.
+ *
+ * The forest reads as a forest: layered canopy on every edge, a winding
+ * footpath, ferns/mushrooms/roots as ground detail, and the sick trees
+ * visually distinct from healthy canopy so the clue is legible at a glance.
+ */
 const WOODS: StoryRegionMap = {
   regionId: "whispering-woods",
   episodeId: "ep-woods",
   tileSize: STORY_TILE_SIZE,
   cols: 44,
   rows: 32,
-  palette: { ground: 0xbfe0b0, groundAlt: 0xa9d49a, path: 0xd8c89a, water: 0x6fb3d8, wall: 0x5a4634, accent: 0x4f8f5a },
+  palette: { ground: 0xa8cf96, groundAlt: 0x93c184, path: 0xc7b184, water: 0x5fa8b8, wall: 0x4c3a28, accent: 0x3f7a4a },
   spawn: { tileX: 3, tileY: 16, facing: "right" },
   blockers: [
     ...border(44, 32),
-    rect(8, 8, 4, 4, "tree"),
-    rect(15, 12, 5, 5, "tree"),
-    rect(24, 7, 6, 4, "tree"),
-    rect(31, 15, 5, 6, "tree"),
-    rect(12, 22, 6, 4, "tree"),
-    rect(26, 23, 7, 4, "tree"),
-    rect(20, 17, 3, 3, "rock"),
+    // Forest mass, deliberately broken so the trails stay open.
+    rect(6, 5, 5, 5, "tree"),
+    rect(13, 3, 7, 4, "tree"),
+    rect(22, 6, 6, 5, "tree"),
+    rect(31, 4, 8, 5, "tree"),
+    rect(6, 21, 6, 6, "tree"),
+    rect(15, 24, 6, 5, "tree"),
+    rect(24, 22, 6, 6, "tree"),
+    rect(33, 20, 7, 8, "tree"),
+    rect(12, 12, 3, 3, "tree"),
+    rect(27, 13, 3, 3, "tree"),
+    rect(37, 12, 3, 3, "tree"),
+    // Mossy boulders inside the clearing.
+    rect(18, 17, 2, 2, "rock"),
+    rect(24, 19, 2, 2, "rock"),
   ],
-  water: [rect(20, 28, 20, 2, "water")],
-  bridges: [{ x: 29, y: 27, w: 3, h: 4 }],
+  water: [rect(19, 28, 22, 3, "water")],
+  bridges: [{ x: 27, y: 27, w: 3, h: 5 }],
   paths: [
-    rect(15, 11, 2, 3, "path"),
-    rect(36, 17, 2, 7, "path"),
-    rect(29, 24, 3, 3, "path"),
-    rect(2, 17, 18, 1, "path"),
+    // Main west-to-east trail (spawn → clearing → east gate).
+    rect(2, 16, 36, 1, "path"),
+    // Spur to the sick trees (north) and to the hidden corridor (south).
+    rect(16, 12, 1, 5, "path"),
+    rect(29, 16, 1, 6, "path"),
+    // Link from the south corridor to the bridge.
+    rect(28, 21, 1, 6, "path"),
   ],
   props: [
-    // Ranger shelter near the trailhead.
-    { kind: "house-small", x: 3, y: 11, w: 3, h: 3, variant: 2 },
-    { kind: "sign", x: 4, y: 15 },
-    { kind: "bench", x: 9, y: 15, w: 2, h: 1 },
-    { kind: "crate", x: 6, y: 12 },
-    { kind: "barrel", x: 7, y: 12 },
-    // Broken fence line and hedge along the inner clearing.
-    { kind: "fence", x: 20, y: 16, w: 3, h: 1 },
-    { kind: "fence", x: 26, y: 26, w: 2, h: 1 },
-    { kind: "hedge", x: 12, y: 26, w: 3, h: 1 },
-    // Dense layered trees between the big canopy blockers.
-    { kind: "tree-large", x: 4, y: 8 },
-    { kind: "tree-large", x: 10, y: 20 },
-    { kind: "tree-large", x: 19, y: 6 },
-    { kind: "tree-large", x: 28, y: 12 },
-    { kind: "tree-large", x: 36, y: 16 },
-    { kind: "tree-large", x: 8, y: 26 },
-    { kind: "tree-large", x: 33, y: 24 },
-    { kind: "tree-small", x: 12, y: 16 },
-    { kind: "tree-small", x: 22, y: 22 },
-    { kind: "tree-small", x: 40, y: 14 },
-    { kind: "tree-small", x: 5, y: 12 },
-    { kind: "bush", x: 9, y: 15 },
-    { kind: "bush", x: 17, y: 19 },
-    { kind: "bush", x: 30, y: 20 },
-    { kind: "bush", x: 37, y: 25 },
-    { kind: "flowers", x: 7, y: 17, w: 2, h: 1 },
-    { kind: "flowers", x: 13, y: 14, w: 1, h: 1 },
-    { kind: "flowers", x: 25, y: 15, w: 2, h: 1 },
-    { kind: "flowers", x: 35, y: 20, w: 2, h: 1 },
-    { kind: "rock-cluster", x: 18, y: 25, w: 2, h: 1 },
-    { kind: "rock-cluster", x: 41, y: 22, w: 2, h: 1 },
-    { kind: "rock-cluster", x: 3, y: 24, w: 2, h: 1 },
-    // Grove garden + bridge lanterns.
-    { kind: "garden-bed", x: 40, y: 26, w: 3, h: 2, variant: 0 },
-    { kind: "lamp", x: 28, y: 27 },
-    { kind: "lamp", x: 32, y: 27 },
+    // --- Ranger Station (west) ---------------------------------------------
+    { kind: "house-small", x: 2, y: 12, w: 3, h: 3, variant: 2 },
+    { kind: "sign", x: 5, y: 15 },
+    { kind: "bench", x: 8, y: 15, w: 2, h: 1 },
+    { kind: "crate", x: 5, y: 12 },
+    { kind: "barrel", x: 6, y: 12 },
+    { kind: "lamp", x: 9, y: 14 },
+    { kind: "logbook", x: 9, y: 17, ground: true },
+    // --- Whispering Clearing (centre) --------------------------------------
+    // Diseased trees: the reason the forest is failing.
+    { kind: "sick-tree", x: 17, y: 10 },
+    { kind: "sick-tree", x: 21, y: 9, scale: 0.9 },
+    { kind: "sick-tree", x: 25, y: 11, scale: 0.85 },
+    { kind: "fallen-log", x: 20, y: 14, w: 3, h: 1, ground: true },
+    { kind: "roots", x: 23, y: 15, ground: true },
+    { kind: "roots", x: 15, y: 18, ground: true },
+    // Habitat corridor floor: a worn animal track through the ferns.
+    { kind: "fallen-log", x: 27, y: 20, w: 2, h: 1, ground: true },
+    { kind: "mushrooms", x: 18, y: 20, ground: true },
+    { kind: "mushrooms", x: 30, y: 19, ground: true, variant: 1 },
+    { kind: "fern", x: 14, y: 17, ground: true },
+    { kind: "fern", x: 26, y: 17, ground: true, variant: 1 },
+    { kind: "fern", x: 20, y: 18, ground: true, variant: 2 },
+    { kind: "fern", x: 31, y: 14, ground: true },
+    // --- East crossing -----------------------------------------------------
+    { kind: "arch-gate", x: 39, y: 17, w: 3, h: 2 },
+    { kind: "lamp", x: 38, y: 15 },
+    { kind: "sign", x: 40, y: 19 },
+    { kind: "river-foam", x: 26, y: 28, w: 2, h: 1, ground: true },
+    { kind: "algae-patch", x: 33, y: 28, w: 2, h: 1, ground: true },
+    // --- Layered forest edge (canopy + understory) -------------------------
+    { kind: "tree-large", x: 4, y: 6 },
+    { kind: "tree-large", x: 9, y: 4 },
+    { kind: "tree-large", x: 16, y: 2 },
+    { kind: "tree-large", x: 21, y: 4 },
+    { kind: "tree-large", x: 29, y: 3 },
+    { kind: "tree-large", x: 35, y: 2 },
+    { kind: "tree-large", x: 41, y: 6 },
+    { kind: "tree-large", x: 3, y: 22 },
+    { kind: "tree-large", x: 8, y: 27 },
+    { kind: "tree-large", x: 14, y: 22 },
+    { kind: "tree-large", x: 20, y: 26 },
+    { kind: "tree-large", x: 25, y: 24 },
+    { kind: "tree-large", x: 33, y: 27 },
+    { kind: "tree-large", x: 41, y: 24 },
+    { kind: "tree-small", x: 7, y: 12 },
+    { kind: "tree-small", x: 12, y: 9 },
+    { kind: "tree-small", x: 23, y: 7 },
+    { kind: "tree-small", x: 30, y: 9 },
+    { kind: "tree-small", x: 34, y: 14 },
+    { kind: "tree-small", x: 11, y: 20 },
+    { kind: "tree-small", x: 22, y: 21 },
+    { kind: "tree-small", x: 38, y: 21 },
+    { kind: "bush", x: 6, y: 16 },
+    { kind: "bush", x: 13, y: 16 },
+    { kind: "bush", x: 19, y: 15 },
+    { kind: "bush", x: 28, y: 16 },
+    { kind: "bush", x: 35, y: 17 },
+    { kind: "bush", x: 17, y: 23 },
+    { kind: "flowers", x: 10, y: 17, w: 2, h: 1 },
+    { kind: "flowers", x: 24, y: 16, w: 2, h: 1 },
+    { kind: "flowers", x: 32, y: 16, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 4, y: 19, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 36, y: 25, w: 2, h: 1 },
+    // Canopy shade pools the player walks under (ground depth).
+    { kind: "canopy-shadow", x: 15, y: 8, w: 4, h: 2, ground: true },
+    { kind: "canopy-shadow", x: 26, y: 25, w: 4, h: 2, ground: true },
+    { kind: "canopy-shadow", x: 8, y: 25, w: 3, h: 2, ground: true },
   ],
   landmarks: [
-    { id: "woods-old-trail", label: "Jalur Lama", x: 10, y: 15 },
-    { id: "woods-hidden-grove", label: "Koridor Hewan Tersembunyi", x: 38, y: 24 },
-    { id: "woods-sick-tree", label: "Pohon Sakit", x: 15, y: 10 },
+    { id: "woods-ranger-station", label: "Pos Peneliti", x: 4, y: 16 },
+    { id: "woods-old-trail", label: "Jalur Lama", x: 12, y: 16 },
+    { id: "woods-sick-tree", label: "Pohon Sakit", x: 21, y: 10 },
+    { id: "woods-hidden-grove", label: "Koridor Hewan Tersembunyi", x: 29, y: 21 },
   ],
   interactables: [
-    { id: "nara", kind: "npc", x: 6 * 32, y: 15 * 32, label: "Nara", prompt: "Bicara dengan Nara", characterId: "nara", dialogueId: "dlg-nara" },
-    { id: "woods-sick-tree", kind: "inspect", x: 15 * 32, y: 10 * 32, label: "Pohon Sakit", prompt: "Periksa pohon sakit", dialogueId: "dlg-woods-sick-tree" },
-    { id: "woods-hidden-grove", kind: "inspect", x: 38 * 32, y: 24 * 32, label: "Koridor Tersembunyi", prompt: "Periksa koridor hewan" },
-    { id: "collect-woods-logbook", kind: "collect", x: 24 * 32, y: 13 * 32, label: "Buku Catatan Hutan", prompt: "Ambil buku catatan", collectibleId: "document-woods-logbook" },
+    { id: "nara", kind: "npc", x: 7 * 32, y: 16 * 32, label: "Nara", prompt: "Bicara dengan Nara", characterId: "nara", dialogueId: "dlg-nara" },
+    { id: "woods-sick-tree", kind: "inspect", x: 21 * 32, y: 10 * 32, label: "Pohon Sakit", prompt: "Periksa pohon sakit", dialogueId: "dlg-woods-sick-tree" },
+    { id: "woods-hidden-grove", kind: "inspect", x: 29 * 32, y: 21 * 32, label: "Koridor Tersembunyi", prompt: "Periksa koridor hewan" },
+    { id: "collect-woods-logbook", kind: "collect", x: 13 * 32, y: 17 * 32, label: "Buku Catatan Hutan", prompt: "Ambil buku catatan", collectibleId: "document-woods-logbook" },
   ],
   discoveryZones: [
-    { id: "woods-old-trail", label: "Jalur Lama", x: 10 * 32, y: 15 * 32, radius: 70 },
-    { id: "woods-hidden-grove", label: "Koridor Hewan Tersembunyi", x: 38 * 32, y: 24 * 32, radius: 80 },
+    { id: "woods-ranger-station", label: "Pos Peneliti", x: 4 * 32, y: 16 * 32, radius: 70 },
+    { id: "woods-old-trail", label: "Jalur Lama", x: 12 * 32, y: 16 * 32, radius: 70 },
+    { id: "woods-sick-tree", label: "Pohon Sakit", x: 21 * 32, y: 11 * 32, radius: 70 },
+    { id: "woods-hidden-grove", label: "Koridor Hewan Tersembunyi", x: 29 * 32, y: 21 * 32, radius: 70 },
   ],
   exits: [
     { id: "exit-woods-greenhaven", label: "Kembali ke Greenhaven", x: 32, y: 16 * 32, radius: 60, toRegionId: "greenhaven-village", toEpisodeId: "ep-prologue" },
     {
       id: "exit-woods-river",
       label: "Jalan ke Silverstream",
-      x: 43 * 32,
-      y: 8 * 32,
-      radius: 60,
+      x: 42 * 32,
+      y: 16 * 32,
+      radius: 64,
       toRegionId: "silverstream-river",
       toEpisodeId: "ep-river",
       requires: [
@@ -411,12 +492,12 @@ const RIVER: StoryRegionMap = {
   ],
   landmarks: [
     { id: "river-upstream", label: "Hulu Jernih", x: 10, y: 18 },
-    { id: "river-downstream", label: "Hilir Keruh", x: 36, y: 18 },
+    { id: "river-downstream", label: "Hilir Keruh", x: 36, y: 19 },
   ],
   interactables: [
     { id: "sari", kind: "npc", x: 6 * 32, y: 10 * 32, label: "Dr. Sari", prompt: "Bicara dengan Dr. Sari", characterId: "sari", dialogueId: "dlg-sari" },
     { id: "river-sample-upstream", kind: "inspect", x: 10 * 32, y: 20 * 32, label: "Titik Hulu", prompt: "Ambil sampel hulu", dialogueId: "dlg-river-sample-up" },
-    { id: "river-sample-downstream", kind: "inspect", x: 36 * 32, y: 20 * 32, label: "Titik Hilir", prompt: "Ambil sampel hilir", dialogueId: "dlg-river-sample-down" },
+    { id: "river-sample-downstream", kind: "inspect", x: 36 * 32, y: 19 * 32, label: "Titik Hilir", prompt: "Ambil sampel hilir", dialogueId: "dlg-river-sample-down" },
     { id: "collect-river-gauge", kind: "collect", x: 30 * 32, y: 8 * 32, label: "Alat Ukur Sungai", prompt: "Ambil alat ukur", collectibleId: "relic-river-gauge" },
   ],
   discoveryZones: [

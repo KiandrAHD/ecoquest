@@ -39,13 +39,29 @@ const PROP_FOOTPRINT: Record<string, { w: number; h: number }> = {
   hedge: { w: 1, h: 1 },
   "rock-cluster": { w: 1, h: 1 },
   "solar-panel": { w: 3, h: 1 },
+  "compass-stone": { w: 1, h: 1 },
+  "sick-tree": { w: 1, h: 1 },
+  "fallen-log": { w: 2, h: 1 },
 };
 
 /**
  * Kinds that never block movement: pure ground decoration.
  * Everything else in `PROP_FOOTPRINT` blocks by default.
  */
-const NON_BLOCKING = new Set<string>(["flowers", "garden-bed"]);
+const NON_BLOCKING = new Set<string>([
+  "flowers",
+  "garden-bed",
+  "silt-mound",
+  "algae-patch",
+  "river-foam",
+  "logbook",
+  "fern",
+  "mushrooms",
+  "roots",
+  "canopy-shadow",
+  // A wooden gateway arch is walked under, never into.
+  "arch-gate",
+]);
 
 /**
  * Gates are walkable only when their authored state explicitly allows it.

@@ -568,6 +568,364 @@ function drawSolarPanel(ctx: Ctx, width: number): void {
   ctx.stroke();
 }
 
+// --- environmental landmarks ----------------------------------------------
+
+/** River silt/sediment mound with a wet glint (Endapan Lumpur). */
+function drawSiltMound(ctx: Ctx, width: number): void {
+  const h = 48;
+  shadow(ctx, width / 2, h - 6, width * 0.4, 7);
+  const grad = ctx.createLinearGradient(0, 8, 0, h);
+  grad.addColorStop(0, css(0x8c7350));
+  grad.addColorStop(0.55, css(0x6b5638));
+  grad.addColorStop(1, css(0x4d3e28));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(4, h - 6);
+  ctx.quadraticCurveTo(width * 0.16, 16, width * 0.5, 12);
+  ctx.quadraticCurveTo(width * 0.84, 16, width - 4, h - 6);
+  ctx.closePath();
+  ctx.fill();
+  // Organic debris trapped in the sediment.
+  const rand = makeRandom(613);
+  for (let i = 0; i < 16; i += 1) {
+    const x = 8 + rand() * (width - 16);
+    const y = 20 + rand() * (h - 30);
+    ctx.fillStyle = css(rand() > 0.5 ? 0x9c8a5e : 0x3d3122, 0.6);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 2 + rand() * 2.4, 1.2 + rand() * 1.4, rand() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Standing water sheen.
+  ctx.fillStyle = "rgba(120,180,200,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(width * 0.62, h - 14, width * 0.16, 4, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Mossy algae mat on a river rock (Lumut Air). */
+function drawAlgaePatch(ctx: Ctx, width: number): void {
+  const h = 40;
+  shadow(ctx, width / 2, h - 5, width * 0.34, 5);
+  ctx.fillStyle = css(0x6f6b60);
+  ctx.beginPath();
+  ctx.ellipse(width / 2, h - 12, width * 0.4, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const rand = makeRandom(277);
+  for (let i = 0; i < 26; i += 1) {
+    const x = width * 0.2 + rand() * width * 0.6;
+    const y = h - 22 + rand() * 16;
+    ctx.fillStyle = css(rand() > 0.4 ? 0x5aa04a : 0x3d7c3a, 0.92);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3 + rand() * 4, 2 + rand() * 2.4, rand() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(190,230,170,0.55)";
+  ctx.beginPath();
+  ctx.ellipse(width * 0.42, h - 20, width * 0.12, 3, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Foam raft on the water surface (Busa Sungai). */
+function drawRiverFoam(ctx: Ctx, width: number): void {
+  const h = 38;
+  const rand = makeRandom(881);
+  for (let i = 0; i < 24; i += 1) {
+    const x = 6 + rand() * (width - 12);
+    const y = 10 + rand() * (h - 20);
+    const r = 2.5 + rand() * 5;
+    ctx.fillStyle = `rgba(255,255,255,${0.5 + rand() * 0.4})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(180,210,220,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(width / 2, h - 8, width * 0.42, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Weathered waystone carrying the old brass compass (Kompas Tua). */
+function drawCompassStone(ctx: Ctx): void {
+  const w = 56;
+  const h = 56;
+  shadow(ctx, w / 2, h - 5, 16, 6);
+  const grad = ctx.createLinearGradient(8, 0, w - 8, h);
+  grad.addColorStop(0, css(shade(STONE, 0.28)));
+  grad.addColorStop(1, css(shade(STONE, -0.32)));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(10, h - 4);
+  ctx.lineTo(14, 16);
+  ctx.lineTo(w / 2, 6);
+  ctx.lineTo(w - 14, 16);
+  ctx.lineTo(w - 10, h - 4);
+  ctx.closePath();
+  ctx.fill();
+  // Brass compass ring.
+  ctx.fillStyle = css(0xc9a54a);
+  ctx.beginPath();
+  ctx.arc(w / 2, 26, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = css(0xf3e6b8);
+  ctx.beginPath();
+  ctx.arc(w / 2, 26, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = css(0x8a6a2a);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 20);
+  ctx.lineTo(w / 2 + 4, 30);
+  ctx.lineTo(w / 2, 28);
+  ctx.lineTo(w / 2 - 4, 30);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+/**
+ * Diseased tree: same silhouette family as `tree-large` but sparse, yellowed,
+ * bark-scarred and leaning — instantly distinguishable from healthy canopy.
+ */
+function drawSickTree(ctx: Ctx, palette: StoryWorldPalette): void {
+  const w = 96;
+  const h = 132;
+  shadow(ctx, w / 2, h - 12, 26, 11);
+  const trunk = ctx.createLinearGradient(w / 2 - 9, 0, w / 2 + 9, 0);
+  trunk.addColorStop(0, css(shade(palette.wall, -0.5)));
+  trunk.addColorStop(0.6, css(shade(palette.wall, -0.22)));
+  trunk.addColorStop(1, css(shade(palette.wall, -0.55)));
+  ctx.fillStyle = trunk;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 11, h - 6);
+  ctx.quadraticCurveTo(w / 2 - 6, h - 54, w / 2 - 2, h - 74);
+  ctx.lineTo(w / 2 + 8, h - 74);
+  ctx.quadraticCurveTo(w / 2 + 5, h - 52, w / 2 + 11, h - 6);
+  ctx.closePath();
+  ctx.fill();
+  // Bare branches reaching out.
+  ctx.strokeStyle = css(shade(palette.wall, -0.3));
+  ctx.lineWidth = 4;
+  for (const [x1, y1, x2, y2] of [
+    [w / 2, h - 70, w / 2 - 30, 34],
+    [w / 2, h - 78, w / 2 + 28, 26],
+    [w / 2 + 2, h - 86, w / 2 - 10, 18],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  // Sparse, sickly canopy: dull ochre clusters with visible gaps.
+  const blobs: Array<[number, number, number]> = [
+    [30, 40, 17],
+    [64, 34, 14],
+    [48, 24, 12],
+    [22, 56, 11],
+  ];
+  ctx.fillStyle = css(0xa89248, 0.85);
+  for (const [x, y, r] of blobs) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = css(0x8c7434, 0.75);
+  for (const [x, y, r] of blobs) {
+    ctx.beginPath();
+    ctx.arc(x + 3, y + 4, r * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Bark scars and termite dust.
+  const rand = makeRandom(523);
+  for (let i = 0; i < 10; i += 1) {
+    ctx.strokeStyle = css(0x3a2b1c, 0.6);
+    ctx.lineWidth = 1.4;
+    const x = w / 2 - 8 + rand() * 16;
+    const y = h - 66 + rand() * 52;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 2 + rand() * 4, y + 5);
+    ctx.stroke();
+  }
+}
+
+/** Field notebook left on a stump (Buku Catatan Hutan). */
+function drawLogbook(ctx: Ctx): void {
+  const w = 40;
+  const h = 40;
+  shadow(ctx, w / 2, h - 4, 12, 4);
+  // Stump.
+  ctx.fillStyle = css(0x6f4a25);
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h - 10, 14, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = css(0xa3784a);
+  ctx.fillRect(w / 2 - 14, h - 10, 28, 6);
+  // Notebook with visible pages.
+  ctx.fillStyle = css(0xd9c9a0);
+  ctx.fillRect(10, 8, 18, 14);
+  ctx.fillStyle = css(0x8a5c33);
+  ctx.fillRect(8, 6, 18, 14);
+  ctx.fillStyle = css(0xfffdf4, 0.9);
+  ctx.fillRect(11, 9, 12, 8);
+  ctx.strokeStyle = css(0xb08a4a, 0.8);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(12, 12);
+  ctx.lineTo(22, 12);
+  ctx.moveTo(12, 15);
+  ctx.lineTo(19, 15);
+  ctx.stroke();
+}
+
+/** Fallen log (habitat corridor blockage clue). */
+function drawFallenLog(ctx: Ctx, width: number): void {
+  const h = 44;
+  shadow(ctx, width / 2, h - 6, width * 0.44, 7);
+  const grad = ctx.createLinearGradient(0, h - 24, 0, h - 6);
+  grad.addColorStop(0, css(shade(WOOD, 0.16)));
+  grad.addColorStop(1, css(shade(WOOD, -0.3)));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(4, h - 26, width - 8, 18, 9);
+  ctx.fill();
+  // Growth rings on the cut end.
+  ctx.fillStyle = css(0xd0b18a);
+  ctx.beginPath();
+  ctx.ellipse(10, h - 17, 5, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = css(0x9a7c56);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(10, h - 17, 2.6, 5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Moss on top.
+  ctx.fillStyle = css(0x5aa04a, 0.75);
+  ctx.beginPath();
+  ctx.ellipse(width * 0.6, h - 26, width * 0.2, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFern(ctx: Ctx, palette: StoryWorldPalette, variant: number): void {
+  const w = 48;
+  const h = 44;
+  const rand = makeRandom(311 + variant * 7);
+  const base = shade(palette.accent, -0.12);
+  for (let i = 0; i < 7; i += 1) {
+    const angle = -Math.PI / 2 + (i - 3) * 0.32 + (rand() - 0.5) * 0.1;
+    const len = 16 + rand() * 10;
+    ctx.strokeStyle = css(base, 0.95);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, h - 6);
+    ctx.lineTo(w / 2 + Math.cos(angle) * len, h - 6 + Math.sin(angle) * len);
+    ctx.stroke();
+    ctx.fillStyle = css(shade(base, 0.16), 0.9);
+    for (let k = 1; k <= 4; k += 1) {
+      const t = k / 5;
+      const x = w / 2 + Math.cos(angle) * len * t;
+      const y = h - 6 + Math.sin(angle) * len * t;
+      ctx.beginPath();
+      ctx.ellipse(x - 2, y, 2.6, 1.6, angle, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x + 2, y, 2.6, 1.6, angle, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawMushrooms(ctx: Ctx, variant: number): void {
+  const w = 40;
+  const h = 30;
+  const rand = makeRandom(419 + variant);
+  for (let i = 0; i < 4; i += 1) {
+    const x = 8 + rand() * (w - 16);
+    const y = h - 6 - rand() * 4;
+    const r = 3 + rand() * 3;
+    ctx.fillStyle = css(0xf2e6d0, 0.95);
+    ctx.fillRect(x - 1, y - r, 2, r);
+    ctx.fillStyle = css(rand() > 0.5 ? 0xc4573f : 0xd99a6a, 0.95);
+    ctx.beginPath();
+    ctx.ellipse(x, y - r, r, r * 0.7, 0, Math.PI, 0);
+    ctx.fill();
+  }
+}
+
+function drawRoots(ctx: Ctx, palette: StoryWorldPalette): void {
+  ctx.strokeStyle = css(shade(palette.wall, -0.1), 0.9);
+  ctx.lineWidth = 2.6;
+  for (const [x1, y1, x2, y2] of [
+    [6, 22, 26, 10],
+    [14, 26, 40, 8],
+    [30, 24, 58, 12],
+    [22, 20, 48, 20],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, y1 - 8, x2, y2);
+    ctx.stroke();
+  }
+}
+
+/** Soft canopy shade oval; ground depth only, never occludes actors. */
+function drawCanopyShadow(ctx: Ctx, width: number): void {
+  const h = 48;
+  const grad = ctx.createRadialGradient(width / 2, h / 2, 2, width / 2, h / 2, width / 2);
+  grad.addColorStop(0, "rgba(30,60,38,0.30)");
+  grad.addColorStop(1, "rgba(30,60,38,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(width / 2, h / 2, width / 2, h / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Wooden arch gate that clearly marks a region boundary. */
+function drawArchGate(ctx: Ctx, palette: StoryWorldPalette, width: number): void {
+  const h = 118;
+  shadow(ctx, width / 2, h - 6, width * 0.4, 8);
+  const postW = 12;
+  for (const x of [8, width - 8 - postW]) {
+    const grad = ctx.createLinearGradient(x, 0, x + postW, 0);
+    grad.addColorStop(0, css(shade(WOOD, -0.35)));
+    grad.addColorStop(0.6, css(WOOD));
+    grad.addColorStop(1, css(shade(WOOD, -0.4)));
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, 16, postW, h - 22);
+  }
+  // Lintel.
+  ctx.fillStyle = css(WOOD_DARK);
+  ctx.fillRect(2, 10, width - 4, 14);
+  ctx.fillStyle = css(shade(WOOD, 0.18));
+  ctx.fillRect(2, 10, width - 4, 4);
+  // Hanging lanterns.
+  for (const x of [width * 0.3, width * 0.7]) {
+    ctx.strokeStyle = css(0x3a2b1c);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, 24);
+    ctx.lineTo(x, 34);
+    ctx.stroke();
+    const glow = ctx.createRadialGradient(x, 40, 1, x, 40, 16);
+    glow.addColorStop(0, "rgba(255,232,160,0.9)");
+    glow.addColorStop(1, "rgba(255,232,160,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 16, 24, 32, 32);
+    ctx.fillStyle = css(0xfff0c0, 0.95);
+    ctx.beginPath();
+    ctx.arc(x, 40, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Ribbon banner in the region accent colour.
+  ctx.fillStyle = css(palette.accent, 0.9);
+  ctx.beginPath();
+  ctx.moveTo(width / 2 - 16, 26);
+  ctx.lineTo(width / 2 + 16, 26);
+  ctx.lineTo(width / 2 + 12, 52);
+  ctx.lineTo(width / 2, 46);
+  ctx.lineTo(width / 2 - 12, 52);
+  ctx.closePath();
+  ctx.fill();
+}
+
 // --- registry --------------------------------------------------------------
 
 /** Default texture size per prop kind at 1x (tile = 32px). */
@@ -592,6 +950,18 @@ const SPECS: Record<StoryPropKind, { width: number; height: number }> = {
   hedge: { width: 96, height: 46 },
   "rock-cluster": { width: 64, height: 46 },
   "solar-panel": { width: 128, height: 74 },
+  "silt-mound": { width: 96, height: 48 },
+  "algae-patch": { width: 72, height: 40 },
+  "river-foam": { width: 80, height: 38 },
+  "compass-stone": { width: 56, height: 56 },
+  "sick-tree": { width: 96, height: 132 },
+  logbook: { width: 40, height: 40 },
+  "fallen-log": { width: 104, height: 44 },
+  fern: { width: 48, height: 44 },
+  mushrooms: { width: 40, height: 30 },
+  roots: { width: 64, height: 30 },
+  "canopy-shadow": { width: 128, height: 48 },
+  "arch-gate": { width: 128, height: 118 },
 };
 
 /** Kinds whose width scales with the prop's declared tile span. */
@@ -605,6 +975,10 @@ const SCALED_WIDTH: ReadonlySet<StoryPropKind> = new Set<StoryPropKind>([
   "stall",
   "house-small",
   "solar-panel",
+  "silt-mound",
+  "fallen-log",
+  "arch-gate",
+  "canopy-shadow",
 ]);
 
 export function storyPropTextureKey(kind: StoryPropKind, signature: string, variant = 0): string {
@@ -689,6 +1063,42 @@ export function ensureStoryPropTextures(
         case "solar-panel":
           drawSolarPanel(ctx, width);
           break;
+        case "silt-mound":
+          drawSiltMound(ctx, width);
+          break;
+        case "algae-patch":
+          drawAlgaePatch(ctx, width);
+          break;
+        case "river-foam":
+          drawRiverFoam(ctx, width);
+          break;
+        case "compass-stone":
+          drawCompassStone(ctx);
+          break;
+        case "sick-tree":
+          drawSickTree(ctx, palette);
+          break;
+        case "logbook":
+          drawLogbook(ctx);
+          break;
+        case "fallen-log":
+          drawFallenLog(ctx, width);
+          break;
+        case "fern":
+          drawFern(ctx, palette, 0);
+          break;
+        case "mushrooms":
+          drawMushrooms(ctx, 0);
+          break;
+        case "roots":
+          drawRoots(ctx, palette);
+          break;
+        case "canopy-shadow":
+          drawCanopyShadow(ctx, width);
+          break;
+        case "arch-gate":
+          drawArchGate(ctx, palette, width);
+          break;
         default:
           break;
       }
@@ -722,6 +1132,12 @@ export function ensureStoryPropTextures(
             break;
           case "rock-cluster":
             drawRockCluster(ctx, palette, width);
+            break;
+          case "fern":
+            drawFern(ctx, palette, variant);
+            break;
+          case "mushrooms":
+            drawMushrooms(ctx, variant);
             break;
           default:
             // Kinds without meaningful variants keep a single look.
