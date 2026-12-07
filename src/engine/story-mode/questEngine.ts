@@ -98,6 +98,22 @@ export function applyQuestEvent(
     return { state, completedQuestIds: [], duplicate: true };
   }
 
+  // Ignore events that cannot advance a live objective. Persisting those keys
+  // would make exploration before a quest starts permanently lose its trigger.
+  const canAdvance = definitions.some((definition) => {
+    const progress = state.questProgress[definition.id];
+    return Boolean(
+      progress?.status === "active" &&
+        definition.objectives.some(
+          (objective) =>
+            objective.type === event.type &&
+            objective.targetId === event.targetId &&
+            objectiveCount(progress, objective.id) < (objective.requiredCount ?? 1),
+        ),
+    );
+  });
+  if (!canAdvance) return { state, completedQuestIds: [], duplicate: false };
+
   let next: StoryModeState = {
     ...state,
     processedQuestEventKeys: [...state.processedQuestEventKeys, event.eventKey],

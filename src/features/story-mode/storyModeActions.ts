@@ -212,15 +212,24 @@ export function markDialogueCompleted(dialogueId: string): void {
 // --- region / checkpoint / lifecycle --------------------------------------
 
 export function enterStoryRegion(regionId: StoryRegionId, episodeId: string): void {
-  commitStoryTransaction((state) => ({
-    ...state,
-    status: state.status === "not-started" ? "in-progress" : state.status,
-    activeRegionId: regionId,
-    activeEpisodeId: episodeId,
-    unlockedRegionIds: state.unlockedRegionIds.includes(regionId)
-      ? state.unlockedRegionIds
-      : [...state.unlockedRegionIds, regionId],
-  }));
+  commitStoryTransaction((state) => {
+    let next: StoryModeState = {
+      ...state,
+      status: state.status === "not-started" ? "in-progress" : state.status,
+      activeRegionId: regionId,
+      activeEpisodeId: episodeId,
+      unlockedRegionIds: state.unlockedRegionIds.includes(regionId)
+        ? state.unlockedRegionIds
+        : [...state.unlockedRegionIds, regionId],
+    };
+    // Start the region's main quest on arrival, before player can interact.
+    // This prevents the entry conversation from being consumed before quest activation.
+    const mainQuest = STORY_QUESTS.find((quest) => quest.regionId === regionId && quest.type === "main");
+    if (mainQuest) {
+      next = applyStoryEffects(next, [{ type: "start-quest", questId: mainQuest.id }], effectContext()).state;
+    }
+    return next;
+  });
 }
 
 export function saveStoryCheckpoint(
