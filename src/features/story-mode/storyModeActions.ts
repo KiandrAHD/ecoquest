@@ -144,6 +144,13 @@ export function enterDialogueNode(dialogueId: string, node: DialogueNode): void 
  */
 export function chooseDialogueOption(dialogueId: string, choice: DialogueChoice): void {
   const effects = choice.effects ?? [];
+  const committedChoice = effects.find((effect) => effect.type === "record-choice");
+  if (
+    committedChoice &&
+    useGameStore.getState().storyMode.choices.some((record) => record.choiceId === committedChoice.choiceId)
+  ) {
+    return;
+  }
   const questEvents: StoryQuestDomainEvent[] = [];
   for (const effect of effects) {
     if (effect.type === "record-choice") {

@@ -5,6 +5,8 @@ import {
   type StoryModeState,
   type StoryQuestProgress,
 } from "@/domain/story-mode/storyTypes";
+import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
+import { getStoryEpisode } from "@/data/story-mode/regionDefinitions";
 
 /**
  * Story Mode save normalization.
@@ -67,7 +69,7 @@ function normalizeChoices(raw: unknown): StoryChoiceRecord[] {
   for (const entry of raw) {
     if (!isRecord(entry)) continue;
     if (typeof entry.choiceId !== "string" || typeof entry.optionId !== "string") continue;
-    const key = `${entry.choiceId}=${entry.optionId}`;
+    const key = entry.choiceId;
     if (seen.has(key)) continue;
     seen.add(key);
     result.push({
@@ -99,12 +101,16 @@ function normalizeRegionStates(raw: unknown): Record<string, string> {
 function normalizeCheckpoint(raw: unknown): StoryCheckpoint | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.regionId !== "string" || typeof raw.episodeId !== "string") return null;
+  const map = getStoryRegionMap(raw.regionId);
+  const episode = getStoryEpisode(raw.episodeId);
+  if (!map || !episode || !episode.regionIds.includes(raw.regionId)) return null;
   const position = pickRecord(raw.playerPosition);
   const x = position.x;
   const y = position.y;
   const facing = position.facing;
   if (typeof x !== "number" || !Number.isFinite(x)) return null;
   if (typeof y !== "number" || !Number.isFinite(y)) return null;
+  if (x < 0 || y < 0 || x > map.cols * map.tileSize || y > map.rows * map.tileSize) return null;
   if (facing !== "up" && facing !== "down" && facing !== "left" && facing !== "right") return null;
   return {
     id: typeof raw.id === "string" ? raw.id : `${raw.regionId}-checkpoint`,

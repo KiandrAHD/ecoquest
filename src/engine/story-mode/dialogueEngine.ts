@@ -29,7 +29,11 @@ export function resolveStartNode(
 
 /** Choices whose conditions currently hold. */
 export function getAvailableChoices(node: DialogueNode, state: StoryModeState): DialogueChoice[] {
-  return (node.choices ?? []).filter((choice) => evaluateStoryConditions(state, choice.conditions));
+  return (node.choices ?? []).filter(
+    (choice) =>
+      !state.choices.some((record) => record.choiceId === choice.effects?.find((effect) => effect.type === "record-choice")?.choiceId) &&
+      evaluateStoryConditions(state, choice.conditions),
+  );
 }
 
 /** Resolves the next node for a plain continue, validated against the definition. */

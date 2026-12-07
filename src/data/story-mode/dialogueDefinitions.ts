@@ -529,6 +529,7 @@ export const STORY_DIALOGUES: DialogueDefinition[] = [
         id: "p-choice",
         speakerId: "penjaga",
         text: "Bagaimana Verdantia melanjutkan?",
+        conditions: [{ type: "flag-is-not-set", flag: "sanctuary-vision-committed" }],
         choices: [
           {
             id: "c-cooperate",
@@ -537,6 +538,7 @@ export const STORY_DIALOGUES: DialogueDefinition[] = [
             effects: [
               { type: "record-choice", choiceId: "choice-sanctuary-vision", optionId: "sanctuary-cooperation" },
               { type: "set-flag", flag: "sanctuary-cooperation" },
+              { type: "set-flag", flag: "sanctuary-vision-committed" },
             ],
           },
           {
@@ -546,6 +548,7 @@ export const STORY_DIALOGUES: DialogueDefinition[] = [
             effects: [
               { type: "record-choice", choiceId: "choice-sanctuary-vision", optionId: "sanctuary-single-hero" },
               { type: "set-flag", flag: "sanctuary-single-hero" },
+              { type: "set-flag", flag: "sanctuary-vision-committed" },
             ],
           },
         ],

@@ -104,7 +104,17 @@ export function storyCollisionBlocks(map: StoryRegionMap): StoryBlock[] {
     }
     return block;
   });
-  return [...authored, ...(map.props ?? []).flatMap(propCollisionBoxes)];
+  // Movement needs the same water rule as A*: add only water tiles not covered
+  // by a bridge. Rectangles cannot represent holes for bridges safely.
+  const water: StoryBlock[] = [];
+  for (const block of map.water) {
+    for (let y = block.y; y < block.y + block.h; y += 1) {
+      for (let x = block.x; x < block.x + block.w; x += 1) {
+        if (!bridgeCoversTile(map.bridges ?? [], x, y)) water.push({ x, y, w: 1, h: 1, kind: "water" });
+      }
+    }
+  }
+  return [...authored, ...water, ...(map.props ?? []).flatMap(propCollisionBoxes)];
 }
 
 /** True when a tile is inside any of the given blocks. */

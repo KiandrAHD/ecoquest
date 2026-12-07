@@ -140,24 +140,26 @@ export function applyStoryEffects(
         break;
       }
       case "record-choice": {
-        const exists = state.choices.some(
-          (record) => record.choiceId === effect.choiceId && record.optionId === effect.optionId,
-        );
-        if (!exists) {
-          state = {
-            ...state,
-            choices: [
-              ...state.choices,
-              {
-                choiceId: effect.choiceId,
-                optionId: effect.optionId,
-                dialogueId: "",
-                recordedAt: context.now,
-              },
-            ],
-          };
-          trace.push(`record-choice:${effect.choiceId}=${effect.optionId}`);
+        const committed = state.choices.find((record) => record.choiceId === effect.choiceId);
+        if (committed) {
+          if (committed.optionId !== effect.optionId) {
+            trace.push(`rejected-choice-already-committed:${effect.choiceId}=${committed.optionId}`);
+          }
+          break;
         }
+        state = {
+          ...state,
+          choices: [
+            ...state.choices,
+            {
+              choiceId: effect.choiceId,
+              optionId: effect.optionId,
+              dialogueId: context.dialogueId ?? "",
+              recordedAt: context.now,
+            },
+          ],
+        };
+        trace.push(`record-choice:${effect.choiceId}=${effect.optionId}`);
         break;
       }
       case "update-region-state": {
