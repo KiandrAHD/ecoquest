@@ -443,7 +443,7 @@ const RIVER: StoryRegionMap = {
   rows: 30,
   palette: { ground: 0xc8e2d0, groundAlt: 0xb4d8bf, path: 0xe0d4ac, water: 0x4f8fb0, wall: 0x6a6a72, accent: 0x4f8fb0 },
   spawn: { tileX: 3, tileY: 9, facing: "right" },
-  blockers: [...border(44, 30), rect(6, 6, 4, 3, "rock"), rect(34, 20, 5, 4, "rock"), rect(16, 22, 4, 3, "building")],
+  blockers: [...border(44, 30), rect(6, 6, 4, 3, "rock"), rect(34, 21, 5, 3, "rock"), rect(16, 22, 4, 3, "building")],
   water: [rect(2, 12, 40, 6, "water")],
   bridges: [
     { x: 8, y: 11, w: 3, h: 8 },
@@ -462,7 +462,8 @@ const RIVER: StoryRegionMap = {
     { kind: "bench", x: 12, y: 19, w: 2, h: 1 },
     { kind: "sign", x: 9, y: 19 },
     { kind: "board", x: 29, y: 9, w: 2, h: 1 },
-    { kind: "bench", x: 33, y: 19, w: 2, h: 1 },
+    // Keep downstream sampling approach open; bench sits above the shore path.
+    { kind: "bench", x: 35, y: 17, w: 2, h: 1 },
     // Bank fences and bridge lanterns.
     { kind: "fence", x: 18, y: 18, w: 3, h: 1 },
     { kind: "fence", x: 24, y: 18, w: 2, h: 1 },

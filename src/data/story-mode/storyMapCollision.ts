@@ -1,4 +1,9 @@
 import type { StoryBlock, StoryBridge, StoryProp, StoryRegionMap } from "./regionMaps";
+import { canStandAt } from "@/game/scenes/story/storyGeometry";
+import { findGridPath } from "@/game/systems/navigation/gridAStar";
+
+/** Player foot box. Navigation and pixel movement must use this same footprint. */
+export const STORY_PLAYER_FOOTPRINT = { halfWidth: 10, halfHeight: 7 } as const;
 
 /**
  * Authoritative Story Mode collision model (pure, Phaser-free).
@@ -142,18 +147,30 @@ export function isWaterTile(map: StoryRegionMap, x: number, y: number): boolean 
  */
 export function storyTileWalkable(map: StoryRegionMap, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return false;
-  if (isWaterTile(map, x, y)) return false;
-  return !blockCoversTile(storyCollisionBlocks(map), x, y);
+  const blockers = storyCollisionPixels(map);
+  return canStandAt(
+    x * map.tileSize + map.tileSize / 2,
+    y * map.tileSize + map.tileSize / 2,
+    STORY_PLAYER_FOOTPRINT,
+    map.cols * map.tileSize,
+    map.rows * map.tileSize,
+    blockers,
+  );
 }
 
 /** Returns a `(x, y) => boolean` predicate bound to one map (stable identity). */
 export function makeTileWalkable(map: StoryRegionMap): (x: number, y: number) => boolean {
-  const solid = storyCollisionBlocks(map);
-  const bridges = map.bridges ?? [];
+  const blockers = storyCollisionPixels(map);
   return (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return false;
-    if (blockCoversTile(map.water, x, y) && !bridgeCoversTile(bridges, x, y)) return false;
-    return !blockCoversTile(solid, x, y);
+    return canStandAt(
+      x * map.tileSize + map.tileSize / 2,
+      y * map.tileSize + map.tileSize / 2,
+      STORY_PLAYER_FOOTPRINT,
+      map.cols * map.tileSize,
+      map.rows * map.tileSize,
+      blockers,
+    );
   };
 }
 
@@ -202,4 +219,53 @@ export function nearestWalkableTile(
 /** Test-only helper: is the tile covered by a *prop* (not an authored blocker)? */
 export function propBlocksTile(map: StoryRegionMap, x: number, y: number): boolean {
   return (map.props ?? []).some((prop) => blockCoversTile(propCollisionBoxes(prop), x, y));
+}
+
+function blockerAt(map: StoryRegionMap, x: number, y: number): StoryBlock | null {
+  return (
+    storyCollisionBlocks(map).find((block) => blockCoversTile([block], x, y)) ??
+    (map.water.some((block) => blockCoversTile([block], x, y)) ? ({ x, y, w: 1, h: 1, kind: "water" } as StoryBlock) : null)
+  );
+}
+
+export interface StoryReachabilityDiagnostic {
+  startTile: { x: number; y: number };
+  targetTile: { x: number; y: number };
+  reachable: boolean;
+  candidateTiles: Array<{ x: number; y: number; walkable: boolean; blockingKind?: StoryBlock["kind"] }>;
+  bridgeTiles: Array<{ x: number; y: number }>;
+}
+
+/** Dry-run diagnostic for why a target can or cannot be reached (tests/QA only). */
+export function diagnoseStoryReachability(
+  map: StoryRegionMap,
+  startTile: { x: number; y: number },
+  targetTile: { x: number; y: number },
+): StoryReachabilityDiagnostic {
+  const walkable = makeTileWalkable(map);
+  const candidates: StoryReachabilityDiagnostic["candidateTiles"] = [];
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const x = targetTile.x + dx;
+      const y = targetTile.y + dy;
+      const blocker = blockerAt(map, x, y);
+      candidates.push({ x, y, walkable: walkable(x, y), ...(blocker ? { blockingKind: blocker.kind } : {}) });
+    }
+  }
+  const reachable = candidates.some(
+    (tile) =>
+      tile.walkable &&
+      findGridPath(startTile, { x: tile.x, y: tile.y }, {
+        width: map.cols,
+        height: map.rows,
+        isWalkable: (point) => walkable(point.x, point.y),
+      }) !== null,
+  );
+  const bridgeTiles: Array<{ x: number; y: number }> = [];
+  for (const bridge of map.bridges ?? []) {
+    for (let y = bridge.y; y < bridge.y + bridge.h; y += 1) {
+      for (let x = bridge.x; x < bridge.x + bridge.w; x += 1) bridgeTiles.push({ x, y });
+    }
+  }
+  return { startTile: { ...startTile }, targetTile: { ...targetTile }, reachable, candidateTiles: candidates, bridgeTiles };
 }

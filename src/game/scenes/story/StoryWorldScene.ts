@@ -42,15 +42,15 @@ import {
   propScalesWithSpan,
   storyPropTextureSize,
 } from "./storyPropTextures";
-import { storyBridgePixels, storyCollisionPixels } from "@/data/story-mode/storyMapCollision";
+import { STORY_PLAYER_FOOTPRINT, storyBridgePixels, storyCollisionPixels } from "@/data/story-mode/storyMapCollision";
 import { createActor, lookForCharacter, type StoryActor } from "./storyCharacterRenderer";
 import { collisionDebugEnabled, STORY_DEBUG_KEY } from "./collisionDebug";
 import { drawCollisionDebugOverlay } from "./collisionDebugOverlay";
 
 const SPEED = 190;
 /** Foot collision box half-extents (world pixels). */
-const FOOT_HALF_WIDTH = 10;
-const FOOT_HALF_HEIGHT = 7;
+const FOOT_HALF_WIDTH = STORY_PLAYER_FOOTPRINT.halfWidth;
+const FOOT_HALF_HEIGHT = STORY_PLAYER_FOOTPRINT.halfHeight;
 /** NPC wander footprint (slightly smaller than the player's). */
 const NPC_FOOT = { halfWidth: 9, halfHeight: 7 };
 const INTERACT_RADIUS = 58;
