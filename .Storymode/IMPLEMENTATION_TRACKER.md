@@ -10,6 +10,7 @@
 | 5 | Prologue vertical slice | COMPLETED | Story screen bootstrap, intro dialogue, prologue data and tests | Typecheck, lint, 297 tests, build; desktop/mobile browser QA | New adventure enters Greenhaven, starts quest, opens intro, advances dialogue | Pending | Cutscene runtime remains represented by authored dialogue bootstrap. |
 | 6 | Narrative consequences and endings | COMPLETED | Ending overlay, ending evaluation wiring, campaign tests | Typecheck, lint, 297 tests; build passed | Full campaign test reaches cooperation and fragile-balance endings; ending overlay/reset flow wired | Pending | Full ending browser playthrough not completed; automated campaign coverage passes. |
 | 7 | Expansion and release polish | COMPLETED | Responsive HUD/journal/pause polish, tracker/report | Typecheck, lint, 297 tests, build; Story browser smoke QA | Mission regression preserved; Story entry, dialogue, journal, pause, mobile layout verified | Pending | Build reports existing large-chunk warning; Story art/assets remain placeholders. |
+| 8 | Critical gameplay revision | COMPLETED (visual QA partial) | Authored Campaign protagonist look, Story HUD/minimap/navigation, authoritative collision, animation polish, focused tests | `npm run typecheck`, `npm run lint`, `npm test` 50 files/375 tests, `npm run build` | Guidance and collision unit coverage passed; live canvas QA needs clean dev server | `eae0363`, `d1796cc` | Existing Vite server blocked clean Story runtime visual pass; viewport matrix remains pending. |
 
 ## Verification evidence
 
