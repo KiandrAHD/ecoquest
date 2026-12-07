@@ -12,6 +12,29 @@
 | 7 | Expansion and release polish | COMPLETED | Responsive HUD/journal/pause polish, tracker/report | Typecheck, lint, 297 tests, build; Story browser smoke QA | Mission regression preserved; Story entry, dialogue, journal, pause, mobile layout verified | Pending | Build reports existing large-chunk warning; Story art/assets remain placeholders. |
 | 8 | Critical gameplay revision | COMPLETED (visual QA partial) | Authored Campaign protagonist look, Story HUD/minimap/navigation, authoritative collision, animation polish, focused tests | `npm run typecheck`, `npm run lint`, `npm test` 50 files/375 tests, `npm run build` | Guidance and collision unit coverage passed; live canvas QA needs clean dev server | `eae0363`, `d1796cc` | Existing Vite server blocked clean Story runtime visual pass; viewport matrix remains pending. |
 | 9 | Gameplay responsive/visual polish | COMPLETED | `StoryHud.tsx`, `StoryMinimap.tsx` responsive layout | `npm run typecheck`, `npm run lint`, `npm test` 50 files/375 tests, `npm run build` | Live Story canvas verified at `360x800`, `768x1024`, `1366x768`; HUD/minimap no overlap; minimap expand/collapse | `c909136^` | Remaining tiny viewports (390x844, 412x915) share the same `sm` breakpoint behavior. |
+| 10 | Region & narrative completion | COMPLETED | Whispering Woods redesign, named-location landmark props, exit-on-E, region-completion guidance, debug-overlay colour invariant, progression validator | `npm run typecheck`, `npm run lint`, `npm test` 53 files/405 tests, `npm run build` | No green debug grid after transitions; main quest active on region entry; reachable-content validator clean | See report | No browser visual QA in this environment; placeholder art retained. |
+
+## Region & narrative completion (phase 10)
+
+See `.Storymode/REGION_AND_NARRATIVE_COMPLETION_REPORT.md` for the full
+report. Headlines:
+
+- Region transitions are owned by the bridge/scene only; `GameCanvas` boots
+  once per session and is never recreated by a `regionId` prop change.
+- The collision-debug overlay is red/blue/cyan only — never green — and is
+  destroyed/reset on every transition (`cleanupRun()` idempotent).
+- Each region's main quest auto-starts on entry (prerequisite-gated), so the
+  HUD always shows a live objective; quest events explored before activation
+  are no longer consumed.
+- Exits require an explicit E/Interact; after a region completes, the HUD
+  and world pin guide the player to the next region's gate by name and
+  direction.
+- Whispering Woods is rebuilt as Ranger Station → Whispering Clearing →
+  east arch crossing, with kind-specific landmark props at every named
+  location in Greenhaven and the Woods.
+- `validateStoryProgression()` proves spawn→target reachability for every
+  region; `storyRegionTransition.test.ts` covers the overlay invariant and
+  six consecutive transitions.
 
 ## Verification evidence
 

@@ -18,6 +18,12 @@
 | AD-11 | React owns Story HUD/dialogue/journal/pause/ending. Phaser owns real-time placement, movement, proximity, prompts, and camera. | Matches current React/Phaser separation and avoids per-frame React state changes. |
 | AD-12 | Autosave occurs after committed Story transitions, checkpoint changes, collectible/discovery changes, and ending record. No position-per-frame writes. | Preserves save performance and recovery behavior. |
 | AD-13 | Tests cover pure Story engine, legacy save migration, reset isolation, content validation, ending rules, and UI behavior. Full Mission baseline runs every major milestone. | Protects current product and proves independent Story behavior. |
+| AD-14 | Region transitions are owned solely by the bridge/scene (`STORY_SET_REGION` → `scene.restart`); `GameCanvas` boots once per session with a captured boot region and is never recreated by a `regionId` prop change. | The previous dual mechanism (prop-driven recreation + scene restart) raced and leaked stale `Graphics` (the green-grid artifact). |
+| AD-15 | The collision-debug overlay uses red/blue/cyan/white only — never green — and is reset/destroyed by `cleanupRun()` on every transition. | Green is indistinguishable from woodland foliage; a leaked overlay must be unmistakable and testable. |
+| AD-16 | A region's main quest auto-starts on entry when prerequisites pass; quest events that cannot advance a live objective are not persisted. | Prevents the "no active mission" dead-end and permanently consumed triggers. |
+| AD-17 | Region exits require an explicit E/Interact press with a labelled prompt; proximity alone never travels. | Safer recovery and clear textual feedback over surprise portals. |
+| AD-18 | Region-completion guidance (next region, gate direction, pin target) is data-driven in `regionProgression.ts` with directions computed from exit coordinates. | No hardcoded compass text; the forward chain is validated. |
+| AD-19 | `validateStoryProgression()` BFS-checks spawn→target reachability for every region against the authoritative collision model. | Content validity (ids) is necessary but not sufficient; reachability prevents sealed-off mandatory targets. |
 
 ## Creative direction
 
