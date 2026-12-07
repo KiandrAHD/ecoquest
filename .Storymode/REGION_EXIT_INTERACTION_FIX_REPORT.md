@@ -57,7 +57,8 @@ No Mission Mode source or semantics changed. Changes stay in Story Mode scene, S
 
 ## Commit
 
-Pending. Push not performed yet.
+- `534b4ab50556b0a78e58f9479e9af6bf98856ee6` — `fix(story-mode): repair region exit interaction and transitions`
+- Pushed to `origin/main` (`e9c81e8..534b4ab`); remote SHA verified identical.
 
 ## Remaining limitations
 
