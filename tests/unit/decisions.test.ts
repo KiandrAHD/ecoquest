@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useGameStore } from "@/stores/gameStore";
-import { createDefaultDomainState, GAME_SAVE_KEY } from "@/services/storage/gameSave";
+import { createDefaultDomainState } from "@/services/storage/gameSave";
+import { createModeSlot, getSlot, loadModeSlots } from "@/services/storage/saveSlots";
 import { MISSION_DEFINITIONS, getDecisionDefinition } from "@/data/missionDefinitions";
 import { calculateIndicatorChanges, validateDecision } from "@/engine/simulation";
 import type { MissionProgress } from "@/domain/types";
@@ -114,12 +115,13 @@ describe("decision execution", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("persists applied decisions to the versioned save", () => {
+  it("persists applied decisions to the active Campaign slot", () => {
+    createModeSlot("slot-1", "mission");
+    useGameStore.setState({ activeSaveMode: "mission" });
     completeRequired();
     useGameStore.getState().applyDecision(DECISION.id);
-    const raw = localStorage.getItem(GAME_SAVE_KEY);
-    expect(raw).toBeTruthy();
-    const parsed = JSON.parse(raw as string) as { state: { decisionHistory: unknown[] } };
-    expect(parsed.state.decisionHistory).toHaveLength(1);
+    const stored = getSlot(loadModeSlots("mission"), "slot-1");
+    expect(stored?.state?.decisionHistory).toHaveLength(1);
+    expect(stored?.state?.city.appliedDecisionIds).toContain(DECISION.id);
   });
 });

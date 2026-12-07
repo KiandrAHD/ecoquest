@@ -1,326 +1,381 @@
-/**
- * Three-slot save management for EcoQuest.
- *
- * Slots are profile/save containers stored under `ecoquest.slots.v1`. Each slot
- * records its game mode (`mission` | `story`) so Mission Mode and Story Mode
- * saves cannot overwrite one another.
- *
- * Backward compatibility with the legacy `ecoquest.save.v1` single-key schema:
- * the legacy key stays as a mirror of the active slot (existing tests keep
- * passing) and is used as the migration source when no slots store exists yet.
- *
- * Migration: if no slots key exists but a legacy save does, the legacy save
- * migrates into Slot 01 with a derived mode. The legacy key is never deleted,
- * so a failed migration cannot destroy the original data.
- */
-
 import type { GameDomainState } from "@/domain/types";
-import {
-  createDefaultDomainState,
-  loadGameSave,
-  normalizeGameSave,
-  saveGameSave,
-} from "@/services/storage/gameSave";
+import { createEmptyStoryModeState } from "@/domain/story-mode/storyTypes";
+import { createDefaultDomainState, loadGameSave, normalizeGameSave } from "@/services/storage/gameSave";
+
+/**
+ * Independent save collections.
+ *
+ * EcoQuest Campaign (`mission`) and Story Mode (`story`) own separate
+ * localStorage keys, separate three-slot collections, and separate active-slot
+ * pointers. There is no shared `mode`-tagged slot list and no global active slot:
+ * a write can only ever reach the collection of the mode it was made for.
+ *
+ * Legacy keys (`ecoquest.slots.v1`, `ecoquest.save.v1`) are read once for
+ * migration and then kept as recovery backups; normal gameplay never writes
+ * them.
+ */
 
 export type SaveSlotMode = "mission" | "story";
 export type SaveSlotId = "slot-1" | "slot-2" | "slot-3";
 
 export const SAVE_SLOT_IDS: readonly SaveSlotId[] = ["slot-1", "slot-2", "slot-3"] as const;
-
-export const SLOTS_KEY = "ecoquest.slots.v1";
 export const SLOTS_VERSION = 1;
 
-export interface SaveSlot {
+export const CAMPAIGN_SAVES_KEY = "ecoquest.campaign.saves.v1";
+export const STORY_SAVES_KEY = "ecoquest.story.saves.v1";
+export const CAMPAIGN_ACTIVE_SLOT_KEY = "ecoquest.campaign.active-slot.v1";
+export const STORY_ACTIVE_SLOT_KEY = "ecoquest.story.active-slot.v1";
+export const MIGRATION_KEY = "ecoquest.independent-saves.migration.v1";
+/** Legacy shared collection (read-only migration source). */
+export const SLOTS_KEY = "ecoquest.slots.v1";
+
+export interface SaveSlot<TState = GameDomainState> {
   id: SaveSlotId;
-  mode: SaveSlotMode | null;
   name: string;
   createdAt: string | null;
   lastPlayedAt: string | null;
-  /** Accumulated playtime in milliseconds (best-effort, not authoritative). */
   playtimeMs: number;
-  state: GameDomainState | null;
+  state: TState | null;
 }
 
-export interface SaveSlotsStore {
+export interface SaveSlotsStore<TState = GameDomainState> {
   version: number;
   activeSlotId: SaveSlotId | null;
-  slots: SaveSlot[];
+  slots: SaveSlot<TState>[];
 }
 
-/** Derives the mode of a legacy save when auto-migrating it into Slot 01. */
-function deriveLegacyMode(state: GameDomainState): SaveSlotMode {
-  const storyStarted =
-    state.storyMode.status !== "not-started" ||
-    state.storyMode.completedQuestIds.length > 0 ||
-    state.storyMode.endingId !== null;
-  const missionStarted =
-    Object.values(state.progression.missions).some(
-      (mission) => mission.status === "in-progress" || mission.status === "completed",
-    ) || state.missionCompletions.length > 0;
-
-  // A combined save is attributed to Mission Mode (the primary existing mode);
-  // Story Mode progress inside it is preserved in the slot state either way.
-  return storyStarted && !missionStarted ? "story" : "mission";
-}
-
-function emptySlot(id: SaveSlotId): SaveSlot {
-  return { id, mode: null, name: "", createdAt: null, lastPlayedAt: null, playtimeMs: 0, state: null };
+function safeStorage(): Storage | null {
+  try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function safeStorage(): Storage | null {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return null;
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function slotNumber(id: SaveSlotId): string {
-  return id.replace("slot-", "");
+  return id.slice("slot-".length);
 }
 
-function normalizeSlot(raw: unknown, id: SaveSlotId): SaveSlot {
-  if (!isRecord(raw)) return emptySlot(id);
+function emptySlot<T>(id: SaveSlotId): SaveSlot<T> {
+  return { id, name: "", createdAt: null, lastPlayedAt: null, playtimeMs: 0, state: null };
+}
 
-  const mode = raw.mode === "story" ? "story" : raw.mode === "mission" ? "mission" : null;
-  const hasState = isRecord(raw.state);
-  const defaultName = mode === "story" ? "Cerita" : mode === "mission" ? "Misi" : "Simpanan";
+function emptyStore<T>(): SaveSlotsStore<T> {
+  return { version: SLOTS_VERSION, activeSlotId: null, slots: SAVE_SLOT_IDS.map((id) => emptySlot<T>(id)) };
+}
 
+function savesKeyFor(mode: SaveSlotMode): string {
+  return mode === "story" ? STORY_SAVES_KEY : CAMPAIGN_SAVES_KEY;
+}
+
+function activeKeyFor(mode: SaveSlotMode): string {
+  return mode === "story" ? STORY_ACTIVE_SLOT_KEY : CAMPAIGN_ACTIVE_SLOT_KEY;
+}
+
+function defaultNameFor(mode: SaveSlotMode, id: SaveSlotId): string {
+  return `${mode === "story" ? "Petualangan" : "Kampanye"} — Slot ${slotNumber(id)}`;
+}
+
+/** Keeps only the slice of a domain state that the given mode owns. */
+export function projectStateForMode(mode: SaveSlotMode, state: GameDomainState): GameDomainState {
+  if (mode === "story") {
+    return { ...createDefaultDomainState(), storyMode: state.storyMode };
+  }
+  return { ...state, storyMode: createEmptyStoryModeState() };
+}
+
+function normalizeForMode(mode: SaveSlotMode, raw: unknown): GameDomainState {
+  return projectStateForMode(mode, normalizeGameSave(raw));
+}
+
+function normalizeSlot<T>(raw: unknown, id: SaveSlotId, normalize: (value: unknown) => T): SaveSlot<T> {
+  if (!isRecord(raw)) return emptySlot<T>(id);
+  const hasState = raw.state !== null && raw.state !== undefined;
   return {
     id,
-    mode: hasState ? mode : null,
-    name:
-      typeof raw.name === "string" && raw.name.trim()
-        ? raw.name.trim()
-        : `${defaultName} — Slot ${slotNumber(id)}`,
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "",
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : null,
     lastPlayedAt: typeof raw.lastPlayedAt === "string" ? raw.lastPlayedAt : null,
     playtimeMs:
       typeof raw.playtimeMs === "number" && Number.isFinite(raw.playtimeMs)
         ? Math.max(0, Math.floor(raw.playtimeMs))
         : 0,
-    state: hasState ? normalizeGameSave(raw.state) : null,
+    state: hasState ? normalize(raw.state) : null,
   };
 }
 
-function normalizeSlotsStore(parsed: unknown): SaveSlotsStore | null {
-  if (!isRecord(parsed)) return null;
-  if (typeof parsed.version !== "number" || parsed.version > SLOTS_VERSION) return null;
-  if (!Array.isArray(parsed.slots) || parsed.slots.length !== SAVE_SLOT_IDS.length) return null;
-
-  return {
-    version: SLOTS_VERSION,
-    activeSlotId:
-      typeof parsed.activeSlotId === "string" &&
-      (SAVE_SLOT_IDS as readonly string[]).includes(parsed.activeSlotId)
-        ? (parsed.activeSlotId as SaveSlotId)
-        : null,
-    slots: parsed.slots.map((rawSlot, index) => {
-      const id = SAVE_SLOT_IDS[index] ?? (`slot-${index + 1}` as SaveSlotId);
-      return normalizeSlot(rawSlot, id);
-    }),
-  };
-}
-
-/**
- * Loads the slots store. When no slots key exists but a legacy save does, the
- * legacy save migrates into Slot 01 (derived mode, full data preserved) and the
- * result is persisted so the migration is idempotent.
- */
-export function loadSlots(): SaveSlotsStore {
+function readCollection<T>(key: string, normalize: (value: unknown) => T): SaveSlotsStore<T> {
   const storage = safeStorage();
-
-  if (storage) {
-    try {
-      const raw = storage.getItem(SLOTS_KEY);
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        const normalized = normalizeSlotsStore(parsed);
-        if (normalized) return normalized;
-      }
-    } catch {
-      /* corrupt payload → fall through to migration below */
+  if (!storage) return emptyStore<T>();
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return emptyStore<T>();
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed.version !== SLOTS_VERSION || !Array.isArray(parsed.slots)) {
+      return emptyStore<T>();
     }
-  }
-
-  const now = new Date().toISOString();
-  const baseSlots: SaveSlot[] = SAVE_SLOT_IDS.map((id) => emptySlot(id));
-  const legacy = loadGameSave();
-
-  if (legacy) {
-    baseSlots[0] = {
-      id: "slot-1",
-      mode: deriveLegacyMode(legacy.state),
-      name: `Simpanan Lama — Slot 1`,
-      createdAt: legacy.savedAt ?? now,
-      lastPlayedAt: legacy.savedAt ?? now,
-      playtimeMs: 0,
-      state: legacy.state,
+    const slots = parsed.slots;
+    const active = parsed.activeSlotId;
+    return {
+      version: SLOTS_VERSION,
+      activeSlotId: SAVE_SLOT_IDS.includes(active as SaveSlotId) ? (active as SaveSlotId) : null,
+      slots: SAVE_SLOT_IDS.map((id, index) => normalizeSlot(slots[index], id, normalize)),
     };
+  } catch {
+    return emptyStore<T>();
   }
-
-  const migrated: SaveSlotsStore = {
-    version: SLOTS_VERSION,
-    activeSlotId: null,
-    slots: baseSlots,
-  };
-  // Persist so the migration does not re-run on every load. The legacy key is
-  // intentionally NOT removed: it stays as a recovery backup.
-  saveSlots(migrated);
-  return migrated;
 }
 
-/** Persists the slots store. Returns whether the write succeeded. */
-export function saveSlots(store: SaveSlotsStore): boolean {
+function writeCollection<T>(key: string, value: SaveSlotsStore<T>): boolean {
   const storage = safeStorage();
   if (!storage) return false;
   try {
-    storage.setItem(SLOTS_KEY, JSON.stringify(store));
+    storage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Returns the slot with the given id, or null. */
+function readActivePointer(mode: SaveSlotMode): SaveSlotId | null {
+  const storage = safeStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(activeKeyFor(mode));
+    return SAVE_SLOT_IDS.includes(raw as SaveSlotId) ? (raw as SaveSlotId) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActivePointer(mode: SaveSlotMode, id: SaveSlotId | null): boolean {
+  const storage = safeStorage();
+  if (!storage) return false;
+  try {
+    if (id) storage.setItem(activeKeyFor(mode), id);
+    else storage.removeItem(activeKeyFor(mode));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One-time migration of the shared legacy collections into the two independent
+ * collections. Idempotent: the marker is written only after both collections
+ * persist successfully, existing slots are never overwritten, and every legacy
+ * key is preserved as a recovery backup.
+ */
+function migrateLegacyOnce(): void {
+  const storage = safeStorage();
+  if (!storage) return;
+  try {
+    if (storage.getItem(MIGRATION_KEY)) return;
+  } catch {
+    return;
+  }
+
+  const campaign = readCollection<GameDomainState>(CAMPAIGN_SAVES_KEY, (value) => normalizeForMode("mission", value));
+  const story = readCollection<GameDomainState>(STORY_SAVES_KEY, (value) => normalizeForMode("story", value));
+  const nextCampaign: SaveSlotsStore<GameDomainState> = { ...campaign, slots: [...campaign.slots] };
+  const nextStory: SaveSlotsStore<GameDomainState> = { ...story, slots: [...story.slots] };
+
+  try {
+    const rawLegacy = storage.getItem(SLOTS_KEY);
+    if (rawLegacy) {
+      const parsed: unknown = JSON.parse(rawLegacy);
+      if (isRecord(parsed) && Array.isArray(parsed.slots)) {
+        let legacyActive: { id: SaveSlotId; mode: SaveSlotMode } | null = null;
+        for (const entry of parsed.slots) {
+          if (!isRecord(entry)) continue;
+          const id = entry.id as SaveSlotId;
+          const index = SAVE_SLOT_IDS.indexOf(id);
+          if (index < 0 || !isRecord(entry.state)) continue;
+          const mode: SaveSlotMode = entry.mode === "story" ? "story" : "mission";
+          const target = mode === "story" ? nextStory : nextCampaign;
+          if (target.slots[index].state) continue; // never overwrite a newer save
+          target.slots[index] = {
+            id,
+            name: typeof entry.name === "string" && entry.name.trim() ? entry.name : defaultNameFor(mode, id),
+            createdAt: typeof entry.createdAt === "string" ? entry.createdAt : null,
+            lastPlayedAt: typeof entry.lastPlayedAt === "string" ? entry.lastPlayedAt : null,
+            playtimeMs: typeof entry.playtimeMs === "number" && Number.isFinite(entry.playtimeMs) ? entry.playtimeMs : 0,
+            state: normalizeForMode(mode, entry.state),
+          };
+          if (parsed.activeSlotId === id) legacyActive = { id, mode };
+        }
+        if (legacyActive) {
+          if (legacyActive.mode === "story") nextStory.activeSlotId = legacyActive.id;
+          else nextCampaign.activeSlotId = legacyActive.id;
+        }
+      }
+    }
+  } catch {
+    /* Corrupt legacy collection: keep it untouched as a backup. */
+  }
+
+  const legacy = loadGameSave();
+  if (legacy) {
+    const storyStarted =
+      legacy.state.storyMode.status !== "not-started" ||
+      legacy.state.storyMode.completedQuestIds.length > 0 ||
+      legacy.state.storyMode.endingId !== null;
+    const missionStarted =
+      legacy.state.missionCompletions.length > 0 ||
+      Object.values(legacy.state.progression.missions).some(
+        (mission) => mission.status === "in-progress" || mission.status === "completed",
+      );
+    // A single old save can own both domains. Project each independently rather
+    // than assigning the whole payload to one mode and losing the other domain.
+    const destinations: SaveSlotMode[] = storyStarted && missionStarted ? ["mission", "story"] : storyStarted ? ["story"] : ["mission"];
+    for (const mode of destinations) {
+      const target = mode === "story" ? nextStory : nextCampaign;
+      if (target.slots[0].state) continue;
+      target.slots[0] = {
+        id: "slot-1",
+        name: "Simpanan Lama — Slot 1",
+        createdAt: legacy.savedAt,
+        lastPlayedAt: legacy.savedAt,
+        playtimeMs: 0,
+        state: normalizeForMode(mode, legacy.state),
+      };
+    }
+  }
+
+  const campaignOk = writeCollection(CAMPAIGN_SAVES_KEY, nextCampaign);
+  const storyOk = writeCollection(STORY_SAVES_KEY, nextStory);
+  if (!campaignOk || !storyOk) return; // stay unmarked so the next load retries
+  if (nextCampaign.activeSlotId) writeActivePointer("mission", nextCampaign.activeSlotId);
+  if (nextStory.activeSlotId) writeActivePointer("story", nextStory.activeSlotId);
+  try {
+    storage.setItem(MIGRATION_KEY, "1");
+  } catch {
+    /* the marker is retried on the next load; writes above are idempotent */
+  }
+}
+
+/** Loads the collection for one mode (exactly three canonical slots). */
+export function loadModeSlots(mode: SaveSlotMode): SaveSlotsStore<GameDomainState> {
+  migrateLegacyOnce();
+  const collection = readCollection<GameDomainState>(savesKeyFor(mode), (value) => normalizeForMode(mode, value));
+  return { ...collection, activeSlotId: readActivePointer(mode) ?? collection.activeSlotId };
+}
+
+export function listModeSlots(mode: SaveSlotMode): SaveSlot[] {
+  return loadModeSlots(mode).slots;
+}
+
 export function getSlot(slots: SaveSlotsStore, id: SaveSlotId): SaveSlot | null {
   return slots.slots.find((slot) => slot.id === id) ?? null;
 }
 
-/** True only when the slot holds a state of the requested mode. */
-export function isSlotCompatible(slot: SaveSlot | null, mode: SaveSlotMode): boolean {
-  return slot?.mode === mode && slot?.state !== null;
+export function getModeActiveSlot(mode: SaveSlotMode): SaveSlot | null {
+  const collection = loadModeSlots(mode);
+  return collection.activeSlotId ? getSlot(collection, collection.activeSlotId) : null;
 }
 
-/**
- * Writes the authoritative state into the given slot (autosave target) and
- * accumulates playtime. Only that slot is touched. Callers still mirror to the
- * legacy key separately for backward compatibility.
- */
-export function writeSlotState(
-  slotId: SaveSlotId,
-  state: GameDomainState,
-  meta?: { playtimeDeltaMs?: number },
-): boolean {
-  const slots = loadSlots();
-  const index = slots.slots.findIndex((slot) => slot.id === slotId);
-  if (index === -1) return false;
-
-  const previous = slots.slots[index];
-  const now = new Date();
-  const elapsed =
-    meta?.playtimeDeltaMs ??
-    Math.max(
-      0,
-      now.getTime() - (previous.lastPlayedAt ? new Date(previous.lastPlayedAt).getTime() : now.getTime()),
-    );
-
-  const nextSlots = [...slots.slots];
-  nextSlots[index] = {
-    ...previous,
-    state,
-    lastPlayedAt: now.toISOString(),
-    playtimeMs: previous.playtimeMs + elapsed,
-  };
-  return saveSlots({ ...slots, activeSlotId: slotId, slots: nextSlots });
+export function setModeActiveSlot(mode: SaveSlotMode, id: SaveSlotId | null): boolean {
+  const collection = readCollection<GameDomainState>(savesKeyFor(mode), (value) => normalizeForMode(mode, value));
+  const collectionOk = writeCollection(savesKeyFor(mode), { ...collection, activeSlotId: id });
+  const pointerOk = writeActivePointer(mode, id);
+  return collectionOk && pointerOk;
 }
 
-/**
- * Creates (or replaces) a slot for the requested mode with a fresh default
- * domain state. The slot becomes the active one.
- */
-export function createSlot(slotId: SaveSlotId, mode: SaveSlotMode, customName?: string): SaveSlot | null {
-  const slots = loadSlots();
-  const index = slots.slots.findIndex((slot) => slot.id === slotId);
-  if (index === -1) return null;
-
+/** Creates (or resets) one slot of one mode and makes it active for that mode. */
+export function createModeSlot(id: SaveSlotId, mode: SaveSlotMode, customName?: string): SaveSlot | null {
+  const index = SAVE_SLOT_IDS.indexOf(id);
+  if (index < 0) return null;
+  const collection = readCollection<GameDomainState>(savesKeyFor(mode), (value) => normalizeForMode(mode, value));
   const now = new Date().toISOString();
-  const number = slotNumber(slotId);
-  const name =
-    customName?.trim() ||
-    (mode === "story" ? `Petualangan — Slot ${number}` : `Misi — Slot ${number}`);
-
   const fresh: SaveSlot = {
-    id: slotId,
-    mode,
-    name,
+    id,
+    name: customName?.trim() || defaultNameFor(mode, id),
     createdAt: now,
     lastPlayedAt: now,
     playtimeMs: 0,
-    state: createDefaultDomainState(),
+    state: projectStateForMode(mode, createDefaultDomainState()),
   };
-  const nextSlots = [...slots.slots];
-  nextSlots[index] = fresh;
-  const ok = saveSlots({ ...slots, activeSlotId: slotId, slots: nextSlots });
-  return ok ? fresh : null;
+  const slots = collection.slots.map((slot, position) => (position === index ? fresh : slot));
+  if (!writeCollection(savesKeyFor(mode), { ...collection, activeSlotId: id, slots })) return null;
+  if (!writeActivePointer(mode, id)) return null;
+  return fresh;
 }
 
-/** Clears one slot back to empty. Other slots are untouched. */
-export function deleteSlot(slotId: SaveSlotId): boolean {
-  const slots = loadSlots();
-  const index = slots.slots.findIndex((slot) => slot.id === slotId);
-  if (index === -1) return false;
-
-  const nextSlots = [...slots.slots];
-  nextSlots[index] = emptySlot(slotId);
-  return saveSlots({
-    ...slots,
-    activeSlotId: slots.activeSlotId === slotId ? null : slots.activeSlotId,
-    slots: nextSlots,
-  });
+/** Autosave target: writes only the active slot of the given mode. */
+export function writeModeState(
+  mode: SaveSlotMode,
+  id: SaveSlotId,
+  state: GameDomainState,
+  playtimeDeltaMs?: number,
+): boolean {
+  const index = SAVE_SLOT_IDS.indexOf(id);
+  if (index < 0) return false;
+  const collection = readCollection<GameDomainState>(savesKeyFor(mode), (value) => normalizeForMode(mode, value));
+  const previous = collection.slots[index];
+  if (!previous.state) return false; // never autosave into an empty/foreign slot
+  const now = new Date();
+  const elapsed =
+    playtimeDeltaMs ??
+    Math.max(0, now.getTime() - (previous.lastPlayedAt ? new Date(previous.lastPlayedAt).getTime() : now.getTime()));
+  const slots = collection.slots.map((slot, position) =>
+    position === index
+      ? {
+          ...slot,
+          state: projectStateForMode(mode, state),
+          lastPlayedAt: now.toISOString(),
+          playtimeMs: slot.playtimeMs + elapsed,
+        }
+      : slot,
+  );
+  if (!writeCollection(savesKeyFor(mode), { ...collection, activeSlotId: id, slots })) return false;
+  return writeActivePointer(mode, id);
 }
 
-/** Updates the active slot pointer without touching slot contents. */
-export function setActiveSlot(slotId: SaveSlotId | null): boolean {
-  const slots = loadSlots();
-  return saveSlots({ ...slots, activeSlotId: slotId });
+export function deleteModeSlot(mode: SaveSlotMode, id: SaveSlotId): boolean {
+  const index = SAVE_SLOT_IDS.indexOf(id);
+  if (index < 0) return false;
+  const collection = readCollection<GameDomainState>(savesKeyFor(mode), (value) => normalizeForMode(mode, value));
+  const slots = collection.slots.map((slot, position) => (position === index ? emptySlot<GameDomainState>(id) : slot));
+  const nextActive = (readActivePointer(mode) ?? collection.activeSlotId) === id ? null : (readActivePointer(mode) ?? collection.activeSlotId);
+  if (!writeCollection(savesKeyFor(mode), { ...collection, activeSlotId: nextActive, slots })) return false;
+  if (readActivePointer(mode) === id) writeActivePointer(mode, null);
+  return true;
 }
 
-/** Returns the currently active slot (if any). */
-export function getActiveSlot(): SaveSlot | null {
-  const slots = loadSlots();
-  if (!slots.activeSlotId) return null;
-  return getSlot(slots, slots.activeSlotId);
+/** Saves the full runtime state into the active slot of the given mode only. */
+export function persistGameState(mode: SaveSlotMode, state: GameDomainState): boolean {
+  const active = getModeActiveSlot(mode);
+  if (!active) return false;
+  return writeModeState(mode, active.id, state);
 }
 
-/**
- * Mirrors the current domain state to the active slot (if any) AND to the
- * legacy key. Called by the game store autosave so both stores stay in sync.
- * When no slot is active this is a plain legacy write (existing behaviour).
- */
-export function persistGameState(state: GameDomainState): boolean {
-  const legacyOk = saveGameSave(state);
-  const active = getActiveSlot();
-  if (!active) return legacyOk;
-  const slotOk = writeSlotState(active.id, state);
-  return legacyOk && slotOk;
-}
-
-/** Removes the slots key (full erase flow). The legacy key is handled elsewhere. */
+/** Removes both independent collections and their active pointers (full reset). */
 export function clearSlotData(): void {
   const storage = safeStorage();
   if (!storage) return;
-  try {
-    storage.removeItem(SLOTS_KEY);
-  } catch {
-    /* ignore */
+  for (const key of [CAMPAIGN_SAVES_KEY, STORY_SAVES_KEY, CAMPAIGN_ACTIVE_SLOT_KEY, STORY_ACTIVE_SLOT_KEY]) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
-/** Removes BOTH the slots key and the legacy key (full erase). */
+/** Full erase: independent collections plus the legacy keys. */
 export function clearAllSaveData(): void {
   clearSlotData();
   const storage = safeStorage();
   if (!storage) return;
-  try {
-    storage.removeItem("ecoquest.save.v1");
-  } catch {
-    /* ignore */
+  for (const key of ["ecoquest.save.v1", SLOTS_KEY, MIGRATION_KEY]) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   }
 }
-

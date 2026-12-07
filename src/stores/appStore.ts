@@ -172,7 +172,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ),
       activePanel: null,
     })),
-  openSaveSlots: (mode) => set({ screen: "save-slots", saveSlotMode: mode, activePanel: null }),
+  openSaveSlots: (mode) => set({ screen: mode === "story" ? "story-save-slots" : "campaign-save-slots", saveSlotMode: mode, activePanel: null }),
   openPanel: (panel) => set({ activePanel: panel }),
   closePanel: () => set({ activePanel: null }),
   openSettings: () => set({ settingsOpen: true }),

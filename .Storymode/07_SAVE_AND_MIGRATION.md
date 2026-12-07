@@ -106,4 +106,15 @@ Show a useful error or recovery message. Never leave the game in a half-mutated 
 - Story Mode reset preserves Mission Mode.
 - Mission Mode reset preserves Story Mode.
 - Full reset clears both only through explicit flow.
-- Failed migration does not destroy the original stored data.
+## 10. Independent save collections (v1)
+
+Campaign and Story Mode now own separate three-slot collections:
+
+- Campaign: `ecoquest.campaign.saves.v1`, active pointer `ecoquest.campaign.active-slot.v1`.
+- Story: `ecoquest.story.saves.v1`, active pointer `ecoquest.story.active-slot.v1`.
+
+Normal autosave never mirrors to `ecoquest.save.v1` and never writes the other mode's collection. Runtime state is projected at persistence boundaries: Campaign stores Campaign data with fresh Story state; Story stores Story data with fresh Campaign state.
+
+Legacy `ecoquest.slots.v1` and `ecoquest.save.v1` remain read-only recovery backups. Migration classifies legacy slots by explicit `mode`, writes both new collections, then sets `ecoquest.independent-saves.migration.v1` only after both writes succeed. Migration retries safely and never overwrites an existing independent slot.
+
+See [INDEPENDENT_SAVE_ARCHITECTURE.md](./INDEPENDENT_SAVE_ARCHITECTURE.md) for contracts, hydration, reset, recovery, and test coverage.

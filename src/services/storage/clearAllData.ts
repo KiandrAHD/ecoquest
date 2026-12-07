@@ -1,10 +1,27 @@
 import { GAME_SAVE_KEY } from "@/services/storage/gameSave";
 import { PROGRESS_STORAGE_KEY } from "@/services/storage/progressStorage";
 import { SETTINGS_STORAGE_KEY } from "@/services/storage/settingsStorage";
-import { SLOTS_KEY } from "@/services/storage/saveSlots";
+import {
+  CAMPAIGN_ACTIVE_SLOT_KEY,
+  CAMPAIGN_SAVES_KEY,
+  MIGRATION_KEY,
+  SLOTS_KEY,
+  STORY_ACTIVE_SLOT_KEY,
+  STORY_SAVES_KEY,
+} from "@/services/storage/saveSlots";
 
 /** Every localStorage key owned by ECOQUEST. */
-export const KNOWN_DATA_KEYS = [GAME_SAVE_KEY, PROGRESS_STORAGE_KEY, SETTINGS_STORAGE_KEY, SLOTS_KEY] as const;
+export const KNOWN_DATA_KEYS = [
+  GAME_SAVE_KEY,
+  PROGRESS_STORAGE_KEY,
+  SETTINGS_STORAGE_KEY,
+  CAMPAIGN_SAVES_KEY,
+  STORY_SAVES_KEY,
+  CAMPAIGN_ACTIVE_SLOT_KEY,
+  STORY_ACTIVE_SLOT_KEY,
+  MIGRATION_KEY,
+  SLOTS_KEY,
+] as const;
 
 /** Prefix matching any present or future `ecoquest.*` payload. */
 const DATA_KEY_PREFIX = "ecoquest.";

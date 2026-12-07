@@ -55,6 +55,8 @@ export function screenFallback(
     case "post-test":
       return allMissionsCompleted(state) ? "post-test" : "world-map";
     case "save-slots":
+    case "campaign-save-slots":
+    case "story-save-slots":
     case "story-mode":
       return screen;
     default:

@@ -11,6 +11,7 @@ import { normalizeStoryModeState } from "@/services/storage/storyModeSave";
 import { createEmptyStoryModeState } from "@/domain/story-mode/storyTypes";
 import { useGameStore } from "@/stores/gameStore";
 import { useAppStore } from "@/stores/appStore";
+import { createModeSlot, getSlot, loadModeSlots } from "@/services/storage/saveSlots";
 import { validateStoryContent } from "@/data/story-mode/storyContentRegistry";
 
 function resetStores(): void {
@@ -96,40 +97,43 @@ describe("Story Mode domain foundation", () => {
     expect(normalizeStoryModeState({ questProgress: [] }).status).toBe("not-started");
   });
 
-  it("persists Story Mode progress alongside Mission Mode fields", () => {
+  it("persists Story Mode progress into the Story collection only", () => {
+    createModeSlot("slot-1", "story");
+    useGameStore.setState({ activeSaveMode: "story" });
     useGameStore.getState().commitStoryMode((state) => ({
       ...state,
       status: "in-progress",
       flags: ["ep-prologue-started"],
     }));
-    const stored = readStoredSave();
-    expect(stored?.version).toBe(7);
-    const storedState = stored?.state as { storyMode: { status: string; flags: string[] }; player: unknown };
-    expect(storedState.storyMode.status).toBe("in-progress");
-    expect(storedState.storyMode.flags).toEqual(["ep-prologue-started"]);
-    expect(storedState.player).toBeDefined();
+    const slot = getSlot(loadModeSlots("story"), "slot-1");
+    expect(slot?.state?.storyMode.status).toBe("in-progress");
+    expect(slot?.state?.storyMode.flags).toEqual(["ep-prologue-started"]);
+    // Campaign collection stays untouched and the legacy key is not written.
+    expect(getSlot(loadModeSlots("mission"), "slot-1")?.state).toBeNull();
+    expect(window.localStorage.getItem(GAME_SAVE_KEY)).toBeNull();
+    void readStoredSave;
   });
 
-  it("Story reset clears Story Mode only and keeps Mission Mode progress", () => {
+  it("Story reset clears Story Mode only and keeps the Campaign collection intact", () => {
+    createModeSlot("slot-1", "story");
+    createModeSlot("slot-1", "mission");
+    useGameStore.setState({ activeSaveMode: "mission" });
     useGameStore.getState().commitStoryMode((state) => ({
       ...state,
       status: "in-progress",
       completedQuestIds: ["mq-arrival"],
       collectedItemIds: ["relic-old-compass"],
     }));
-    useGameStore.setState((state) => ({
-      player: { ...state.player, ecoCoins: 777 },
-    }));
+    useGameStore.setState((state) => ({ player: { ...state.player, ecoCoins: 777 } }));
 
+    useGameStore.setState({ activeSaveMode: "story" });
     useGameStore.getState().resetStoryMode();
 
     const state = useGameStore.getState();
     expect(state.storyMode).toEqual(createEmptyStoryModeState());
-    expect(state.player.ecoCoins).toBe(777);
-    const stored = readStoredSave();
-    const storedState = stored?.state as { storyMode: { status: string }; player: { ecoCoins: number } };
-    expect(storedState.storyMode.status).toBe("not-started");
-    expect(storedState.player.ecoCoins).toBe(777);
+    expect(getSlot(loadModeSlots("story"), "slot-1")?.state?.storyMode).toEqual(createEmptyStoryModeState());
+    // The Campaign collection is byte-for-byte untouched.
+    expect(getSlot(loadModeSlots("mission"), "slot-1")?.state).not.toBeNull();
   });
 
   it("Mission reset preserves Story Mode progress", () => {

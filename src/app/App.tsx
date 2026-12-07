@@ -64,7 +64,9 @@ export function App() {
         <StoryModeScreen />
       </StoryErrorBoundary>
     ),
-    "save-slots": <SaveSlotsScreen />,
+    "save-slots": <SaveSlotsScreen mode="mission" />,
+    "campaign-save-slots": <SaveSlotsScreen mode="mission" />,
+    "story-save-slots": <SaveSlotsScreen mode="story" />,
     "game-prototype": (
       <Suspense fallback={<ScreenLoading label="Memuat dunia misi..." />}>
         <GamePrototype />

@@ -29,7 +29,7 @@ export function MainMenu() {
     (mission) => mission.status === "in-progress" || mission.status === "completed",
   );
   const campaignAllDone = campaignCompleted >= CAMPAIGN_MISSION_COUNT || completions.length >= CAMPAIGN_MISSION_COUNT;
-  const storySlotExists = listSlots().some((slot) => slot.mode === "story" && slot.state !== null);
+  const storySlotExists = listSlots("story").some((slot) => slot.state !== null);
   const resumableStory = storyMode.status !== "not-started" || storySlotExists;
 
   const campaignStatus = campaignAllDone
