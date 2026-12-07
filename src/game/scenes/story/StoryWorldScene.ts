@@ -15,8 +15,8 @@ import { evaluateStoryConditions } from "@/engine/story-mode/storyConditionEvalu
 import {
   selectStoryObjective,
   evaluateNavTargetAcceptance,
-  resolveObjectiveTarget,
 } from "@/features/story-mode/storyNavigation";
+import { resolveObjectiveWorldTarget } from "@/features/story-mode/storyGuidance";
 import { useGameStore } from "@/stores/gameStore";
 import { resolveStoryWorldEffect } from "@/engine/story-mode/worldEffectMapping";
 import {
@@ -1054,6 +1054,13 @@ export class StoryWorldScene extends Phaser.Scene {
       return;
     }
     const storyState = useGameStore.getState().storyMode;
+    // Region-exit markers are navigation intents, not quest objectives. Keep
+    // them only while the exit exists here and its authored prerequisites hold.
+    if (this.navObjectiveId?.startsWith("transition-")) {
+      const exit = this.map.exits.find((item) => item.id === this.navTargetId);
+      if (!exit || !evaluateStoryConditions(storyState, exit.requires)) this.clearNavMarker();
+      return;
+    }
     const objective = selectStoryObjective(storyState);
     if (!objective) {
       this.clearNavMarker();
@@ -1063,14 +1070,15 @@ export class StoryWorldScene extends Phaser.Scene {
       this.clearNavMarker();
       return;
     }
-    const currentTarget = resolveObjectiveTarget(
+    const currentTarget = resolveObjectiveWorldTarget(
       {
         id: objective.objectiveId,
         type: objective.targetType,
         targetId: objective.targetId,
         description: objective.description,
       },
-      { map: this.map, state: storyState },
+      this.map,
+      storyState,
     );
     if (!currentTarget || currentTarget.id !== this.navTargetId) this.clearNavMarker();
   }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StoryDialogueOverlay } from "./StoryDialogueOverlay";
 import { StoryJournalDialog } from "./StoryJournalDialog";
 import { StoryEndingOverlay } from "./StoryEndingOverlay";
-import { StoryHud } from "./StoryHud";
+import { StoryHud, type StoryRegionTransition } from "./StoryHud";
 import { GameCanvas } from "@/game/components/GameCanvas";
 import { VirtualController } from "@/features/game-ui/VirtualController";
 import { gameBridge } from "@/game/bridge/eventBridge";
@@ -13,15 +13,15 @@ import { getStoryRegion } from "@/data/story-mode/regionDefinitions";
 import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
 import { STORY_QUESTS, STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
 import {
-  buildObjectiveHint,
   dominantDirectionLabel,
   navigationStatusLine,
   planStoryRoute,
   resolveExitTarget,
-  resolveObjectiveTarget,
   routeToWorld,
   selectStoryObjective,
 } from "./storyNavigation";
+import { resolveObjectiveGuidanceView, resolveObjectiveWorldTarget } from "./storyGuidance";
+import type { StoryQuestObjective } from "@/domain/story-mode/questTypes";
 import { forwardExitForRegion, getStoryRegionProgression } from "@/data/story-mode/regionProgression";
 import {
   applyStoryEvent,
@@ -73,15 +73,25 @@ export function StoryModeScreen() {
   // Live objective → world target → A* route. Recomputed only when the
   // authoritative objective, region, or player tile changes, never per frame.
   const objective = useMemo(() => selectStoryObjective(storyMode), [storyMode]);
+  // The quest-engine objective reshaped for target resolution/guidance.
+  const guidanceObjective = useMemo<StoryQuestObjective | null>(
+    () =>
+      objective
+        ? {
+            id: objective.objectiveId,
+            type: objective.targetType,
+            targetId: objective.targetId,
+            description: objective.description,
+          }
+        : null,
+    [objective],
+  );
   const worldTarget = useMemo(
     () =>
-      objective && map
-        ? resolveObjectiveTarget(
-            { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
-            { map, state: storyMode },
-          )
+      guidanceObjective && map
+        ? resolveObjectiveWorldTarget(guidanceObjective, map, storyMode)
         : null,
-    [objective, map, storyMode],
+    [guidanceObjective, map, storyMode],
   );
   const playerPos = useMemo<{ x: number; y: number }>(() => {
     if (player) return { x: player.x, y: player.y };
@@ -89,19 +99,26 @@ export function StoryModeScreen() {
     return { x: 0, y: 0 };
   }, [player, map]);
   const route = useMemo(() => {
-    if (!map || !objective) return null;
+    if (!map || !guidanceObjective) return null;
     return planStoryRoute({
       map,
       player: playerPos,
-      objective: { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
+      objective: guidanceObjective,
       target: worldTarget,
     });
-  }, [map, objective, playerPos, worldTarget]);
+  }, [map, guidanceObjective, playerPos, worldTarget]);
   const progression = getStoryRegionProgression(regionId);
-  const completedRegion = Boolean(map && forwardExitForRegion(regionId, map) && STORY_QUESTS.some(
-    (quest) => quest.regionId === regionId && quest.type === "main" && storyMode.questProgress[quest.id]?.status === "completed",
-  ));
   const forwardExit = map ? forwardExitForRegion(regionId, map) : undefined;
+  // Region complete = its mandatory main quest is finished and a forward exit
+  // exists. That state takes priority over leftover side quests so the player
+  // is always guided to the next region, never parked on an old objective.
+  const completedRegion = Boolean(
+    forwardExit &&
+      STORY_QUESTS.some(
+        (quest) =>
+          quest.regionId === regionId && quest.type === "main" && storyMode.questProgress[quest.id]?.status === "completed",
+      ),
+  );
   const exitTarget = forwardExit && completedRegion ? resolveExitTarget(forwardExit) : null;
   const exitRoute = useMemo(
     () =>
@@ -115,24 +132,54 @@ export function StoryModeScreen() {
         : null,
     [exitTarget, map, playerPos],
   );
-  const direction = forwardExit ? dominantDirectionLabel(forwardExit.x - playerPos.x, forwardExit.y - playerPos.y) : "";
-  const transitionInstruction = progression?.nextRegionName
-    ? `Tujuan berikutnya: ${progression.nextRegionName} — gerbangnya ${direction} dari posisimu. Tekan E saat dekat untuk berpindah kawasan.`
-    : "Selesaikan misi utama kawasan ini.";
-  const instruction = objective?.description ?? (completedRegion ? transitionInstruction : "Jelajahi area ini.");
-  const activeTarget = objective ? worldTarget : exitTarget;
-  const hint = objective
-    ? buildObjectiveHint(
-        { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
-        worldTarget,
-        route,
-      )
-    : completedRegion
-      ? `Tujuan berikutnya sudah terbuka: ${progression?.nextRegionName ?? "kawasan berikutnya"}. Jalan keluar berada ${direction} dari posisimu. Ikuti penanda tujuan atau tekan E pada gerbang untuk berpindah.`
-      : `Jelajahi ${regionName} untuk menemukan petunjuk misi berikutnya.`;
-  const statusLine = completedRegion && exitTarget
-    ? `${exitTarget.label} — ${navigationStatusLine(exitRoute, exitTarget, playerPos)}`
-    : navigationStatusLine(route, worldTarget, playerPos);
+  // Region-completion → next-destination panel. Direction derives from the
+  // actual exit coordinates, never a hardcoded compass label.
+  const regionTransition = useMemo<StoryRegionTransition | null>(
+    () =>
+      completedRegion && forwardExit && progression?.nextRegionName && progression.nextRegionReason
+        ? {
+            regionName,
+            completionText: progression.completionText,
+            nextRegionName: progression.nextRegionName,
+            nextRegionReason: progression.nextRegionReason,
+            exitLabel: forwardExit.label,
+            direction: dominantDirectionLabel(forwardExit.x - playerPos.x, forwardExit.y - playerPos.y),
+          }
+        : null,
+    [completedRegion, forwardExit, progression, regionName, playerPos.x, playerPos.y],
+  );
+  // If prerequisites are incomplete, keep the actual remaining main objective
+  // visible and explain that the exit stays closed until it finishes. Never
+  // guide to a locked region as if it were available.
+  const lockedExitHint = forwardExit && !completedRegion
+    ? `Tujuan berikutnya ${progression?.nextRegionName ?? "kawasan berikutnya"} belum terbuka. Selesaikan tujuan utama yang sedang ditandai agar jalur perjalanan terbuka.`
+    : null;
+  // Guided intent: unlocked transition beats active (side) objectives; an
+  // active objective beats idle exploration.
+  const activeTarget = regionTransition ? exitTarget : objective ? worldTarget : exitTarget;
+  const guidanceView = useMemo(
+    () =>
+      guidanceObjective
+        ? resolveObjectiveGuidanceView(guidanceObjective, worldTarget, route)
+        : null,
+    [guidanceObjective, worldTarget, route],
+  );
+  const instruction = regionTransition
+    ? `Semua tujuan ${regionName} selesai. ${regionTransition.completionText}`
+    : objective
+      ? (guidanceView?.instruction ?? objective.description)
+      : (progression?.arrivalText ?? `Jelajahi ${regionName} untuk menemukan petunjuk misi berikutnya.`);
+  const hint = regionTransition
+    ? `Tujuan berikutnya ${regionTransition.nextRegionName}. ${regionTransition.nextRegionReason} Ikuti garis emas ${regionTransition.direction} menuju ${regionTransition.exitLabel}, lalu tekan E saat dekat.`
+    : objective
+      ? `${guidanceView?.hint ?? objective.description}${lockedExitHint ? ` ${lockedExitHint}` : ""}`
+      : `Jelajahi ${regionName} untuk menemukan petunjuk misi berikutnya. ${progression?.arrivalText ?? ""}`.trim();
+  const arrivalMessage = regionTransition ? null : (guidanceView?.arrivalMessage ?? null);
+  const statusLine = regionTransition && exitTarget
+    ? navigationStatusLine(exitRoute, exitTarget, playerPos)
+    : objective
+      ? navigationStatusLine(route, worldTarget, playerPos)
+      : `Jelajahi ${regionName}`;
 
   const showToast = (message: string) => {
     setToast(message);
@@ -229,7 +276,7 @@ export function StoryModeScreen() {
     navRevision.current += 1;
     const revision = navRevision.current;
     const navigationTarget = activeTarget;
-    const navigationRoute = objective ? route : exitRoute;
+    const navigationRoute = regionTransition ? exitRoute : objective ? route : exitRoute;
     if (!navigationTarget || !navigationRoute) {
       // No active objective (or no resolvable target): clear the world
       // marker and route. The scene keeps the last accepted revision, so a
@@ -244,11 +291,11 @@ export function StoryModeScreen() {
       y: navigationTarget.y,
       state: navigationRoute.state,
       route: routeToWorld(map, navigationRoute.waypoints, playerPos),
-      objectiveId: objective?.objectiveId ?? `transition-${navigationTarget.id}`,
+      objectiveId: regionTransition ? undefined : objective?.objectiveId,
       regionId: map.regionId,
       revision,
     });
-  }, [activeTarget, exitRoute, map, objective, playerPos, route, worldTarget]);
+  }, [activeTarget, exitRoute, map, objective, playerPos, regionTransition, route, worldTarget]);
 
   const togglePause = () => {
     if (dialogueId || journalOpen || endingId) return;
@@ -314,6 +361,8 @@ export function StoryModeScreen() {
             statusLine={statusLine}
             target={activeTarget}
             player={player}
+            arrivalMessage={arrivalMessage}
+            regionTransition={regionTransition}
             onJournal={() => setJournalOpen(true)}
             onPause={togglePause}
             paused={paused}
