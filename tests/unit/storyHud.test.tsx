@@ -61,6 +61,19 @@ describe("StoryHud", () => {
   });
 });
 
+describe("StoryMinimap objective marker", () => {
+  it("draws the yellow objective marker only while a target exists", () => {
+    const { rerender } = render(<StoryMinimap map={map} target={{ x: 640, y: 448, label: "Aruna" }} />);
+    expect(screen.getByLabelText("Tujuan Aruna")).toBeInTheDocument();
+
+    // Objective completed → no active target → marker must disappear.
+    rerender(<StoryMinimap map={map} target={null} />);
+    expect(screen.queryByLabelText(/Tujuan/)).not.toBeInTheDocument();
+    // The player marker stays independent of the objective marker.
+    expect(screen.getByLabelText("Posisi pemain")).toBeInTheDocument();
+  });
+});
+
 describe("StoryMinimap", () => {
   it("renders region and subscribes with cleanup", () => {
     const { unmount } = render(<StoryMinimap map={map} target={{ x: 640, y: 448, label: "Aruna" }} />);
