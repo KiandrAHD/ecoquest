@@ -59,6 +59,57 @@ describe("StoryHud", () => {
     fireEvent.click(screen.getByLabelText(/Ringkas panel misi/));
     expect(screen.queryByText(/Bicara dengan Aruna di balai desa/)).not.toBeInTheDocument();
   });
+
+  it("shows the actionable arrival message", () => {
+    render(
+      <StoryHud
+        map={map}
+        regionName="Greenhaven Village"
+        objective={objective}
+        instruction="instruction"
+        hint="hint"
+        statusLine="Aruna — sudah dekat"
+        target={{ x: 640, y: 448, label: "Aruna" }}
+        player={{ x: 100, y: 100, facing: "down" }}
+        arrivalMessage="Kamu sudah dekat Aruna. Tekan E untuk berbicara."
+        onJournal={() => {}}
+        onPause={() => {}}
+        paused={false}
+      />,
+    );
+    expect(screen.getByText(/Kamu sudah dekat Aruna\. Tekan E untuk berbicara\./)).toBeInTheDocument();
+  });
+
+  it("shows region completion and the next destination instead of a stale objective", () => {
+    render(
+      <StoryHud
+        map={map}
+        regionName="Greenhaven Village"
+        objective={objective}
+        instruction="instruction"
+        hint="hint"
+        statusLine="Jalan ke Whispering Woods — 10 m · timur"
+        target={{ x: 1248, y: 512, label: "Jalan ke Whispering Woods" }}
+        player={{ x: 100, y: 100, facing: "down" }}
+        regionTransition={{
+          regionName: "Greenhaven Village",
+          completionText: "Kamu sudah mengumpulkan bukti dan merancang langkah pertama warga.",
+          nextRegionName: "Whispering Woods",
+          nextRegionReason: "Bukti di hilir menunjukkan masalah tidak berhenti di desa.",
+          exitLabel: "Jalan ke Whispering Woods",
+          direction: "ke timur",
+        }}
+        onJournal={() => {}}
+        onPause={() => {}}
+        paused={false}
+      />,
+    );
+    expect(screen.getByText(/KAWASAN SELESAI/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Whispering Woods/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Bukti di hilir menunjukkan/)).toBeInTheDocument();
+    expect(screen.getByText(/Ikuti garis emas ke timur menuju Jalan ke Whispering Woods/)).toBeInTheDocument();
+    expect(screen.queryByText(/Bicara dengan Aruna di balai desa/)).not.toBeInTheDocument();
+  });
 });
 
 describe("StoryMinimap objective marker", () => {

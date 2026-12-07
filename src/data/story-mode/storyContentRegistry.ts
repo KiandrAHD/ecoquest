@@ -6,6 +6,7 @@ import { STORY_EPISODES, STORY_REGIONS } from "./regionDefinitions";
 import { STORY_REGION_MAPS } from "./regionMaps";
 import { STORY_QUESTS } from "./questDefinitions";
 import { STORY_CUTSCENES } from "./cutsceneDefinitions";
+import { STORY_OBJECTIVE_GUIDANCE, getStoryObjectiveGuidance } from "./objectiveGuidance";
 
 /**
  * Central Story Mode content registry plus a startup validator. Validation
@@ -60,6 +61,7 @@ export function validateStoryContent(): string[] {
   pushDupes("episode", STORY_EPISODES.map((e) => e.id));
   pushDupes("dialogue", STORY_DIALOGUES.map((d) => d.id));
   pushDupes("quest", STORY_QUESTS.map((q) => q.id));
+  pushDupes("objective guidance", STORY_OBJECTIVE_GUIDANCE.map((g) => g.objectiveId));
   pushDupes("ending", STORY_ENDINGS.map((e) => e.id));
   pushDupes("region map", STORY_REGION_MAPS.map((m) => m.regionId));
 
@@ -85,6 +87,11 @@ export function validateStoryContent(): string[] {
 
   // Quest references.
   for (const quest of STORY_QUESTS) {
+    for (const objective of quest.objectives) {
+      if (!getStoryObjectiveGuidance(objective.id)) {
+        problems.push(`quest ${quest.id} objective ${objective.id} has no guidance`);
+      }
+    }
     if (!episodeIds.has(quest.episodeId)) problems.push(`quest ${quest.id} references unknown episode ${quest.episodeId}`);
     if (quest.regionId && !regionIds.has(quest.regionId)) problems.push(`quest ${quest.id} references unknown region ${quest.regionId}`);
     for (const effect of quest.onCompleteEffects ?? []) {

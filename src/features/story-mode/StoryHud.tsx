@@ -5,6 +5,21 @@ import { StoryMinimap } from "./StoryMinimap";
 
 export const STORY_HINT_QUESTION = "Apa yang harus saya lakukan?";
 
+/**
+ * Region-completion state shown after a region's mandatory main quest finishes:
+ * what was achieved, where the player must go next, why, and how to leave.
+ * `direction` and `exitLabel` come from the real exit coordinates/pathfinding,
+ * never hardcoded compass text.
+ */
+export interface StoryRegionTransition {
+  regionName: string;
+  completionText: string;
+  nextRegionName: string;
+  nextRegionReason: string;
+  exitLabel: string;
+  direction: string;
+}
+
 export interface StoryHudProps {
   map: StoryRegionMap;
   regionName: string;
@@ -16,6 +31,10 @@ export interface StoryHudProps {
   statusLine: string;
   target: { x: number; y: number; label: string } | null;
   player: { x: number; y: number; facing: string } | null;
+  /** Actionable "you have arrived" message, shown instead of vague status. */
+  arrivalMessage?: string | null;
+  /** Region-complete → next-destination panel; takes priority over the quest. */
+  regionTransition?: StoryRegionTransition | null;
   onJournal: () => void;
   onPause: () => void;
   paused: boolean;
@@ -23,8 +42,9 @@ export interface StoryHudProps {
 
 /**
  * Story Mode quest HUD: main-quest panel (objective, instruction, progress,
- * target, location), a hint button, and the live minimap. All content comes
- * from the runtime objective/route, never hardcoded sample text.
+ * target, location), the region-completion → next-destination panel, a hint
+ * button, and the live minimap. All content comes from the runtime
+ * objective/route/guidance, never hardcoded sample text.
  */
 export function StoryHud({
   map,
@@ -36,27 +56,36 @@ export function StoryHud({
   statusLine,
   target,
   player,
+  arrivalMessage,
+  regionTransition,
   onJournal,
   onPause,
   paused,
 }: StoryHudProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
+  const showingTransition = Boolean(regionTransition);
 
   return (
     <>
       {/* Top-left: quest panel */}
       <section
-        aria-label="Panel misi utama"
+        aria-label={showingTransition ? "Panel perpindahan kawasan" : "Panel misi utama"}
         className="pointer-events-auto absolute left-3 top-3 z-20 w-[calc(100%-6rem)] max-w-[20rem] rounded-card border border-paper/70 bg-ink/80 p-3 text-paper shadow-card backdrop-blur sm:w-[20rem]"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-body text-[10px] font-extrabold tracking-[0.16em] text-yellow">
-              {objective ? (questTypeLabel ?? "Misi Utama") : "Arah Perjalanan"}
+              {showingTransition
+                ? "KAWASAN SELESAI"
+                : objective
+                  ? (questTypeLabel ?? "Misi Utama")
+                  : "Arah Perjalanan"}
             </p>
             <h2 className="truncate font-display text-base font-bold leading-tight">
-              {objective?.questTitle ?? "Jelajahi " + regionName}
+              {showingTransition
+                ? `${regionTransition!.regionName} Selesai`
+                : objective?.questTitle ?? "Jelajahi " + regionName}
             </h2>
           </div>
           <button
@@ -70,13 +99,35 @@ export function StoryHud({
           </button>
         </div>
 
-        {!collapsed && objective ? (
+        {!collapsed && showingTransition ? (
+          <div className="mt-2 space-y-2">
+            <p className="font-body text-xs leading-snug text-paper/90">{regionTransition!.completionText}</p>
+            <div className="rounded-control bg-yellow/15 p-2">
+              <p className="font-body text-[10px] font-bold tracking-wide text-yellow">TUJUAN BERIKUTNYA</p>
+              <p className="font-display text-sm font-bold leading-tight text-paper">{regionTransition!.nextRegionName}</p>
+              <p className="mt-0.5 font-body text-xs leading-snug text-paper/85">{regionTransition!.nextRegionReason}</p>
+            </div>
+            <p className="font-body text-xs leading-snug text-paper/90">
+              Ikuti garis emas {regionTransition!.direction} menuju {regionTransition!.exitLabel}, lalu tekan E saat dekat.
+            </p>
+          </div>
+        ) : null}
+
+        {!collapsed && !showingTransition && objective ? (
           <div className="mt-2 space-y-1.5">
             <div>
               <p className="font-body text-[10px] font-bold tracking-wide text-paper/60">OBJECTIVE SAAT INI</p>
               <p className="font-body text-sm font-bold leading-snug text-paper">{objective.description}</p>
             </div>
-            <p className="font-body text-xs leading-snug text-paper/85">{instruction}</p>
+            <div>
+              <p className="font-body text-[10px] font-bold tracking-wide text-paper/60">INSTRUKSI</p>
+              <p className="font-body text-xs leading-snug text-paper/90">{instruction}</p>
+            </div>
+            {arrivalMessage ? (
+              <p role="status" className="rounded-control bg-yellow/20 px-2 py-1 font-body text-xs font-bold leading-snug text-paper">
+                {arrivalMessage}
+              </p>
+            ) : null}
             <div className="flex items-center gap-3 font-body text-xs">
               <span>
                 <span className="text-paper/60">PROGRESS </span>
@@ -93,8 +144,12 @@ export function StoryHud({
           </div>
         ) : null}
 
-        {!collapsed && !objective ? (
-          <p className="mt-2 font-body text-xs leading-snug text-paper/85">{instruction}</p>
+        {!collapsed && !showingTransition && !objective ? (
+          <div className="mt-2 space-y-1.5">
+            <p className="font-body text-[10px] font-bold tracking-wide text-paper/60">INSTRUKSI</p>
+            <p className="font-body text-xs leading-snug text-paper/85">{instruction}</p>
+            <p className="truncate font-body text-[11px] text-paper/70">LOKASI · {regionName}</p>
+          </div>
         ) : null}
 
         <button
