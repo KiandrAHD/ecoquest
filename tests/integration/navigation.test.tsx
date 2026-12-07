@@ -66,7 +66,7 @@ describe("Navigasi prototype", () => {
 
     expect(useAppStore.getState().screen).toBe("menu");
     expect(
-      screen.getByRole("heading", { name: /siap membantu nusantara valley\?/i }),
+      screen.getByRole("heading", { name: /Pilih petualanganmu/i }),
     ).toBeInTheDocument();
   });
 

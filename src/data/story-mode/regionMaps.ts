@@ -9,7 +9,15 @@ export interface StoryBlock {
   y: number;
   w: number;
   h: number;
-  kind: "wall" | "water" | "building" | "tree" | "rock";
+  kind: "wall" | "water" | "building" | "tree" | "rock" | "path";
+}
+
+/** Named place shown on the minimap and in the HUD. Coordinates are tiles (centre). */
+export interface StoryLandmark {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
 }
 
 export interface StoryDiscoveryZone {
@@ -32,6 +40,61 @@ export interface StoryRegionExit {
   requires?: StoryCondition[];
 }
 
+/**
+ * Decorative / structural world props. Coordinates are tiles: `x` is the left
+ * column (or centre column for single-tile props) and `y` is the foot row
+ * (the bottom row of the footprint). `w`/`h` are tile extents for wide props.
+ * Rendering uses foot-point depth; only the base box collides (see
+ * `storyMapCollision`), so canopies/roofs may overhang the player.
+ */
+export type StoryPropKind =
+  | "tree-large"
+  | "tree-small"
+  | "bush"
+  | "flowers"
+  | "garden-bed"
+  | "fence"
+  | "gate"
+  | "bench"
+  | "lamp"
+  | "sign"
+  | "board"
+  | "crate"
+  | "barrel"
+  | "stall"
+  | "well"
+  | "house-small"
+  | "barn"
+  | "hedge"
+  | "rock-cluster"
+  | "solar-panel";
+
+export interface StoryProp {
+  kind: StoryPropKind;
+  /** Tile column (left edge for multi-tile props). */
+  x: number;
+  /** Tile row of the foot/bottom edge. */
+  y: number;
+  /** Tile width; defaults per kind. */
+  w?: number;
+  /** Tile footprint height; defaults per kind. */
+  h?: number;
+  /** 0-based texture variant. */
+  variant?: number;
+  /** Visual scale multiplier (visual only; collision stays at base). */
+  scale?: number;
+  /** Override the kind's default collision behaviour. */
+  collide?: boolean;
+}
+
+/** Axis-aligned rect (tiles) where a bridge makes water walkable. */
+export interface StoryBridge {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface StoryRegionMap {
   regionId: StoryRegionId;
   episodeId: string;
@@ -49,6 +112,14 @@ export interface StoryRegionMap {
   spawn: { tileX: number; tileY: number; facing: StoryFacing };
   blockers: StoryBlock[];
   water: StoryBlock[];
+  /** Bridges that cut walkable corridors through water blocks. */
+  bridges: StoryBridge[];
+  /** Dirt/stone path rects drawn over the grass (tiles). */
+  paths: StoryBlock[];
+  /** World-density props (village detail, landmarks, decor). */
+  props: StoryProp[];
+  /** Named places for the minimap / HUD. */
+  landmarks: StoryLandmark[];
   interactables: StoryInteractableDefinition[];
   discoveryZones: StoryDiscoveryZone[];
   exits: StoryRegionExit[];
@@ -86,6 +157,69 @@ const GREENHAVEN: StoryRegionMap = {
     rect(17, 6, 2, 2, "building"),
   ],
   water: [rect(2, 24, 36, 4, "water")],
+  bridges: [{ x: 19, y: 23, w: 3, h: 5 }],
+  paths: [
+    rect(19, 8, 2, 6, "path"),
+    rect(20, 16, 2, 8, "path"),
+    rect(2, 11, 36, 1, "path"),
+    rect(8, 15, 24, 1, "path"),
+  ],
+  props: [
+    // Homes framing the village (existing building blockers stay the large houses).
+    { kind: "house-small", x: 3, y: 7, w: 3, h: 3, variant: 0 },
+    { kind: "house-small", x: 33, y: 6, w: 3, h: 3, variant: 1 },
+    { kind: "house-small", x: 12, y: 9, w: 3, h: 3, variant: 2 },
+    { kind: "house-small", x: 32, y: 19, w: 3, h: 3, variant: 1 },
+    // Market square dressing around the Alun-Alun (centre stays open).
+    { kind: "stall", x: 15, y: 13, w: 2, h: 2, variant: 0 },
+    { kind: "stall", x: 24, y: 13, w: 2, h: 2, variant: 1 },
+    { kind: "bench", x: 18, y: 12, w: 2, h: 1 },
+    { kind: "bench", x: 22, y: 17, w: 2, h: 1 },
+    { kind: "sign", x: 21, y: 13 },
+    { kind: "board", x: 19, y: 11, w: 2, h: 1 },
+    { kind: "lamp", x: 17, y: 16 },
+    { kind: "lamp", x: 23, y: 16 },
+    // Old well landmark (collectible stays on the free tile north of it).
+    { kind: "well", x: 34, y: 14, w: 2, h: 2 },
+    // Kitchen gardens west and east, with a fence + gate entrance.
+    { kind: "garden-bed", x: 4, y: 16, w: 3, h: 2, variant: 0 },
+    { kind: "garden-bed", x: 35, y: 17, w: 3, h: 2, variant: 1 },
+    { kind: "fence", x: 4, y: 14, w: 1, h: 1 },
+    { kind: "gate", x: 5, y: 14 },
+    { kind: "fence", x: 6, y: 14, w: 1, h: 1 },
+    { kind: "hedge", x: 35, y: 15, w: 3, h: 1 },
+    // Goods stacked by the big houses.
+    { kind: "crate", x: 11, y: 12 },
+    { kind: "barrel", x: 11, y: 13 },
+    { kind: "crate", x: 27, y: 11 },
+    { kind: "barrel", x: 28, y: 11 },
+    // Greenery: shade trees, shrubs and flower patches.
+    { kind: "tree-large", x: 2, y: 10 },
+    { kind: "tree-large", x: 37, y: 9 },
+    { kind: "tree-large", x: 24, y: 5 },
+    { kind: "tree-large", x: 10, y: 4 },
+    { kind: "tree-large", x: 36, y: 22 },
+    { kind: "tree-small", x: 5, y: 22 },
+    { kind: "tree-small", x: 15, y: 19 },
+    { kind: "bush", x: 12, y: 13 },
+    { kind: "bush", x: 29, y: 10 },
+    { kind: "bush", x: 7, y: 19 },
+    { kind: "flowers", x: 18, y: 18, w: 2, h: 1 },
+    { kind: "flowers", x: 22, y: 9, w: 2, h: 1 },
+    { kind: "flowers", x: 8, y: 13, w: 1, h: 1 },
+    { kind: "flowers", x: 28, y: 15, w: 1, h: 1 },
+    // Riverbank detail + bridge lanterns.
+    { kind: "rock-cluster", x: 36, y: 23, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 3, y: 23, w: 2, h: 1 },
+    { kind: "lamp", x: 18, y: 23 },
+    { kind: "lamp", x: 22, y: 23 },
+  ],
+  landmarks: [
+    { id: "greenhaven-market-square", label: "Alun-Alun Desa", x: 20, y: 12 },
+    { id: "greenhaven-riverbank", label: "Tepian Sungai", x: 20, y: 21 },
+    { id: "greenhaven-old-well", label: "Sumur Lama", x: 34, y: 12 },
+    { id: "greenhaven-village-hall", label: "Balai Desa", x: 20, y: 13 },
+  ],
   interactables: [
     { id: "aruna", kind: "npc", x: 20 * 32, y: 14 * 32, label: "Aruna", prompt: "Bicara dengan Aruna", characterId: "aruna", dialogueId: "dlg-aruna" },
     { id: "rangga", kind: "npc", x: 16 * 32, y: 11 * 32, label: "Pak Rangga", prompt: "Bicara dengan Pak Rangga", characterId: "rangga", dialogueId: "dlg-rangga" },
@@ -139,7 +273,58 @@ const WOODS: StoryRegionMap = {
     rect(26, 23, 7, 4, "tree"),
     rect(20, 17, 3, 3, "rock"),
   ],
-  water: [rect(20, 28, 20, 3, "water")],
+  water: [rect(20, 28, 20, 2, "water")],
+  bridges: [{ x: 29, y: 27, w: 3, h: 4 }],
+  paths: [
+    rect(15, 11, 2, 3, "path"),
+    rect(36, 17, 2, 7, "path"),
+    rect(29, 24, 3, 3, "path"),
+    rect(2, 17, 18, 1, "path"),
+  ],
+  props: [
+    // Ranger shelter near the trailhead.
+    { kind: "house-small", x: 3, y: 11, w: 3, h: 3, variant: 2 },
+    { kind: "sign", x: 4, y: 15 },
+    { kind: "bench", x: 9, y: 15, w: 2, h: 1 },
+    { kind: "crate", x: 6, y: 12 },
+    { kind: "barrel", x: 7, y: 12 },
+    // Broken fence line and hedge along the inner clearing.
+    { kind: "fence", x: 20, y: 16, w: 3, h: 1 },
+    { kind: "fence", x: 26, y: 26, w: 2, h: 1 },
+    { kind: "hedge", x: 12, y: 26, w: 3, h: 1 },
+    // Dense layered trees between the big canopy blockers.
+    { kind: "tree-large", x: 4, y: 8 },
+    { kind: "tree-large", x: 10, y: 20 },
+    { kind: "tree-large", x: 19, y: 6 },
+    { kind: "tree-large", x: 28, y: 12 },
+    { kind: "tree-large", x: 36, y: 16 },
+    { kind: "tree-large", x: 8, y: 26 },
+    { kind: "tree-large", x: 33, y: 24 },
+    { kind: "tree-small", x: 12, y: 16 },
+    { kind: "tree-small", x: 22, y: 22 },
+    { kind: "tree-small", x: 40, y: 14 },
+    { kind: "tree-small", x: 5, y: 12 },
+    { kind: "bush", x: 9, y: 15 },
+    { kind: "bush", x: 17, y: 19 },
+    { kind: "bush", x: 30, y: 20 },
+    { kind: "bush", x: 37, y: 25 },
+    { kind: "flowers", x: 7, y: 17, w: 2, h: 1 },
+    { kind: "flowers", x: 13, y: 14, w: 1, h: 1 },
+    { kind: "flowers", x: 25, y: 15, w: 2, h: 1 },
+    { kind: "flowers", x: 35, y: 20, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 18, y: 25, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 41, y: 22, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 3, y: 24, w: 2, h: 1 },
+    // Grove garden + bridge lanterns.
+    { kind: "garden-bed", x: 40, y: 26, w: 3, h: 2, variant: 0 },
+    { kind: "lamp", x: 28, y: 27 },
+    { kind: "lamp", x: 32, y: 27 },
+  ],
+  landmarks: [
+    { id: "woods-old-trail", label: "Jalur Lama", x: 10, y: 15 },
+    { id: "woods-hidden-grove", label: "Koridor Hewan Tersembunyi", x: 38, y: 24 },
+    { id: "woods-sick-tree", label: "Pohon Sakit", x: 15, y: 10 },
+  ],
   interactables: [
     { id: "nara", kind: "npc", x: 6 * 32, y: 15 * 32, label: "Nara", prompt: "Bicara dengan Nara", characterId: "nara", dialogueId: "dlg-nara" },
     { id: "woods-sick-tree", kind: "inspect", x: 15 * 32, y: 10 * 32, label: "Pohon Sakit", prompt: "Periksa pohon sakit", dialogueId: "dlg-woods-sick-tree" },
@@ -176,9 +361,58 @@ const RIVER: StoryRegionMap = {
   cols: 44,
   rows: 30,
   palette: { ground: 0xc8e2d0, groundAlt: 0xb4d8bf, path: 0xe0d4ac, water: 0x4f8fb0, wall: 0x6a6a72, accent: 0x4f8fb0 },
-  spawn: { tileX: 3, tileY: 15, facing: "right" },
+  spawn: { tileX: 3, tileY: 9, facing: "right" },
   blockers: [...border(44, 30), rect(6, 6, 4, 3, "rock"), rect(34, 20, 5, 4, "rock"), rect(16, 22, 4, 3, "building")],
   water: [rect(2, 12, 40, 6, "water")],
+  bridges: [
+    { x: 8, y: 11, w: 3, h: 8 },
+    { x: 30, y: 11, w: 3, h: 8 },
+  ],
+  paths: [
+    rect(1, 10, 42, 1, "path"),
+    rect(1, 19, 42, 2, "path"),
+  ],
+  props: [
+    // Boathouse on the south-east bank.
+    { kind: "house-small", x: 39, y: 20, w: 3, h: 3, variant: 0 },
+    { kind: "barrel", x: 38, y: 21 },
+    { kind: "crate", x: 38, y: 22 },
+    // Sampling benches, signs and gauge board at the two stations.
+    { kind: "bench", x: 12, y: 19, w: 2, h: 1 },
+    { kind: "sign", x: 9, y: 19 },
+    { kind: "board", x: 29, y: 9, w: 2, h: 1 },
+    { kind: "bench", x: 33, y: 19, w: 2, h: 1 },
+    // Bank fences and bridge lanterns.
+    { kind: "fence", x: 18, y: 18, w: 3, h: 1 },
+    { kind: "fence", x: 24, y: 18, w: 2, h: 1 },
+    { kind: "lamp", x: 7, y: 11 },
+    { kind: "lamp", x: 11, y: 11 },
+    { kind: "lamp", x: 11, y: 18 },
+    { kind: "lamp", x: 29, y: 18 },
+    // Bank greenery and rocks.
+    { kind: "tree-large", x: 3, y: 7 },
+    { kind: "tree-large", x: 12, y: 9 },
+    { kind: "tree-large", x: 38, y: 8 },
+    { kind: "tree-large", x: 41, y: 20 },
+    { kind: "tree-large", x: 24, y: 21 },
+    { kind: "tree-small", x: 9, y: 9 },
+    { kind: "tree-small", x: 15, y: 20 },
+    { kind: "tree-small", x: 27, y: 10 },
+    { kind: "tree-small", x: 39, y: 21 },
+    { kind: "bush", x: 4, y: 18 },
+    { kind: "bush", x: 14, y: 11 },
+    { kind: "bush", x: 24, y: 18 },
+    { kind: "bush", x: 34, y: 11 },
+    { kind: "flowers", x: 16, y: 19, w: 2, h: 1 },
+    { kind: "flowers", x: 20, y: 19, w: 2, h: 1 },
+    { kind: "flowers", x: 28, y: 19, w: 1, h: 1 },
+    { kind: "rock-cluster", x: 7, y: 19, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 33, y: 18, w: 2, h: 1 },
+  ],
+  landmarks: [
+    { id: "river-upstream", label: "Hulu Jernih", x: 10, y: 18 },
+    { id: "river-downstream", label: "Hilir Keruh", x: 36, y: 18 },
+  ],
   interactables: [
     { id: "sari", kind: "npc", x: 6 * 32, y: 10 * 32, label: "Dr. Sari", prompt: "Bicara dengan Dr. Sari", characterId: "sari", dialogueId: "dlg-sari" },
     { id: "river-sample-upstream", kind: "inspect", x: 10 * 32, y: 20 * 32, label: "Titik Hulu", prompt: "Ambil sampel hulu", dialogueId: "dlg-river-sample-up" },
@@ -226,6 +460,31 @@ const EMBERFIELD: StoryRegionMap = {
     rect(20, 15, 3, 3, "rock"),
   ],
   water: [],
+  bridges: [],
+  paths: [rect(2, 15, 38, 2, "path"), rect(20, 11, 2, 8, "path")],
+  props: [
+    { kind: "house-small", x: 3, y: 7, w: 3, h: 3, variant: 0 },
+    { kind: "house-small", x: 14, y: 7, w: 3, h: 3, variant: 1 },
+    { kind: "stall", x: 22, y: 12, w: 2, h: 2 },
+    { kind: "stall", x: 25, y: 12, w: 2, h: 2, variant: 1 },
+    { kind: "board", x: 20, y: 11, w: 2, h: 1 },
+    { kind: "bench", x: 18, y: 14, w: 2, h: 1 },
+    { kind: "bench", x: 25, y: 14, w: 2, h: 1 },
+    { kind: "lamp", x: 19, y: 15 },
+    { kind: "lamp", x: 28, y: 15 },
+    { kind: "crate", x: 12, y: 12 },
+    { kind: "barrel", x: 13, y: 12 },
+    { kind: "tree-large", x: 3, y: 18 },
+    { kind: "tree-large", x: 36, y: 18 },
+    { kind: "tree-small", x: 6, y: 12 },
+    { kind: "tree-small", x: 34, y: 12 },
+    { kind: "bush", x: 8, y: 15 },
+    { kind: "bush", x: 32, y: 15 },
+    { kind: "flowers", x: 17, y: 18, w: 2, h: 1 },
+    { kind: "flowers", x: 27, y: 18, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 5, y: 25, w: 2, h: 1 },
+  ],
+  landmarks: [{ id: "emberfield-market", label: "Pasar Emberfield", x: 20, y: 12 }],
   interactables: [
     { id: "suri", kind: "npc", x: 14 * 32, y: 13 * 32, label: "Bu Suri", prompt: "Bicara dengan Bu Suri", characterId: "suri", dialogueId: "dlg-suri" },
     { id: "emberfield-sorting-bin", kind: "inspect", x: 22 * 32, y: 14 * 32, label: "Tempat Pemilahan", prompt: "Periksa tempat pemilahan", dialogueId: "dlg-emberfield-sorting" },
@@ -261,6 +520,26 @@ const SUNPEAK: StoryRegionMap = {
   spawn: { tileX: 3, tileY: 15, facing: "right" },
   blockers: [...border(42, 30), rect(8, 6, 4, 3, "rock"), rect(20, 8, 5, 4, "rock"), rect(30, 18, 5, 4, "rock"), rect(14, 20, 4, 3, "rock")],
   water: [],
+  bridges: [],
+  paths: [rect(2, 15, 38, 2, "path"), rect(20, 11, 2, 8, "path")],
+  props: [
+    { kind: "house-small", x: 3, y: 8, w: 3, h: 3, variant: 1 },
+    { kind: "house-small", x: 34, y: 8, w: 3, h: 3, variant: 2 },
+    { kind: "solar-panel", x: 23, y: 10, w: 4, h: 2 },
+    { kind: "board", x: 20, y: 12, w: 2, h: 1 },
+    { kind: "bench", x: 17, y: 14, w: 2, h: 1 },
+    { kind: "lamp", x: 19, y: 15 },
+    { kind: "lamp", x: 28, y: 15 },
+    { kind: "tree-large", x: 4, y: 19 },
+    { kind: "tree-large", x: 37, y: 20 },
+    { kind: "tree-small", x: 10, y: 12 },
+    { kind: "tree-small", x: 31, y: 13 },
+    { kind: "bush", x: 13, y: 18 },
+    { kind: "bush", x: 30, y: 18 },
+    { kind: "rock-cluster", x: 7, y: 24, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 34, y: 24, w: 2, h: 1 },
+  ],
+  landmarks: [{ id: "sunpeak-ridge", label: "Punggungan Berangin", x: 22, y: 16 }],
   interactables: [
     { id: "bayu", kind: "npc", x: 6 * 32, y: 14 * 32, label: "Bayu", prompt: "Bicara dengan Bayu", characterId: "bayu", dialogueId: "dlg-bayu" },
     { id: "sunpeak-panel-site", kind: "inspect", x: 22 * 32, y: 12 * 32, label: "Lokasi Panel Surya", prompt: "Periksa lokasi panel", dialogueId: "dlg-sunpeak-panel-site" },
@@ -302,7 +581,31 @@ const SANCTUARY: StoryRegionMap = {
     rect(26, 21, 5, 4, "tree"),
     rect(18, 13, 4, 4, "rock"),
   ],
-  water: [rect(15, 25, 12, 3, "water")],
+  water: [rect(15, 25, 12, 2, "water")],
+  bridges: [{ x: 20, y: 24, w: 2, h: 4 }],
+  paths: [rect(2, 15, 30, 2, "path"), rect(20, 13, 2, 3, "path"), rect(20, 24, 2, 1, "path")],
+  props: [
+    { kind: "house-small", x: 3, y: 8, w: 3, h: 3, variant: 2 },
+    { kind: "house-small", x: 34, y: 9, w: 3, h: 3, variant: 0 },
+    { kind: "house-small", x: 33, y: 24, w: 3, h: 3, variant: 1 },
+    { kind: "well", x: 6, y: 19, w: 2, h: 2 },
+    { kind: "board", x: 18, y: 13, w: 2, h: 1 },
+    { kind: "bench", x: 17, y: 17, w: 2, h: 1 },
+    { kind: "bench", x: 24, y: 17, w: 2, h: 1 },
+    { kind: "lamp", x: 19, y: 24 },
+    { kind: "lamp", x: 23, y: 24 },
+    { kind: "tree-large", x: 4, y: 11 },
+    { kind: "tree-large", x: 30, y: 7 },
+    { kind: "tree-large", x: 34, y: 19 },
+    { kind: "tree-small", x: 12, y: 10 },
+    { kind: "tree-small", x: 24, y: 20 },
+    { kind: "bush", x: 10, y: 18 },
+    { kind: "bush", x: 30, y: 18 },
+    { kind: "flowers", x: 14, y: 17, w: 2, h: 1 },
+    { kind: "flowers", x: 27, y: 17, w: 2, h: 1 },
+    { kind: "rock-cluster", x: 29, y: 24, w: 2, h: 1 },
+  ],
+  landmarks: [{ id: "sanctuary-heart", label: "Jantung Lembah", x: 20, y: 14 }],
   interactables: [
     { id: "penjaga", kind: "npc", x: 6 * 32, y: 14 * 32, label: "Penjaga Hutan", prompt: "Bicara dengan Penjaga", characterId: "penjaga", dialogueId: "dlg-penjaga" },
     { id: "sanctuary-heart", kind: "inspect", x: 20 * 32, y: 14 * 32, label: "Jantung Lembah", prompt: "Capai jantung lembah" },

@@ -19,16 +19,27 @@ import {
   ensureAmbientTexture,
   ensureLeafTexture,
   ensureStoryTextures,
+  storyTextureSignature,
   type StoryTextureKeys,
 } from "./storyTextures";
+import {
+  ensureStoryPropTextures,
+  propScalesWithSpan,
+  storyPropTextureSize,
+} from "./storyPropTextures";
+import { storyBridgePixels, storyCollisionPixels } from "@/data/story-mode/storyMapCollision";
 import { createActor, lookForCharacter, type StoryActor } from "./storyCharacterRenderer";
 
 const SPEED = 190;
 /** Foot collision box half-extents (world pixels). */
 const FOOT_HALF_WIDTH = 10;
 const FOOT_HALF_HEIGHT = 7;
+/** NPC wander footprint (slightly smaller than the player's). */
+const NPC_FOOT = { halfWidth: 9, halfHeight: 7 };
 const INTERACT_RADIUS = 58;
 const MAX_FRAME_STEP_MS = 50;
+/** NPCs never roam further than this from their authored post. */
+const NPC_WANDER_RADIUS = 40;
 
 type Facing = StoryFacingPayload;
 type Interactable = StoryRegionMap["interactables"][number];
@@ -85,6 +96,24 @@ export class StoryWorldScene extends Phaser.Scene {
   private reducedMotion = false;
   private spawnOverride: { x: number; y: number; facing: Facing } | null = null;
   private restarting = false;
+  private propKeys: Record<string, string> = {};
+  private navMarker: Phaser.GameObjects.Container | null = null;
+  private navTargetId: string | null = null;
+  private navRoute: Phaser.GameObjects.Graphics | null = null;
+  private debugLayer: Phaser.GameObjects.Graphics | null = null;
+  private debugVisible = false;
+  private lastTileX = Number.NaN;
+  private lastTileY = Number.NaN;
+  private lastFacing: Facing | null = null;
+  private npcAmbients: Array<{
+    actor: StoryActor;
+    item: Interactable;
+    homeX: number;
+    homeY: number;
+    targetX: number;
+    targetY: number;
+    waitUntil: number;
+  }> = [];
 
   constructor() {
     super({ key: SCENE_KEYS.STORY_WORLD });
@@ -101,6 +130,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.seenExits.clear();
     this.blockers = [];
     this.npcActors = [];
+    this.npcAmbients = [];
     this.waterTiles = [];
     this.paused = false;
     this.dialogueOpen = false;
@@ -108,6 +138,11 @@ export class StoryWorldScene extends Phaser.Scene {
     this.restarting = false;
     this.targetId = null;
     this.target = null;
+    this.navMarker = null;
+    this.navTargetId = null;
+    this.lastTileX = Number.NaN;
+    this.lastTileY = Number.NaN;
+    this.lastFacing = null;
     this.reducedMotion =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -117,8 +152,13 @@ export class StoryWorldScene extends Phaser.Scene {
     this.map = getStoryRegionMap(active.regionId) ?? (getStoryRegionMap("greenhaven-village") as StoryRegionMap);
 
     const keys = ensureStoryTextures(this, this.map.palette);
+    this.propKeys = ensureStoryPropTextures(this, this.map.palette, storyTextureSignature(this.map.palette));
+    // One authoritative collider set for movement, NPCs, debug overlay and A*.
+    this.blockers = storyCollisionPixels(this.map);
     this.drawGround(keys);
+    this.drawPaths(keys);
     this.drawWater(keys);
+    this.drawProps();
     this.drawBlockers(keys);
     this.renderInteractables();
     this.renderExits();
@@ -128,6 +168,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.createInput();
     this.bindBridge();
     this.setupCamera();
+    this.bindNavigation();
 
     gameBridge.emit(GAME_EVENTS.STORY_SCENE_READY, {
       regionId: this.map.regionId,
@@ -145,13 +186,113 @@ export class StoryWorldScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     this.animate(delta);
-    if (this.paused || this.restarting || this.dialogueOpen) return;
+    const frozen = this.paused || this.restarting || this.dialogueOpen;
+    // Actors keep breathing while the world is paused/dialogue is open, but no
+    // one moves and no gameplay trigger fires.
+    for (const actor of this.npcActors) actor.update(time, delta, this.reducedMotion);
+    this.playerActor.update(time, delta, this.reducedMotion);
+    if (frozen) return;
     this.move(delta);
     this.updateTarget();
     this.updateZones();
     this.updateExits();
-    for (const actor of this.npcActors) actor.update(time, delta);
-    this.playerActor.update(time, delta);
+    this.updateNpcs(time, delta);
+    this.reportPlayerMoved();
+  }
+
+  /** Emits position only when the player changes tile or facing (throttled). */
+  private reportPlayerMoved(): void {
+    const tileX = Math.floor(this.player.x / this.map.tileSize);
+    const tileY = Math.floor(this.player.y / this.map.tileSize);
+    if (tileX === this.lastTileX && tileY === this.lastTileY && this.facing === this.lastFacing) return;
+    this.lastTileX = tileX;
+    this.lastTileY = tileY;
+    this.lastFacing = this.facing;
+    gameBridge.emit(GAME_EVENTS.STORY_PLAYER_MOVED, {
+      x: this.player.x,
+      y: this.player.y,
+      facing: this.facing,
+      tileX,
+      tileY,
+    });
+  }
+
+  /**
+   * Ambient NPC life: idle look-around plus short strolls near a home point.
+   * Wander is bounded by `NPC_WANDER_RADIUS`, reuses the player's walkability
+   * rules, avoids the player and other NPCs, and stops during dialogue/pause
+   * (the caller freezes the update loop). Interaction always resolves against
+   * the actor's live position, never the authored map coordinate.
+   */
+  private updateNpcs(time: number, delta: number): void {
+    const s = this.map.tileSize;
+    const mapW = this.map.cols * s;
+    const mapH = this.map.rows * s;
+    const cardinals: Facing[] = ["down", "left", "up", "right"];
+    for (const npc of this.npcAmbients) {
+      const { actor } = npc;
+      if (actor.moving) {
+        const dx = npc.targetX - actor.container.x;
+        const dy = npc.targetY - actor.container.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 2) {
+          actor.setMoving(false);
+          npc.waitUntil = time + Phaser.Math.Between(1800, 4600);
+          continue;
+        }
+        const step = (Math.min(delta, MAX_FRAME_STEP_MS) / 1000) * 42;
+        const nx = actor.container.x + (dx / dist) * step;
+        const ny = actor.container.y + (dy / dist) * step;
+        actor.setFacing(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+        if (
+          Math.hypot(nx - npc.homeX, ny - npc.homeY) <= NPC_WANDER_RADIUS &&
+          this.isFreeForNpc(nx, ny, mapW, mapH) &&
+          !this.nearPlayer(nx, ny, 34)
+        ) {
+          actor.setPosition(nx, ny);
+        } else {
+          actor.setMoving(false);
+          npc.waitUntil = time + Phaser.Math.Between(1400, 3200);
+        }
+        continue;
+      }
+      if (time < npc.waitUntil) continue;
+      // Reduced motion keeps only look-around; never strolls.
+      if (this.reducedMotion || Math.random() < 0.55) {
+        actor.setFacing(cardinals[Phaser.Math.Between(0, 3)]);
+        npc.waitUntil = time + Phaser.Math.Between(1800, 3800);
+        continue;
+      }
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 12 + Math.random() * (NPC_WANDER_RADIUS - 14);
+      const tx = npc.homeX + Math.cos(angle) * radius;
+      const ty = npc.homeY + Math.sin(angle) * radius;
+      if (this.isFreeForNpc(tx, ty, mapW, mapH) && !this.nearPlayer(tx, ty, 40)) {
+        npc.targetX = tx;
+        npc.targetY = ty;
+        actor.setMoving(true);
+      } else {
+        actor.setFacing(cardinals[Phaser.Math.Between(0, 3)]);
+        npc.waitUntil = time + Phaser.Math.Between(1500, 3200);
+      }
+    }
+  }
+
+  private isFreeForNpc(x: number, y: number, mapW: number, mapH: number): boolean {
+    return canStandAt(x, y, NPC_FOOT, mapW, mapH, this.blockers);
+  }
+
+  private nearPlayer(x: number, y: number, radius: number): boolean {
+    return Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) < radius;
+  }
+
+  /** Live world position of an interactable (NPC actors move; props do not). */
+  private livePosition(item: Interactable): { x: number; y: number } {
+    if (item.kind === "npc") {
+      const npc = this.npcAmbients.find((entry) => entry.item.id === item.id);
+      if (npc) return { x: npc.actor.container.x, y: npc.actor.container.y };
+    }
+    return { x: item.x, y: item.y };
   }
 
   // --- world rendering ------------------------------------------------------
@@ -201,6 +342,113 @@ export class StoryWorldScene extends Phaser.Scene {
         .setDepth(-989);
       this.waterTiles.push(tile);
     }
+    // Riverbank: a warm sand lip so water reads as part of the terrain.
+    for (const block of this.map.water) {
+      this.add
+        .rectangle(block.x * s - 4, block.y * s - 6, block.w * s + 8, block.h * s + 12, 0xe8dcb4, 0.45)
+        .setOrigin(0, 0)
+        .setDepth(-991);
+    }
+    for (const bridge of this.map.bridges ?? []) {
+      this.drawBridge(bridge.x * s, bridge.y * s, bridge.w * s, bridge.h * s);
+    }
+  }
+
+  /** Wooden footbridge drawn on top of the water (walkable corridor). */
+  private drawBridge(x: number, y: number, w: number, h: number): void {
+    const g = this.add.graphics().setDepth(-988);
+    const vertical = h >= w;
+    g.fillStyle(0x8a5c33, 0.95);
+    g.fillRoundedRect(x - 3, y - 3, w + 6, h + 6, 6);
+    g.fillStyle(0xb07f47, 1);
+    g.fillRoundedRect(x, y, w, h, 5);
+    g.lineStyle(1.5, 0x7d5228, 0.65);
+    const plankStep = 10;
+    if (vertical) {
+      for (let py = y + 4; py < y + h; py += plankStep) {
+        g.beginPath();
+        g.moveTo(x + 1, py);
+        g.lineTo(x + w - 1, py);
+        g.strokePath();
+      }
+      g.fillStyle(0x6f4a25, 1);
+      g.fillRect(x - 2, y, 3, h);
+      g.fillRect(x + w - 1, y, 3, h);
+    } else {
+      for (let px = x + 4; px < x + w; px += plankStep) {
+        g.beginPath();
+        g.moveTo(px, y + 1);
+        g.lineTo(px, y + h - 1);
+        g.strokePath();
+      }
+      g.fillStyle(0x6f4a25, 1);
+      g.fillRect(x, y - 2, w, 3);
+      g.fillRect(x, y + h - 1, w, 3);
+    }
+  }
+
+  /** Dirt paths drawn over the grass so routes read as real village roads. */
+  private drawPaths(keys: StoryTextureKeys): void {
+    const s = this.map.tileSize;
+    for (const path of this.map.paths ?? []) {
+      this.add
+        .tileSprite(path.x * s, path.y * s, path.w * s, path.h * s, keys.path[1])
+        .setOrigin(0, 0)
+        .setAlpha(0.96)
+        .setDepth(-993);
+      // Soft worn edges so paths do not end in a hard line.
+      const g = this.add.graphics().setDepth(-992);
+      g.fillStyle(0xffffff, 0.06);
+      g.fillRect(path.x * s, path.y * s, path.w * s, 3);
+      g.fillStyle(0x2a3b25, 0.06);
+      g.fillRect(path.x * s, path.y * s + path.h * s - 3, path.w * s, 3);
+    }
+  }
+
+  /**
+   * Renders decorative and structural props.
+   *
+   * Depth uses the prop's foot row so a player walking behind a tree or a house
+   * is occluded correctly, while the prop's collision base stays small (see
+   * `propCollisionBoxes`). Overhanging canopies therefore never inflate the
+   * collision footprint.
+   */
+  private drawProps(): void {
+    const s = this.map.tileSize;
+    const swaying: Phaser.GameObjects.Image[] = [];
+    for (const prop of this.map.props ?? []) {
+      const key = this.propKeys[prop.kind];
+      if (!key) continue;
+      const variant = prop.variant ?? 0;
+      const variantKey = this.textures.exists(`${key}-${variant % 3}`) ? `${key}-${variant % 3}` : key;
+      const base = storyPropTextureSize(prop.kind);
+      const footX = prop.x * s + (prop.w ?? 1) * (s / 2);
+      const footY = (prop.y + 1) * s;
+      const image = this.add.image(footX, footY, variantKey).setOrigin(0.5, 1).setDepth(depthFor(footY));
+
+      // Wide props scale their art to the declared tile span, not their collision.
+      if (propScalesWithSpan(prop.kind) && prop.w && prop.w > 1) {
+        const targetWidth = prop.w * s;
+        image.setScale(Math.max(0.6, targetWidth / base.width), 1);
+      }
+      if (prop.scale) image.setScale(image.scaleX * prop.scale, image.scaleY * prop.scale);
+
+      if (prop.kind === "tree-large" || prop.kind === "tree-small" || prop.kind === "bush") {
+        swaying.push(image);
+      }
+    }
+
+    if (this.reducedMotion) return;
+    swaying.forEach((image, index) => {
+      this.tweens.add({
+        targets: image,
+        angle: { from: -1.1, to: 1.1 },
+        duration: 2400 + (index % 5) * 220,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
   }
 
   private drawBlockers(keys: StoryTextureKeys): void {
@@ -212,8 +460,8 @@ export class StoryWorldScene extends Phaser.Scene {
       const w = block.w * s;
       const h = block.h * s;
 
-      // Collision geometry is always the block's base rectangle.
-      this.blockers.push({ x, y, w, h });
+      // Collision geometry is authoritative in `storyCollisionPixels` (built
+      // before this pass); visuals here never modify it.
 
       if (block.kind === "tree") {
         const variant = (block.x + block.y) % keys.tree.length;
@@ -233,6 +481,8 @@ export class StoryWorldScene extends Phaser.Scene {
           .image(x + w / 2, y + h, keys.rock)
           .setOrigin(0.5, 1)
           .setDepth(depthFor(y + h));
+      } else if (block.kind === "path") {
+        // Paths never collide; they are pure ground decoration.
       } else {
         // wall (map border): reads as a leafy hedge.
         const hedge = this.add.graphics().setDepth(-996);
@@ -262,6 +512,15 @@ export class StoryWorldScene extends Phaser.Scene {
         const accent = item.characterId ? getStoryCharacter(item.characterId)?.accent ?? playerAccent : playerAccent;
         const actor = createActor(this, item.x, item.y, lookForCharacter(item.id, accent), "down");
         this.npcActors.push(actor);
+        this.npcAmbients.push({
+          actor,
+          item,
+          homeX: item.x,
+          homeY: item.y,
+          targetX: item.x,
+          targetY: item.y,
+          waitUntil: 0,
+        });
         this.bindInteractHit(actor.container, item, true);
       } else {
         const marker = this.add.graphics();
@@ -441,8 +700,11 @@ export class StoryWorldScene extends Phaser.Scene {
       gameBridge.emit(this.paused ? GAME_EVENTS.STORY_RESUME_GAME : GAME_EVENTS.STORY_PAUSE_GAME, {});
     };
     keyboard.on("keydown-ESC", onEscape);
+    const onDebug = (): void => this.toggleDebug();
+    keyboard.on("keydown-F2", onDebug);
     this.cleanup.push(
       () => keyboard.off("keydown-ESC", onEscape),
+      () => keyboard.off("keydown-F2", onDebug),
       attachKeyboardFocusGuard(keyboard),
     );
   }
@@ -513,18 +775,21 @@ export class StoryWorldScene extends Phaser.Scene {
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const item of this.map.interactables) {
       if (!evaluateStoryConditions(storyState, item.conditions)) continue;
-      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, item.x, item.y);
+      const pos = this.livePosition(item);
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, pos.x, pos.y);
       if (distance <= INTERACT_RADIUS && distance < bestDistance) {
         best = item;
         bestDistance = distance;
       }
     }
-    if (best?.id === this.targetId) return;
+    const bestPos = best ? this.livePosition(best) : null;
+    const bestKey = best && bestPos ? `${best.id}:${Math.round(bestPos.x)}:${Math.round(bestPos.y)}` : null;
+    if (bestKey !== null && bestKey === this.targetId) return;
 
     this.target = best;
-    this.targetId = best?.id ?? null;
-    if (best && this.prompt) {
-      this.prompt.setText(`E — ${best.prompt}`).setPosition(best.x, best.y - 65).setVisible(true);
+    this.targetId = bestKey;
+    if (best && bestPos && this.prompt) {
+      this.prompt.setText(`E — ${best.prompt}`).setPosition(bestPos.x, bestPos.y - 65).setVisible(true);
     } else {
       this.prompt?.setVisible(false);
     }
@@ -538,8 +803,22 @@ export class StoryWorldScene extends Phaser.Scene {
 
   private interact(item: Interactable | null): void {
     if (!item || this.interacting || this.paused || this.restarting || this.dialogueOpen) return;
-    const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, item.x, item.y);
+    const pos = this.livePosition(item);
+    const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, pos.x, pos.y);
     if (distance > INTERACT_RADIUS + 5) return;
+
+    // Face the target and give immediate visual feedback.
+    const dx = pos.x - this.player.x;
+    const dy = pos.y - this.player.y;
+    const face: Facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+    this.facing = face;
+    this.playerActor.setFacing(face);
+    this.playerActor.react();
+    if (item.kind === "npc") {
+      this.npcAmbients.find((entry) => entry.item.id === item.id)?.actor.setFacing(
+        face === "left" ? "right" : face === "right" ? "left" : face === "up" ? "down" : "up",
+      );
+    }
 
     this.interacting = true;
     const payload: StoryInteractionPayload = {
@@ -587,6 +866,167 @@ export class StoryWorldScene extends Phaser.Scene {
         toEpisodeId: exit.toEpisodeId,
       });
     }
+  }
+
+  // --- navigation marker ----------------------------------------------------
+
+  private bindNavigation(): void {
+    this.cleanup.push(
+      gameBridge.on(GAME_EVENTS.STORY_SET_NAV_TARGET, (payload) => {
+        if (!payload) {
+          this.clearNavMarker();
+          return;
+        }
+        this.showNavMarker(payload);
+      }),
+    );
+    this.reportPlayerMoved();
+  }
+
+  /**
+   * Story-specific route renderer: warm cream path with arrow ticks and a
+   * pulsing destination pin. Arrival swaps the path for a soft ring.
+   */
+  private showNavMarker(payload: {
+    targetId: string;
+    label: string;
+    x: number;
+    y: number;
+    state?: "path" | "arrived" | "unreachable" | "missing-target";
+    route?: Array<{ x: number; y: number }>;
+  }): void {
+    const state = payload.state ?? "path";
+    const sameTarget = this.navTargetId === payload.targetId && this.navMarker;
+    if (sameTarget && state === "path") {
+      this.navMarker!.setPosition(payload.x, payload.y);
+      this.drawRoute(payload.route);
+      return;
+    }
+    this.clearNavMarker();
+
+    const pin = this.add.graphics();
+    const pinColor = state === "unreachable" ? 0xd96a4a : 0xe5bc50;
+    pin.fillStyle(pinColor, 1).fillTriangle(-12, 0, 12, 0, 0, 20);
+    pin.fillStyle(pinColor, 1).fillRoundedRect(-12, -30, 24, 32, 7);
+    pin.fillStyle(0xfffdf0, 1).fillRoundedRect(-7, -25, 14, 22, 4);
+    pin.fillStyle(0x246747, 1).fillTriangle(-5, -14, 5, -14, 0, -6);
+    const label = this.add
+      .text(0, -42, payload.label, {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "12px",
+        fontStyle: "bold",
+        color: "#20302b",
+        backgroundColor: "#fff7d6",
+        padding: { x: 6, y: 3 },
+      })
+      .setOrigin(0.5, 1);
+    this.navMarker = this.add
+      .container(payload.x, payload.y, [pin, label])
+      .setDepth(1850);
+    this.navTargetId = payload.targetId;
+
+    if (state === "arrived") {
+      const ring = this.add
+        .circle(payload.x, payload.y, 26, 0xe5bc50, 0)
+        .setStrokeStyle(3, 0xe5bc50, 0.9)
+        .setDepth(1840);
+      if (!this.reducedMotion) {
+        this.tweens.add({
+          targets: ring,
+          scale: { from: 0.7, to: 1.5 },
+          alpha: { from: 0.9, to: 0 },
+          duration: 1300,
+          repeat: -1,
+          onComplete: () => ring.destroy(),
+        });
+      }
+      return;
+    }
+
+    this.drawRoute(payload.route);
+    if (this.reducedMotion) return;
+    this.tweens.add({ targets: this.navMarker, y: payload.y - 6, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+  }
+
+  /** Soft gold route line + arrow ticks between world-pixel waypoints. */
+  private drawRoute(route?: Array<{ x: number; y: number }>): void {
+    if (!route || route.length < 2) return;
+    if (!this.navRoute) {
+      this.navRoute = this.add.graphics().setDepth(1820);
+    }
+    const g = this.navRoute;
+    g.clear();
+    g.lineStyle(9, 0xfff3c4, 0.22);
+    g.beginPath();
+    g.moveTo(route[0].x, route[0].y);
+    for (let i = 1; i < route.length; i += 1) g.lineTo(route[i].x, route[i].y);
+    g.strokePath();
+    g.lineStyle(3, 0xe5bc50, 0.85);
+    g.beginPath();
+    g.moveTo(route[0].x, route[0].y);
+    for (let i = 1; i < route.length; i += 1) g.lineTo(route[i].x, route[i].y);
+    g.strokePath();
+    // Direction ticks along each segment.
+    for (let i = 1; i < route.length; i += 1) {
+      const a = route[i - 1];
+      const b = route[i];
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const ticks = Math.max(1, Math.floor(dist / 44));
+      for (let t = 1; t <= ticks; t += 1) {
+        const px = a.x + ((b.x - a.x) * t) / (ticks + 1);
+        const py = a.y + ((b.y - a.y) * t) / (ticks + 1);
+        const nx = Math.cos(angle);
+        const ny = Math.sin(angle);
+        g.fillStyle(0xb98a24, 0.9);
+        g.fillTriangle(
+          px + nx * 5,
+          py + ny * 5,
+          px - nx * 3 + ny * 4,
+          py - ny * 3 - nx * 4,
+          px - nx * 3 - ny * 4,
+          py - ny * 3 + nx * 4,
+        );
+      }
+    }
+  }
+
+  private clearNavMarker(): void {
+    if (this.navMarker) {
+      this.tweens.killTweensOf(this.navMarker);
+      this.navMarker.destroy();
+    }
+    if (this.navRoute) {
+      this.navRoute.destroy();
+      this.navRoute = null;
+    }
+    this.navMarker = null;
+    this.navTargetId = null;
+  }
+
+  /** Collision debug overlay: colliders, foot box, walkability, bridges. */
+  private toggleDebug(): void {
+    this.debugVisible = !this.debugVisible;
+    if (!this.debugLayer) {
+      this.debugLayer = this.add.graphics().setDepth(1950);
+      this.cleanup.push(() => {
+        this.debugLayer?.destroy();
+        this.debugLayer = null;
+      });
+    }
+    const g = this.debugLayer;
+    g.clear();
+    if (!this.debugVisible) return;
+    g.lineStyle(1, 0xff3355, 0.9);
+    for (const box of this.blockers) g.strokeRect(box.x, box.y, box.w, box.h);
+    g.lineStyle(1, 0x00d0ff, 0.9);
+    for (const bridge of storyBridgePixels(this.map)) g.strokeRect(bridge.x, bridge.y, bridge.w, bridge.h);
+    const s = this.map.tileSize;
+    g.lineStyle(1, 0x3355ff, 0.5);
+    g.strokeRect(this.player.x - FOOT_HALF_WIDTH, this.player.y - FOOT_HALF_HEIGHT, FOOT_HALF_WIDTH * 2, FOOT_HALF_HEIGHT * 2);
+    g.lineStyle(1, 0xffffff, 0.12);
+    for (let y = 0; y <= this.map.rows; y += 1) g.lineBetween(0, y * s, this.map.cols * s, y * s);
+    for (let x = 0; x <= this.map.cols; x += 1) g.lineBetween(x * s, 0, x * s, this.map.rows * s);
   }
 
   // --- pause overlay --------------------------------------------------------
@@ -665,7 +1105,18 @@ export class StoryWorldScene extends Phaser.Scene {
   private cleanupRun(): void {
     for (const fn of this.cleanup) fn();
     this.cleanup = [];
+    if (this.navMarker) {
+      this.tweens.killTweensOf(this.navMarker);
+      this.navMarker = null;
+    }
+    if (this.navRoute) {
+      this.navRoute = null;
+    }
+    this.debugLayer = null;
+    this.debugVisible = false;
+    this.navTargetId = null;
     this.npcActors = [];
+    this.npcAmbients = [];
     this.waterTiles = [];
     this.pauseLayer = null;
     this.pauseBackground = null;

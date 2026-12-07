@@ -45,16 +45,17 @@ export function lookForCharacter(id: string, accentHex: string): StoryCharacterL
   const hairTones = [0x2b2118, 0x3d2b1f, 0x5a3a22, 0x1c1c1c, 0x6b4a2f, 0x8a8378];
   const hairStyles: StoryCharacterLook["hairStyle"][] = ["short", "long", "bun", "cap", "hat", "short", "bun"];
 
-  const skin = skinTones[hash % skinTones.length];
-  const hair = hairTones[(hash >> 3) % hairTones.length];
   const accent = hexToNumber(accentHex, 0x3f7a52);
-  const shirt = accent;
-  const pants = shade(accent, -0.5);
+  // Campaign authority: player keeps light skin, blue shirt, dark trousers.
+  const authoredPlayer = id === "player";
+  const skin = authoredPlayer ? 0xf4d3b0 : skinTones[hash % skinTones.length];
+  const shirt = authoredPlayer ? 0x2a78b8 : accent;
+  const pants = authoredPlayer ? 0x263746 : shade(accent, -0.5);
 
   return {
     skin,
     skinShade: shade(skin, -0.22),
-    hair,
+    hair: hairTones[(hash >> 3) % hairTones.length],
     shirt,
     shirtShade: shade(shirt, -0.24),
     pants,

@@ -32,10 +32,16 @@ export interface StoryActor {
   facing: StoryFacing;
   moving: boolean;
   walkPhase: number;
+  /** True while the actor plays one-shot interaction feedback. */
+  reacting: boolean;
   setFacing(facing: StoryFacing): void;
   setMoving(moving: boolean): void;
-  /** Advances idle/walk animation. Returns true when a redraw happened. */
-  update(time: number, delta: number): void;
+  /** Short authored reaction (hop + arm raise) used for talk/collect feedback. */
+  react(): void;
+  /** Freezes the animation (dialogue / pause) without moving the actor. */
+  setFrozen(frozen: boolean): void;
+  /** Advances idle/walk animation. `reducedMotion` disables continuous motion. */
+  update(time: number, delta: number, reducedMotion?: boolean): void;
   setPosition(x: number, y: number): void;
   destroy(): void;
 }
@@ -49,6 +55,7 @@ function drawActor(
   facing: StoryFacing,
   bob: number,
   swing: number,
+  armLift = 0,
 ): void {
   g.clear();
 
@@ -82,12 +89,12 @@ function drawActor(
   g.fillRoundedRect(-BODY_W / 2 - 1, torsoY + 2, BODY_W + 2, 20, 6);
   g.fillStyle(look.shirt, 1);
   g.fillRoundedRect(-BODY_W / 2, torsoY, BODY_W, 19, 6);
-  // Clothing accent stripe.
-  g.fillStyle(look.accent, 0.9);
-  g.fillRect(-BODY_W / 2 + 1, torsoY + 10, BODY_W - 2, 3);
+  // Clothing accent stripe (kept subtle so the shirt colour stays readable).
+  g.fillStyle(look.accent, 0.55);
+  g.fillRect(-BODY_W / 2 + 1, torsoY + 12, BODY_W - 2, 2);
 
   // Arms.
-  const armY = torsoY + 3 + bob * 0.2;
+  const armY = torsoY + 3 + bob * 0.2 - armLift;
   g.fillStyle(look.skin, 1);
   if (side) {
     g.fillRoundedRect(3, armY - swing, 6, 14, 3);
@@ -174,6 +181,17 @@ export function createActor(
   const container = scene.add.container(x, y, [shadow, graphics]);
   container.setDepth(y);
 
+  let frozen = false;
+  let lastDrawKey = "";
+
+  const redraw = (bob: number, swing: number, lift = 0, force = false): void => {
+    // Skip identical frames: the idle/walk pose is quantised to ~0.1px.
+    const key = `${facing}|${bob.toFixed(1)}|${swing.toFixed(1)}|${lift.toFixed(1)}`;
+    if (!force && key === lastDrawKey) return;
+    lastDrawKey = key;
+    drawActor(graphics, look, facing, bob, swing, lift);
+  };
+
   const actor: StoryActor = {
     container,
     graphics,
@@ -181,31 +199,50 @@ export function createActor(
     facing,
     moving: false,
     walkPhase: 0,
+    reacting: false,
     setFacing(next) {
       if (next === actor.facing) return;
       actor.facing = next;
       // Mirror the drawn side-profile for the opposite horizontal direction.
       container.setScale(next === "left" ? -1 : 1, 1);
-      drawActor(graphics, look, next, 0, 0);
+      redraw(0, 0, 0, true);
     },
     setMoving(next) {
+      if (next === actor.moving) return;
       actor.moving = next;
       if (!next) {
         actor.walkPhase = 0;
-        drawActor(graphics, look, actor.facing, 0, 0);
+        redraw(0, 0, 0, true);
       }
     },
-    update(time, delta) {
+    react() {
+      actor.reacting = true;
+      scene.time.delayedCall(420, () => {
+        actor.reacting = false;
+      });
+    },
+    setFrozen(next) {
+      frozen = next;
+      if (next) redraw(0, 0, 0, true);
+    },
+    update(time, delta, reducedMotion = false) {
+      if (frozen) return;
+      if (actor.reacting) {
+        const hop = Math.abs(Math.sin(time / 90)) * 3;
+        redraw(-hop, 0, 7);
+        return;
+      }
       if (actor.moving) {
         actor.walkPhase += (delta / 1000) * 10;
         const swing = Math.sin(actor.walkPhase) * 3;
         const bob = Math.abs(Math.cos(actor.walkPhase)) * -1.6;
-        drawActor(graphics, look, actor.facing, bob, swing);
+        redraw(bob, swing);
         return;
       }
-      // Idle breathing.
-      const bob = Math.sin(time / 480) * 1.1;
-      drawActor(graphics, look, actor.facing, bob, 0);
+      // Idle breathing (reduced motion keeps a subtle, slower breath).
+      const amplitude = reducedMotion ? 0.45 : 1.1;
+      const speed = reducedMotion ? 900 : 480;
+      redraw(Math.sin(time / speed) * amplitude, 0);
     },
     setPosition(px, py) {
       container.setPosition(px, py);

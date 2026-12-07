@@ -371,8 +371,12 @@ const cache = new Map<string, StoryTextureKeys>();
  * should use for this region. Keys are namespaced by a palette signature so two
  * regions with different colours never share stale art.
  */
+export function storyTextureSignature(palette: StoryWorldPalette): string {
+  return `${palette.ground.toString(16)}-${palette.groundAlt.toString(16)}-${palette.path.toString(16)}-${palette.water.toString(16)}-${palette.wall.toString(16)}-${palette.accent.toString(16)}`;
+}
+
 export function ensureStoryTextures(scene: Phaser.Scene, palette: StoryWorldPalette): StoryTextureKeys {
-  const signature = `${palette.ground.toString(16)}-${palette.groundAlt.toString(16)}-${palette.path.toString(16)}-${palette.water.toString(16)}-${palette.wall.toString(16)}-${palette.accent.toString(16)}`;
+  const signature = storyTextureSignature(palette);
   const cached = cache.get(signature);
   if (cached) return cached;
 

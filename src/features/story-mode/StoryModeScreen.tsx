@@ -1,17 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StoryDialogueOverlay } from "./StoryDialogueOverlay";
 import { StoryJournalDialog } from "./StoryJournalDialog";
 import { StoryEndingOverlay } from "./StoryEndingOverlay";
+import { StoryHud } from "./StoryHud";
 import { GameCanvas } from "@/game/components/GameCanvas";
 import { VirtualController } from "@/features/game-ui/VirtualController";
 import { gameBridge } from "@/game/bridge/eventBridge";
-import { GAME_EVENTS, type StoryInteractTargetPayload } from "@/game/bridge/events";
+import { GAME_EVENTS, type StoryInteractTargetPayload, type StoryPlayerMovedPayload } from "@/game/bridge/events";
 import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import { getStoryRegion } from "@/data/story-mode/regionDefinitions";
 import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
-import { STORY_QUESTS } from "@/data/story-mode/questDefinitions";
-import { getCurrentObjective } from "@/engine/story-mode/questEngine";
+import { STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
+import {
+  buildObjectiveHint,
+  navigationStatusLine,
+  planStoryRoute,
+  resolveObjectiveTarget,
+  routeToWorld,
+  selectStoryObjective,
+} from "./storyNavigation";
 import {
   applyStoryEvent,
   collectStoryItem,
@@ -40,6 +48,7 @@ export function StoryModeScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [dialogueId, setDialogueId] = useState<string | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [player, setPlayer] = useState<StoryPlayerMovedPayload | null>(null);
   const endingId = storyMode.endingId;
   const toastTimer = useRef<number | undefined>(undefined);
   const initialised = useRef(false);
@@ -47,13 +56,45 @@ export function StoryModeScreen() {
   const regionId = storyMode.checkpoint?.regionId ?? storyMode.activeRegionId ?? DEFAULT_REGION;
   const episodeId = storyMode.checkpoint?.episodeId ?? storyMode.activeEpisodeId ?? DEFAULT_EPISODE;
   const region = getStoryRegion(regionId);
+  const map = getStoryRegionMap(regionId);
+  const regionName = region?.name ?? regionId;
 
-  const activeMainQuest = STORY_QUESTS.find(
-    (quest) => quest.type === "main" && storyMode.questProgress[quest.id]?.status === "active",
+  // Live objective → world target → A* route. Recomputed only when the
+  // authoritative objective, region, or player tile changes, never per frame.
+  const objective = useMemo(() => selectStoryObjective(storyMode), [storyMode]);
+  const worldTarget = useMemo(
+    () =>
+      objective && map
+        ? resolveObjectiveTarget(
+            { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
+            { map, state: storyMode },
+          )
+        : null,
+    [objective, map, storyMode],
   );
-  const objective = activeMainQuest
-    ? getCurrentObjective(activeMainQuest, storyMode.questProgress[activeMainQuest.id])
-    : null;
+  const playerPos = useMemo<{ x: number; y: number }>(() => {
+    if (player) return { x: player.x, y: player.y };
+    if (map) return { x: map.spawn.tileX * map.tileSize + map.tileSize / 2, y: map.spawn.tileY * map.tileSize + map.tileSize / 2 };
+    return { x: 0, y: 0 };
+  }, [player, map]);
+  const route = useMemo(() => {
+    if (!map || !objective) return null;
+    return planStoryRoute({
+      map,
+      player: playerPos,
+      objective: { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
+      target: worldTarget,
+    });
+  }, [map, objective, playerPos, worldTarget]);
+  const instruction = objective?.description ?? "Jelajahi area ini.";
+  const hint = objective
+    ? buildObjectiveHint(
+        { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
+        worldTarget,
+        route,
+      )
+    : `Jelajahi ${regionName} untuk menemukan petunjuk misi berikutnya.`;
+  const statusLine = navigationStatusLine(route, worldTarget, playerPos);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -133,9 +174,28 @@ export function StoryModeScreen() {
       }),
       gameBridge.on(GAME_EVENTS.STORY_PAUSE_GAME, () => setPaused(true)),
       gameBridge.on(GAME_EVENTS.STORY_RESUME_GAME, () => setPaused(false)),
+      gameBridge.on(GAME_EVENTS.STORY_PLAYER_MOVED, (payload) => setPlayer(payload)),
     ];
     return () => offs.forEach((off) => off());
   }, []);
+
+  // Push the current route to the Phaser world so it draws the marker + path.
+  // React stays the owner of navigation intent; Phaser only renders it.
+  useEffect(() => {
+    if (!map) return;
+    if (!worldTarget || !route) {
+      gameBridge.emit(GAME_EVENTS.STORY_SET_NAV_TARGET, null);
+      return;
+    }
+    gameBridge.emit(GAME_EVENTS.STORY_SET_NAV_TARGET, {
+      targetId: worldTarget.id,
+      label: worldTarget.label,
+      x: worldTarget.x,
+      y: worldTarget.y,
+      state: route.state,
+      route: routeToWorld(map, route.waypoints, playerPos),
+    });
+  }, [map, worldTarget, route, playerPos]);
 
   const togglePause = () => {
     if (dialogueId || journalOpen || endingId) return;
@@ -157,9 +217,9 @@ export function StoryModeScreen() {
           ← Menu
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-bold text-ink">{region?.name ?? regionId}</p>
+          <p className="truncate font-display text-base font-bold text-ink">{regionName}</p>
           <p className="truncate font-body text-xs text-muted">
-            {activeMainQuest ? `${activeMainQuest.title} — ${objective?.description ?? "Selesai"}` : "Jelajahi Verdantia"}
+            {objective ? `${objective.questTitle} — ${objective.description}` : "Jelajahi Verdantia"}
           </p>
         </div>
         <span className="hidden rounded-full bg-leaf-soft px-3 py-1 font-body text-xs font-bold text-leaf sm:block">
@@ -171,7 +231,7 @@ export function StoryModeScreen() {
           aria-label="Buka jurnal"
           className="min-h-11 rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
         >
-          📖 Jurnal
+          Jurnal
         </button>
         <button
           type="button"
@@ -179,12 +239,29 @@ export function StoryModeScreen() {
           aria-label={paused ? "Lanjutkan" : "Jeda"}
           className="min-h-11 rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
         >
-          {paused ? "▶ Lanjut" : "⏸ Jeda"}
+          {paused ? "Lanjut" : "Jeda"}
         </button>
       </header>
 
       <section className="relative flex-1">
         <GameCanvas kind="story" storyRegionId={regionId} storyEpisodeId={episodeId} className="absolute inset-0" />
+
+        {map ? (
+          <StoryHud
+            map={map}
+            regionName={regionName}
+            objective={objective}
+            questTypeLabel={objective ? STORY_QUEST_TYPE_LABEL[objective.questType] : undefined}
+            instruction={instruction}
+            hint={hint}
+            statusLine={statusLine}
+            target={worldTarget}
+            player={player}
+            onJournal={() => setJournalOpen(true)}
+            onPause={togglePause}
+            paused={paused}
+          />
+        ) : null}
 
         {toast ? (
           <p role="status" className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-ink px-4 py-2 font-body text-sm font-bold text-paper shadow-card">

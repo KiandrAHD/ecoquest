@@ -83,6 +83,10 @@ export const GAME_EVENTS = {
   STORY_DIALOGUE_OPEN: "STORY_DIALOGUE_OPEN",
   /** React -> Phaser: the Story dialogue closed; restore movement and input. */
   STORY_DIALOGUE_CLOSE: "STORY_DIALOGUE_CLOSE",
+  /** Phaser -> React: player moved to a new tile/facing (throttled, event-driven). */
+  STORY_PLAYER_MOVED: "STORY_PLAYER_MOVED",
+  /** React -> Phaser: draw/clear the world navigation marker at a target. */
+  STORY_SET_NAV_TARGET: "STORY_SET_NAV_TARGET",
 } as const;
 
 export type GameEventName = (typeof GAME_EVENTS)[keyof typeof GAME_EVENTS];
@@ -281,6 +285,25 @@ export interface StorySetRegionPayload {
   spawn?: { x: number; y: number; facing: StoryFacingPayload };
 }
 
+export interface StoryPlayerMovedPayload {
+  x: number;
+  y: number;
+  facing: StoryFacingPayload;
+  tileX: number;
+  tileY: number;
+}
+
+export interface StorySetNavTargetPayload {
+  targetId: string;
+  label: string;
+  x: number;
+  y: number;
+  /** Route state so the scene can render arrival vs. active path. */
+  state?: "path" | "arrived" | "unreachable" | "missing-target";
+  /** World-pixel waypoints (first = player) for the soft-gold route line. */
+  route?: Array<{ x: number; y: number }>;
+}
+
 /**
  * Typed mapping of every event to its payload. Used to make the bridge fully typed.
  */
@@ -323,4 +346,6 @@ export interface GameEventMap {
   STORY_REQUEST_INTERACT: EmptyPayload;
   STORY_DIALOGUE_OPEN: EmptyPayload;
   STORY_DIALOGUE_CLOSE: EmptyPayload;
+  STORY_PLAYER_MOVED: StoryPlayerMovedPayload;
+  STORY_SET_NAV_TARGET: StorySetNavTargetPayload | null;
 }
