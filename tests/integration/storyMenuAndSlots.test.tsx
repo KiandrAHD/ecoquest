@@ -30,7 +30,7 @@ const reset = (): void => {
 async function openMenu(): Promise<void> {
   render(<App />);
   useAppStore.getState().navigate("menu");
-  await screen.findByRole("button", { name: /Mulai Permainan/i });
+  await screen.findByRole("button", { name: /Mulai Campaign/i });
 }
 
 describe("Main Menu Story Mode feature card", () => {
@@ -42,7 +42,7 @@ describe("Main Menu Story Mode feature card", () => {
     const hero = screen.getByRole("region", { name: /Story Mode/i });
     expect(within(hero).getByText("Story Mode")).toBeTruthy();
     expect(within(hero).getByText("NEW ADVENTURE")).toBeTruthy();
-    expect(within(hero).getByText(/Jelajahi dunia di luar misi/i)).toBeTruthy();
+    expect(within(hero).getByText(/Jelajahi dunia, temui karakter, pecahkan misteri/i)).toBeTruthy();
   });
 
   it("shows STORY IN PROGRESS when a story slot holds progress", async () => {
@@ -68,7 +68,7 @@ describe("Main Menu Story Mode feature card", () => {
   it("keeps Mission Mode entry working and routes it to mission slots", async () => {
     const user = userEvent.setup();
     await openMenu();
-    await user.click(screen.getByRole("button", { name: /Mulai Permainan/i }));
+    await user.click(screen.getByRole("button", { name: /Mulai Campaign/i }));
     expect(useAppStore.getState().screen).toBe("save-slots");
     expect(useAppStore.getState().saveSlotMode).toBe("mission");
   });
