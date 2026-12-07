@@ -13,6 +13,7 @@ import { LearningReport } from "@/features/education/LearningReport";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { useAppStore } from "@/stores/appStore";
 import { StoryModeScreen } from "@/features/story-mode/StoryModeScreen";
+import { StoryErrorBoundary } from "@/features/story-mode/StoryErrorBoundary";
 import { SaveSlotsScreen } from "@/features/save-slots/SaveSlotsScreen";
 
 /**
@@ -58,7 +59,11 @@ export function App() {
     "pre-test": <PreTest />,
     "post-test": <PostTest />,
     "learning-report": <LearningReport />,
-    "story-mode": <StoryModeScreen />,
+    "story-mode": (
+      <StoryErrorBoundary onReturnToMenu={() => useAppStore.getState().navigate("menu")}>
+        <StoryModeScreen />
+      </StoryErrorBoundary>
+    ),
     "save-slots": <SaveSlotsScreen />,
     "game-prototype": (
       <Suspense fallback={<ScreenLoading label="Memuat dunia misi..." />}>

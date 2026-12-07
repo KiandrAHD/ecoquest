@@ -54,7 +54,9 @@ export function lookForCharacter(id: string, accentHex: string): StoryCharacterL
   const skin = authoredPlayer ? 0xf3c9a3 : skinTones[hash % skinTones.length];
   const shirt = authoredPlayer ? 0x2f7ad0 : accent;
   const pants = authoredPlayer ? 0x2f4a63 : shade(accent, -0.5);
-  const hair = authoredPlayer ? 0x3a2a22 : hairTones[(hash >> 3) % hairTones.length];
+  // Unsigned shifts: a signed `>>` turns ids with bit 31 set (e.g. "penjaga")
+  // into a negative index and yields `undefined`, which crashed portrait render.
+  const hair = authoredPlayer ? 0x3a2a22 : hairTones[(hash >>> 3) % hairTones.length];
 
   return {
     skin,
@@ -64,6 +66,6 @@ export function lookForCharacter(id: string, accentHex: string): StoryCharacterL
     shirtShade: shade(shirt, -0.24),
     pants,
     accent,
-    hairStyle: authoredPlayer ? "short" : hairStyles[(hash >> 6) % hairStyles.length],
+    hairStyle: authoredPlayer ? "short" : hairStyles[(hash >>> 6) % hairStyles.length],
   };
 }
