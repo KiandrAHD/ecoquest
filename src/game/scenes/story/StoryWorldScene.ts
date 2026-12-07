@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 import { getStoryRegionMap, type StoryRegionMap } from "@/data/story-mode/regionMaps";
+import { getStoryRegion } from "@/data/story-mode/regionDefinitions";
+import type { StoryModeState } from "@/domain/story-mode/storyTypes";
 import { getStoryCharacter } from "@/data/story-mode/characterDefinitions";
 import { getActiveStoryRegion, setActiveStoryRegion } from "@/game/config/storyRegionRegistry";
 import { SCENE_KEYS } from "@/game/config/sceneKeys";
@@ -7,11 +9,13 @@ import { gameBridge } from "@/game/bridge/eventBridge";
 import {
   GAME_EVENTS,
   type StoryFacingPayload,
+  type StoryInteractTargetPayload,
   type StoryInteractionPayload,
   type StorySetNavTargetPayload,
 } from "@/game/bridge/events";
 import { attachKeyboardFocusGuard } from "@/game/input/keyboardFocusGuard";
 import { evaluateStoryConditions } from "@/engine/story-mode/storyConditionEvaluator";
+import { validateStoryExit } from "@/data/story-mode/regionProgression";
 import {
   selectStoryObjective,
   evaluateNavTargetAcceptance,
@@ -103,8 +107,14 @@ export class StoryWorldScene extends Phaser.Scene {
   private interacting = false;
   private targetId: string | null = null;
   private target: Interactable | null = null;
-  /** Exit currently in range with its requirements met; travels on E. */
+  /** Exit in range with its requirements met; travels on E. */
   private targetExit: StoryRegionMap["exits"][number] | null = null;
+  /** Locked exit in range (no travel) — surfaced to the HUD as an explanation. */
+  private nearbyLockedExit: StoryRegionMap["exits"][number] | null = null;
+  /** Last locked exit reported to React, so the HUD hint only changes on transition. */
+  private lastLockedExitId: string | null = null;
+  /** Validated ({@link validateStoryExit}) exits for this map, computed once. */
+  private validExits: StoryRegionMap["exits"] = [];
   private seenZones = new Set<string>();
   private blockers: StoryBox[] = [];
   private cleanup: Array<() => void> = [];
@@ -165,6 +175,8 @@ export class StoryWorldScene extends Phaser.Scene {
     this.targetId = null;
     this.target = null;
     this.targetExit = null;
+    this.nearbyLockedExit = null;
+    this.lastLockedExitId = null;
     // Navigation visuals belong to the previous scene instance only. Destroy
     // (not just null) so a reused scene object can never keep drawing them.
     this.destroyNavVisuals();
@@ -192,6 +204,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.drawProps();
     this.drawBlockers(keys);
     this.renderInteractables();
+    this.validExits = this.map.exits.filter((exit) => validateStoryExit(exit, this.map).valid);
     this.renderExits();
     this.drawWorldEffectSign();
     this.createPlayer();
@@ -827,6 +840,8 @@ export class StoryWorldScene extends Phaser.Scene {
     this.reportStamina();
 
     if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
+      // Same validated handler for both input paths: exit when in range,
+      // otherwise the selected interactable.
       if (this.targetExit) this.enterExit(this.targetExit);
       else this.interact(this.target);
     }
@@ -870,6 +885,17 @@ export class StoryWorldScene extends Phaser.Scene {
 
   private updateTarget(): void {
     const storyState = useGameStore.getState().storyMode;
+    this.resolveNearbyExit(storyState);
+    // Priority: an unlocked region exit outranks every nearby interactable, so
+    // a decorative prop can never block mandatory region travel.
+    if (this.targetExit) {
+      this.setInteractionTarget(
+        { id: this.targetExit.id, label: this.targetExit.label, prompt: `Masuk ${this.targetLabel(this.targetExit)}`, kind: "exit" },
+        this.targetExit,
+        null,
+      );
+      return;
+    }
     let best: Interactable | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const item of this.map.interactables) {
@@ -884,20 +910,64 @@ export class StoryWorldScene extends Phaser.Scene {
     const bestPos = best ? this.livePosition(best) : null;
     const bestKey = best && bestPos ? `${best.id}:${Math.round(bestPos.x)}:${Math.round(bestPos.y)}` : null;
     if (bestKey !== null && bestKey === this.targetId) return;
+    this.setInteractionTarget(
+      best
+        ? { id: best.id, label: best.label, prompt: best.prompt, kind: best.kind }
+        : { id: null, label: "", prompt: "", kind: null }, 
+      null,
+      best,
+    );
+  }
 
-    this.target = best;
-    this.targetId = bestKey;
-    if (best && bestPos && this.prompt) {
-      this.prompt.setText(`E — ${best.prompt}`).setPosition(bestPos.x, bestPos.y - 65).setVisible(true);
+  /** "Jalan ke Whispering Woods" → "Whispering Woods" for the action prompt. */
+  private targetLabel(exit: StoryRegionMap["exits"][number]): string {
+    return getStoryRegion(exit.toRegionId)?.name ?? exit.label.replace(/^Jalan ke /, "");
+  }
+
+  /** Nearest in-range exit, split into unlocked (travel) and locked (hint). */
+  private resolveNearbyExit(state: StoryModeState): void {
+    let unlocked: StoryRegionMap["exits"][number] | null = null;
+    let unlockedDistance = Number.POSITIVE_INFINITY;
+    let locked: StoryRegionMap["exits"][number] | null = null;
+    let lockedDistance = Number.POSITIVE_INFINITY;
+    for (const exit of this.validExits) {
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, exit.x, exit.y);
+      if (distance > exit.radius) continue;
+      if (evaluateStoryConditions(state, exit.requires)) {
+        if (distance < unlockedDistance) {
+          unlocked = exit;
+          unlockedDistance = distance;
+        }
+      } else if (distance < lockedDistance) {
+        locked = exit;
+        lockedDistance = distance;
+      }
+    }
+    this.targetExit = unlocked;
+    this.nearbyLockedExit = locked;
+  }
+
+  /**
+   * Publishes the authoritative interaction target to React. A stable key
+   * prevents per-frame re-emission and target flicker.
+   */
+  private setInteractionTarget(
+    payload: StoryInteractTargetPayload,
+    exit: StoryRegionMap["exits"][number] | null,
+    item: Interactable | null,
+  ): void {
+    const position = exit ? { x: exit.x, y: exit.y } : item ? this.livePosition(item) : null;
+    const key = payload.id && position ? `${payload.id}:${Math.round(position.x)}:${Math.round(position.y)}:${payload.kind}` : null;
+    if (key === this.targetId) return;
+    this.targetId = key;
+    this.targetExit = exit;
+    this.target = item;
+    if (payload.id && position && this.prompt) {
+      this.prompt.setText(`E — ${payload.prompt}`).setPosition(position.x, position.y - 65).setVisible(true);
     } else {
       this.prompt?.setVisible(false);
     }
-    gameBridge.emit(
-      GAME_EVENTS.STORY_INTERACT_TARGET_CHANGED,
-      best
-        ? { id: best.id, label: best.label, prompt: best.prompt, kind: best.kind }
-        : { id: null, label: "", prompt: "", kind: null },
-    );
+    gameBridge.emit(GAME_EVENTS.STORY_INTERACT_TARGET_CHANGED, payload);
   }
 
   private interact(item: Interactable | null): void {
@@ -948,37 +1018,51 @@ export class StoryWorldScene extends Phaser.Scene {
   }
 
   private updateExits(): void {
-    const state = useGameStore.getState().storyMode;
-    let bestExit: StoryRegionMap["exits"][number] | null = null;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    for (const exit of this.map.exits) {
-      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, exit.x, exit.y);
-      if (distance > exit.radius) continue;
-      if (evaluateStoryConditions(state, exit.requires) && distance < bestDistance) {
-        bestExit = exit;
-        bestDistance = distance;
-      }
-    }
-    this.targetExit = bestExit;
-    // The explicit prompt overrides nearby interactable prompt. Exit still
-    // requires E; entering radius alone never changes region.
-    if (bestExit && this.prompt) {
-      this.prompt.setText(`E — ${bestExit.label}`).setPosition(bestExit.x, bestExit.y - 65).setVisible(true);
-    } else if (this.prompt && !this.target) {
-      this.prompt.setVisible(false);
-    }
+    // Report locked-exit proximity once per change so the HUD can explain the
+    // missing prerequisite; unlocked travel is handled by updateTarget.
+    const locked = this.nearbyLockedExit;
+    const lockedId = locked?.id ?? null;
+    if (lockedId === this.lastLockedExitId) return;
+    this.lastLockedExitId = lockedId;
+    gameBridge.emit(
+      GAME_EVENTS.STORY_EXIT_LOCKED,
+      locked ? { exitId: locked.id, label: locked.label, toRegionId: locked.toRegionId } : null,
+    );
   }
 
+  /**
+   * Single validated exit activation path shared by the E key, the mobile
+   * Interaksi button, and the on-canvas exit hit. Revalidates the exit against
+   * authoritative Story Mode state, then freezes the scene for the transition.
+   */
   private enterExit(exit: StoryRegionMap["exits"][number]): void {
-    if (this.restarting || !evaluateStoryConditions(useGameStore.getState().storyMode, exit.requires)) return;
+    if (this.restarting || this.paused || this.dialogueOpen || this.interacting) return;
+    const state = useGameStore.getState().storyMode;
+    if (!validateStoryExit(exit, this.map).valid) return;
+    if (!evaluateStoryConditions(state, exit.requires)) return;
+    if (state.activeRegionId && state.activeRegionId !== this.map.regionId) return;
     const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, exit.x, exit.y);
     if (distance > exit.radius) return;
     this.restarting = true;
-    gameBridge.emit(GAME_EVENTS.STORY_EXIT_ENTERED, {
-      exitId: exit.id,
-      label: exit.label,
-      toRegionId: exit.toRegionId,
-      toEpisodeId: exit.toEpisodeId,
+    // Freeze input: clear held touch/sprint so the destination never inherits
+    // a stuck direction from the frame the player travelled.
+    this.touch = { x: 0, y: 0 };
+    this.sprintHeld = false;
+    this.targetExit = null;
+    this.target = null;
+    this.targetId = null;
+    this.prompt?.setVisible(false);
+    gameBridge.emit(GAME_EVENTS.STORY_INTERACT_TARGET_CHANGED, { id: null, label: "", prompt: "", kind: null });
+    // Emitted exactly once after a short fade: `restarting` gates every later
+    // activation until the scene is restarted by STORY_SET_REGION.
+    this.cameras.main.fadeOut(160, 32, 48, 43);
+    this.time.delayedCall(160, () => {
+      gameBridge.emit(GAME_EVENTS.STORY_EXIT_ENTERED, {
+        exitId: exit.id,
+        label: exit.label,
+        toRegionId: exit.toRegionId,
+        toEpisodeId: exit.toEpisodeId,
+      });
     });
   }
 
@@ -1343,6 +1427,7 @@ export class StoryWorldScene extends Phaser.Scene {
         this.dialogueOpen = false;
       }),
       gameBridge.on(GAME_EVENTS.STORY_REQUEST_INTERACT, () => {
+        if (this.restarting || this.paused || this.dialogueOpen) return;
         if (this.targetExit) this.enterExit(this.targetExit);
         else this.interact(this.target);
       }),

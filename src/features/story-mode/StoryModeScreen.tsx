@@ -11,7 +11,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import { getStoryRegion } from "@/data/story-mode/regionDefinitions";
 import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
-import { STORY_QUESTS, STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
+import { STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
 import {
   dominantDirectionLabel,
   navigationStatusLine,
@@ -23,6 +23,7 @@ import {
 import { resolveObjectiveGuidanceView, resolveObjectiveWorldTarget } from "./storyGuidance";
 import type { StoryQuestObjective } from "@/domain/story-mode/questTypes";
 import { forwardExitForRegion, getStoryRegionProgression } from "@/data/story-mode/regionProgression";
+import { evaluateStoryConditions } from "@/engine/story-mode/storyConditionEvaluator";
 import {
   applyStoryEvent,
   collectStoryItem,
@@ -46,6 +47,7 @@ const DEFAULT_EPISODE = "ep-prologue";
 export function StoryModeScreen() {
   const navigate = useAppStore((state) => state.navigate);
   const storyMode = useGameStore((state) => state.storyMode);
+  const [lockedExit, setLockedExit] = useState<string | null>(null);
   const [target, setTarget] = useState<StoryInteractTargetPayload>({ id: null, label: "", prompt: "", kind: null });
   const [paused, setPaused] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -60,6 +62,9 @@ export function StoryModeScreen() {
   // clears) advances it, so the scene can ignore stale/duplicate payloads
   // and a completed objective's target can never be redrawn by an old event.
   const navRevision = useRef(0);
+  // Guards against a duplicate region transition while the destination scene
+  // is loading; reset when the destination reports STORY_REGION_CHANGED.
+  const transitioning = useRef(false);
 
   const regionId = storyMode.checkpoint?.regionId ?? storyMode.activeRegionId ?? DEFAULT_REGION;
   const episodeId = storyMode.checkpoint?.episodeId ?? storyMode.activeEpisodeId ?? DEFAULT_EPISODE;
@@ -109,16 +114,11 @@ export function StoryModeScreen() {
   }, [map, guidanceObjective, playerPos, worldTarget]);
   const progression = getStoryRegionProgression(regionId);
   const forwardExit = map ? forwardExitForRegion(regionId, map) : undefined;
-  // Region complete = its mandatory main quest is finished and a forward exit
-  // exists. That state takes priority over leftover side quests so the player
-  // is always guided to the next region, never parked on an old objective.
-  const completedRegion = Boolean(
-    forwardExit &&
-      STORY_QUESTS.some(
-        (quest) =>
-          quest.regionId === regionId && quest.type === "main" && storyMode.questProgress[quest.id]?.status === "completed",
-      ),
-  );
+  // Region complete = the forward exit's own authored prerequisites hold
+  // (the region's main-quest completion flag plus the destination unlock).
+  // This is the SAME rule Phaser's `updateExits()` uses, so a marker can never
+  // appear unlocked while the in-world exit is still gated.
+  const completedRegion = Boolean(forwardExit && evaluateStoryConditions(storyMode, forwardExit.requires));
   const exitTarget = forwardExit && completedRegion ? resolveExitTarget(forwardExit) : null;
   const exitRoute = useMemo(
     () =>
@@ -152,7 +152,9 @@ export function StoryModeScreen() {
   // visible and explain that the exit stays closed until it finishes. Never
   // guide to a locked region as if it were available.
   const lockedExitHint = forwardExit && !completedRegion
-    ? `Tujuan berikutnya ${progression?.nextRegionName ?? "kawasan berikutnya"} belum terbuka. Selesaikan tujuan utama yang sedang ditandai agar jalur perjalanan terbuka.`
+    ? lockedExit
+      ? `Jalur ke ${lockedExit} masih terkunci. Selesaikan tujuan utama yang sedang ditandai agar jalur perjalanan terbuka.`
+      : `Tujuan berikutnya ${progression?.nextRegionName ?? "kawasan berikutnya"} belum terbuka. Selesaikan tujuan utama yang sedang ditandai agar jalur perjalanan terbuka.`
     : null;
   // Guided intent: unlocked transition beats active (side) objectives; an
   // active objective beats idle exploration.
@@ -217,6 +219,8 @@ export function StoryModeScreen() {
         gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_OPEN, {});
       }),
       gameBridge.on(GAME_EVENTS.STORY_REGION_CHANGED, (payload) => {
+        transitioning.current = false;
+        setLockedExit(null);
         enterStoryRegion(payload.regionId, payload.episodeId);
         const progression = getStoryRegionProgression(payload.regionId);
         showToast(
@@ -239,21 +243,37 @@ export function StoryModeScreen() {
         showToast(`Lokasi ditemukan: ${payload.label}`);
       }),
       gameBridge.on(GAME_EVENTS.STORY_EXIT_ENTERED, (payload) => {
-        const map = getStoryRegionMap(payload.toRegionId);
+        if (transitioning.current) return;
+        // Revalidate against authoritative state: the payload must name a
+        // forward exit of the CURRENT region, with a real destination map and
+        // episode. A stale or malformed event must never move the player.
+        const state = useGameStore.getState().storyMode;
+        const sourceRegion = state.checkpoint?.regionId ?? state.activeRegionId ?? DEFAULT_REGION;
+        const sourceMap = getStoryRegionMap(sourceRegion);
+        const forward = sourceMap ? forwardExitForRegion(sourceRegion, sourceMap) : undefined;
+        if (!forward || forward.id !== payload.exitId) return;
+        if (forward.toRegionId !== payload.toRegionId || forward.toEpisodeId !== payload.toEpisodeId) return;
+        const destinationMap = getStoryRegionMap(payload.toRegionId);
+        if (!destinationMap) return;
+        transitioning.current = true;
         enterStoryRegion(payload.toRegionId, payload.toEpisodeId);
-        if (map) {
-          saveStoryCheckpoint(payload.toRegionId, payload.toEpisodeId, {
-            x: map.spawn.tileX * map.tileSize + map.tileSize / 2,
-            y: map.spawn.tileY * map.tileSize + map.tileSize / 2,
-            facing: map.spawn.facing,
-          });
-        }
+        saveStoryCheckpoint(payload.toRegionId, payload.toEpisodeId, {
+          x: destinationMap.spawn.tileX * destinationMap.tileSize + destinationMap.tileSize / 2,
+          y: destinationMap.spawn.tileY * destinationMap.tileSize + destinationMap.tileSize / 2,
+          facing: destinationMap.spawn.facing,
+        });
         gameBridge.emit(GAME_EVENTS.STORY_SET_REGION, {
           regionId: payload.toRegionId,
           episodeId: payload.toEpisodeId,
+          spawn: {
+            x: destinationMap.spawn.tileX * destinationMap.tileSize + destinationMap.tileSize / 2,
+            y: destinationMap.spawn.tileY * destinationMap.tileSize + destinationMap.tileSize / 2,
+            facing: destinationMap.spawn.facing,
+          },
         });
         setPaused(false);
       }),
+      gameBridge.on(GAME_EVENTS.STORY_EXIT_LOCKED, (payload) => setLockedExit(payload?.label ?? null)),
       gameBridge.on(GAME_EVENTS.STORY_CHECKPOINT_SAVED, (payload) => {
         saveStoryCheckpoint(payload.regionId, payload.episodeId, {
           x: payload.x,

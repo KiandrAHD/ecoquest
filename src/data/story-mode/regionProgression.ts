@@ -1,4 +1,6 @@
-import type { StoryRegionMap } from "./regionMaps";
+import { STORY_EPISODE_MAP } from "./regionDefinitions";
+import { makeTileWalkable } from "./storyMapCollision";
+import { getStoryRegionMap, type StoryRegionMap, type StoryRegionExit } from "./regionMaps";
 
 /**
  * Explicit progression and arrival text for each region. Objectives and exit
@@ -82,8 +84,31 @@ export function getStoryRegionProgression(regionId: string): StoryRegionProgress
   return PROGRESSIONS.get(regionId);
 }
 
-export function forwardExitForRegion(regionId: string, map: StoryRegionMap) {
+export interface StoryExitValidation {
+  valid: boolean;
+  reason?: string;
+}
+
+export function validateStoryExit(exit: StoryRegionExit, map: StoryRegionMap): StoryExitValidation {
+  if (!Number.isFinite(exit.x) || !Number.isFinite(exit.y) || exit.radius <= 0) return { valid: false, reason: "invalid-coordinates" };
+  if (exit.x < 0 || exit.x >= map.cols * map.tileSize || exit.y < 0 || exit.y >= map.rows * map.tileSize) return { valid: false, reason: "outside-map" };
+  const destination = getStoryRegionMap(exit.toRegionId);
+  if (!destination) return { valid: false, reason: "unknown-region" };
+  if (!STORY_EPISODE_MAP.has(exit.toEpisodeId) || !STORY_EPISODE_MAP.get(exit.toEpisodeId)?.regionIds.includes(exit.toRegionId)) {
+    return { valid: false, reason: "unknown-episode" };
+  }
+  const walkable = makeTileWalkable(map);
+  const tx = Math.floor(exit.x / map.tileSize);
+  const ty = Math.floor(exit.y / map.tileSize);
+  const hasApproach = Array.from({ length: 7 }, (_, dy) => dy - 3).some((dy) =>
+    Array.from({ length: 7 }, (_, dx) => dx - 3).some((dx) => walkable(tx + dx, ty + dy)),
+  );
+  return hasApproach ? { valid: true } : { valid: false, reason: "no-approach" };
+}
+
+export function forwardExitForRegion(regionId: string, map: StoryRegionMap): StoryRegionExit | undefined {
   const progression = getStoryRegionProgression(regionId);
   if (!progression?.forwardExitId) return undefined;
-  return map.exits.find((exit) => exit.id === progression.forwardExitId);
+  const exit = map.exits.find((candidate) => candidate.id === progression.forwardExitId);
+  return exit && validateStoryExit(exit, map).valid ? exit : undefined;
 }

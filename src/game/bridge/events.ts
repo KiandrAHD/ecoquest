@@ -67,6 +67,8 @@ export const GAME_EVENTS = {
   STORY_LOCATION_DISCOVERED: "STORY_LOCATION_DISCOVERED",
   /** Phaser -> React: the player reached a region exit. */
   STORY_EXIT_ENTERED: "STORY_EXIT_ENTERED",
+  /** Phaser -> React: the player is standing near a locked region exit. */
+  STORY_EXIT_LOCKED: "STORY_EXIT_LOCKED",
   /** Phaser -> React: the active region changed. */
   STORY_REGION_CHANGED: "STORY_REGION_CHANGED",
   /** Phaser -> React: a safe checkpoint position was reported. */
@@ -243,7 +245,7 @@ export interface StorySceneReadyPayload {
 }
 
 /** Regexp-free union of Story interactable kinds (kept in sync with content). */
-export type StoryInteractKindPayload = "npc" | "object" | "inspect" | "collect";
+export type StoryInteractKindPayload = "npc" | "object" | "inspect" | "collect" | "exit";
 
 export interface StoryInteractTargetPayload {
   id: string | null;
@@ -271,6 +273,12 @@ export interface StoryExitPayload {
   label: string;
   toRegionId: string;
   toEpisodeId: string;
+}
+
+export interface StoryExitLockedPayload {
+  exitId: string;
+  label: string;
+  toRegionId: string;
 }
 
 export interface StoryRegionChangedPayload {
@@ -366,6 +374,8 @@ export interface GameEventMap {
   STORY_INTERACTION_REQUESTED: StoryInteractionPayload;
   STORY_LOCATION_DISCOVERED: StoryLocationDiscoveredPayload;
   STORY_EXIT_ENTERED: StoryExitPayload;
+  /** Phaser -> React: the player is standing near a locked exit (no travel). */
+  STORY_EXIT_LOCKED: StoryExitLockedPayload | null;
   STORY_REGION_CHANGED: StoryRegionChangedPayload;
   STORY_CHECKPOINT_SAVED: StoryCheckpointPayload;
   STORY_SET_REGION: StorySetRegionPayload;
