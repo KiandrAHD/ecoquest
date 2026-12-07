@@ -302,6 +302,20 @@ export interface StorySetNavTargetPayload {
   state?: "path" | "arrived" | "unreachable" | "missing-target";
   /** World-pixel waypoints (first = player) for the soft-gold route line. */
   route?: Array<{ x: number; y: number }>;
+  /**
+   * Objective this target belongs to. The world scene only renders markers
+   * whose objective is still the authoritative active objective, so a
+   * completed objective's marker can never outlive its completion.
+   */
+  objectiveId?: string;
+  /** Region the target was resolved in; mismatches against the live scene clear. */
+  regionId?: string;
+  /**
+   * Monotonically increasing navigation request id. Payloads at or below the
+   * last accepted revision are stale duplicates and must be ignored so an
+   * older event cannot resurrect a superseded target.
+   */
+  revision?: number;
 }
 
 /**
@@ -347,5 +361,5 @@ export interface GameEventMap {
   STORY_DIALOGUE_OPEN: EmptyPayload;
   STORY_DIALOGUE_CLOSE: EmptyPayload;
   STORY_PLAYER_MOVED: StoryPlayerMovedPayload;
-  STORY_SET_NAV_TARGET: StorySetNavTargetPayload | null;
+  STORY_SET_NAV_TARGET: (StorySetNavTargetPayload & { clear?: false }) | { clear: true; revision?: number } | null;
 }

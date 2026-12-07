@@ -6,6 +6,11 @@ import { storyCollisionBlocks } from "@/data/story-mode/storyMapCollision";
 
 interface Props {
   map: StoryRegionMap;
+  /**
+   * Active incomplete objective target. `null` means there is no objective to
+   * guide (completed/reset) so no yellow objective marker is drawn; the player
+   * arrow stays independent of it.
+   */
   target?: { x: number; y: number; label: string } | null;
 }
 

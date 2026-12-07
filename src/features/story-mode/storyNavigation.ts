@@ -169,6 +169,44 @@ export function planStoryRoute(input: StoryRouteInput): StoryRoute {
   };
 }
 
+export type NavTargetAcceptance = "accept" | "ignore-stale" | "reject-clear";
+
+export interface NavTargetAcceptanceInput {
+  /** Navigation request id carried by the payload (undefined for legacy emitters). */
+  revision?: number;
+  /** Highest revision the scene has accepted so far. */
+  lastRevision: number;
+  /** Objective the payload claims to serve. */
+  objectiveId?: string | null;
+  /** Authoritative current objective id from the quest engine, or null when none. */
+  currentObjectiveId: string | null;
+  /** Region the payload target was resolved in. */
+  regionId?: string | null;
+  /** Region the world scene is currently rendering. */
+  sceneRegionId: string;
+}
+
+/**
+ * Decides whether a navigation payload may be drawn in the world.
+ *
+ * - `ignore-stale`: revision at/below the last accepted one — a duplicate or
+ *   out-of-order delivery. The currently drawn marker must be left untouched
+ *   so an old event can never resurrect a superseded target.
+ * - `reject-clear`: fresh revision, but the objective is no longer the
+ *   authoritative active objective (completed/reset) or the target belongs
+ *   to another region. The old marker must be removed immediately.
+ * - `accept`: still-active objective, matching region, fresh revision.
+ *
+ * Legacy payloads without revision/objective/region keep the historic
+ * "accept" behaviour so existing emitters do not break.
+ */
+export function evaluateNavTargetAcceptance(input: NavTargetAcceptanceInput): NavTargetAcceptance {
+  if (input.revision !== undefined && input.revision <= input.lastRevision) return "ignore-stale";
+  if (input.regionId && input.regionId !== input.sceneRegionId) return "reject-clear";
+  if (input.objectiveId && input.objectiveId !== input.currentObjectiveId) return "reject-clear";
+  return "accept";
+}
+
 /** Cheap signature so callers can skip work when the route did not change. */
 export function storyRouteSignature(route: StoryRoute | null): string {
   if (!route) return "none";

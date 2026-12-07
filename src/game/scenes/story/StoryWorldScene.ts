@@ -12,7 +12,11 @@ import {
 } from "@/game/bridge/events";
 import { attachKeyboardFocusGuard } from "@/game/input/keyboardFocusGuard";
 import { evaluateStoryConditions } from "@/engine/story-mode/storyConditionEvaluator";
-import { selectStoryObjective, evaluateNavTargetAcceptance } from "@/features/story-mode/storyNavigation";
+import {
+  selectStoryObjective,
+  evaluateNavTargetAcceptance,
+  resolveObjectiveTarget,
+} from "@/features/story-mode/storyNavigation";
 import { useGameStore } from "@/stores/gameStore";
 import {
   cameraZoomFor,
@@ -957,14 +961,26 @@ export class StoryWorldScene extends Phaser.Scene {
       this.clearNavMarker();
       return;
     }
-    const objective = selectStoryObjective(useGameStore.getState().storyMode);
+    const storyState = useGameStore.getState().storyMode;
+    const objective = selectStoryObjective(storyState);
     if (!objective) {
       this.clearNavMarker();
       return;
     }
     if (this.navObjectiveId && this.navObjectiveId !== objective.objectiveId) {
       this.clearNavMarker();
+      return;
     }
+    const currentTarget = resolveObjectiveTarget(
+      {
+        id: objective.objectiveId,
+        type: objective.targetType,
+        targetId: objective.targetId,
+        description: objective.description,
+      },
+      { map: this.map, state: storyState },
+    );
+    if (!currentTarget || currentTarget.id !== this.navTargetId) this.clearNavMarker();
   }
 
   /**

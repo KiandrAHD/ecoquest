@@ -52,6 +52,10 @@ export function StoryModeScreen() {
   const endingId = storyMode.endingId;
   const toastTimer = useRef<number | undefined>(undefined);
   const initialised = useRef(false);
+  // Monotonic navigation request id: every push to the world (including
+  // clears) advances it, so the scene can ignore stale/duplicate payloads
+  // and a completed objective's target can never be redrawn by an old event.
+  const navRevision = useRef(0);
 
   const regionId = storyMode.checkpoint?.regionId ?? storyMode.activeRegionId ?? DEFAULT_REGION;
   const episodeId = storyMode.checkpoint?.episodeId ?? storyMode.activeEpisodeId ?? DEFAULT_EPISODE;
@@ -183,8 +187,13 @@ export function StoryModeScreen() {
   // React stays the owner of navigation intent; Phaser only renders it.
   useEffect(() => {
     if (!map) return;
-    if (!worldTarget || !route) {
-      gameBridge.emit(GAME_EVENTS.STORY_SET_NAV_TARGET, null);
+    navRevision.current += 1;
+    const revision = navRevision.current;
+    if (!worldTarget || !route || !objective) {
+      // No active objective (or no resolvable target): clear the world
+      // marker and route. The scene keeps the last accepted revision, so a
+      // stale duplicate of the previous target cannot resurrect it.
+      gameBridge.emit(GAME_EVENTS.STORY_SET_NAV_TARGET, { clear: true, revision });
       return;
     }
     gameBridge.emit(GAME_EVENTS.STORY_SET_NAV_TARGET, {
@@ -194,8 +203,11 @@ export function StoryModeScreen() {
       y: worldTarget.y,
       state: route.state,
       route: routeToWorld(map, route.waypoints, playerPos),
+      objectiveId: objective.objectiveId,
+      regionId: map.regionId,
+      revision,
     });
-  }, [map, worldTarget, route, playerPos]);
+  }, [map, worldTarget, route, playerPos, objective]);
 
   const togglePause = () => {
     if (dialogueId || journalOpen || endingId) return;
