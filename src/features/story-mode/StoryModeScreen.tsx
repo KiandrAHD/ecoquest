@@ -11,15 +11,18 @@ import { useAppStore } from "@/stores/appStore";
 import { useGameStore } from "@/stores/gameStore";
 import { getStoryRegion } from "@/data/story-mode/regionDefinitions";
 import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
-import { STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
+import { STORY_QUESTS, STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
 import {
   buildObjectiveHint,
+  dominantDirectionLabel,
   navigationStatusLine,
   planStoryRoute,
+  resolveExitTarget,
   resolveObjectiveTarget,
   routeToWorld,
   selectStoryObjective,
 } from "./storyNavigation";
+import { forwardExitForRegion, getStoryRegionProgression } from "@/data/story-mode/regionProgression";
 import {
   applyStoryEvent,
   collectStoryItem,
@@ -59,6 +62,9 @@ export function StoryModeScreen() {
 
   const regionId = storyMode.checkpoint?.regionId ?? storyMode.activeRegionId ?? DEFAULT_REGION;
   const episodeId = storyMode.checkpoint?.episodeId ?? storyMode.activeEpisodeId ?? DEFAULT_EPISODE;
+  // Captured once for Phaser boot only. Region changes never push a new prop,
+  // so GameCanvas cannot tear down and recreate its Phaser runtime.
+  const [bootRegion] = useState(() => ({ regionId, episodeId }));
   const region = getStoryRegion(regionId);
   const map = getStoryRegionMap(regionId);
   const regionName = region?.name ?? regionId;
@@ -90,15 +96,42 @@ export function StoryModeScreen() {
       target: worldTarget,
     });
   }, [map, objective, playerPos, worldTarget]);
-  const instruction = objective?.description ?? "Jelajahi area ini.";
+  const progression = getStoryRegionProgression(regionId);
+  const completedRegion = Boolean(map && forwardExitForRegion(regionId, map) && STORY_QUESTS.some(
+    (quest) => quest.regionId === regionId && quest.type === "main" && storyMode.questProgress[quest.id]?.status === "completed",
+  ));
+  const forwardExit = map ? forwardExitForRegion(regionId, map) : undefined;
+  const exitTarget = forwardExit && completedRegion ? resolveExitTarget(forwardExit) : null;
+  const exitRoute = useMemo(
+    () =>
+      map && exitTarget
+        ? planStoryRoute({
+            map,
+            player: playerPos,
+            objective: { id: `transition-${exitTarget.id}`, type: "reach", targetId: exitTarget.id, description: exitTarget.label },
+            target: exitTarget,
+          })
+        : null,
+    [exitTarget, map, playerPos],
+  );
+  const direction = forwardExit ? dominantDirectionLabel(forwardExit.x - playerPos.x, forwardExit.y - playerPos.y) : "";
+  const transitionInstruction = progression?.nextRegionName
+    ? `Tujuan berikutnya: ${progression.nextRegionName} — gerbangnya ${direction} dari posisimu. Tekan E saat dekat untuk berpindah kawasan.`
+    : "Selesaikan misi utama kawasan ini.";
+  const instruction = objective?.description ?? (completedRegion ? transitionInstruction : "Jelajahi area ini.");
+  const activeTarget = objective ? worldTarget : exitTarget;
   const hint = objective
     ? buildObjectiveHint(
         { id: objective.objectiveId, type: objective.targetType, targetId: objective.targetId, description: objective.description },
         worldTarget,
         route,
       )
-    : `Jelajahi ${regionName} untuk menemukan petunjuk misi berikutnya.`;
-  const statusLine = navigationStatusLine(route, worldTarget, playerPos);
+    : completedRegion
+      ? `Tujuan berikutnya sudah terbuka: ${progression?.nextRegionName ?? "kawasan berikutnya"}. Jalan keluar berada ${direction} dari posisimu. Ikuti penanda tujuan atau tekan E pada gerbang untuk berpindah.`
+      : `Jelajahi ${regionName} untuk menemukan petunjuk misi berikutnya.`;
+  const statusLine = completedRegion && exitTarget
+    ? `${exitTarget.label} — ${navigationStatusLine(exitRoute, exitTarget, playerPos)}`
+    : navigationStatusLine(route, worldTarget, playerPos);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -137,6 +170,10 @@ export function StoryModeScreen() {
       }),
       gameBridge.on(GAME_EVENTS.STORY_REGION_CHANGED, (payload) => {
         enterStoryRegion(payload.regionId, payload.episodeId);
+        const progression = getStoryRegionProgression(payload.regionId);
+        showToast(
+          `Tiba di ${getStoryRegion(payload.regionId)?.name ?? payload.regionId}. ${progression?.arrivalText ?? "Periksa tujuan yang ditandai."}`,
+        );
       }),
       gameBridge.on(GAME_EVENTS.STORY_INTERACT_TARGET_CHANGED, (payload) => setTarget(payload)),
       gameBridge.on(GAME_EVENTS.STORY_INTERACTION_REQUESTED, (payload) => {
@@ -189,7 +226,9 @@ export function StoryModeScreen() {
     if (!map) return;
     navRevision.current += 1;
     const revision = navRevision.current;
-    if (!worldTarget || !route || !objective) {
+    const navigationTarget = activeTarget;
+    const navigationRoute = objective ? route : exitRoute;
+    if (!navigationTarget || !navigationRoute) {
       // No active objective (or no resolvable target): clear the world
       // marker and route. The scene keeps the last accepted revision, so a
       // stale duplicate of the previous target cannot resurrect it.
@@ -197,17 +236,17 @@ export function StoryModeScreen() {
       return;
     }
     gameBridge.emit(GAME_EVENTS.STORY_SET_NAV_TARGET, {
-      targetId: worldTarget.id,
-      label: worldTarget.label,
-      x: worldTarget.x,
-      y: worldTarget.y,
-      state: route.state,
-      route: routeToWorld(map, route.waypoints, playerPos),
-      objectiveId: objective.objectiveId,
+      targetId: navigationTarget.id,
+      label: navigationTarget.label,
+      x: navigationTarget.x,
+      y: navigationTarget.y,
+      state: navigationRoute.state,
+      route: routeToWorld(map, navigationRoute.waypoints, playerPos),
+      objectiveId: objective?.objectiveId ?? `transition-${navigationTarget.id}`,
       regionId: map.regionId,
       revision,
     });
-  }, [map, worldTarget, route, playerPos, objective]);
+  }, [activeTarget, exitRoute, map, objective, playerPos, route, worldTarget]);
 
   const togglePause = () => {
     if (dialogueId || journalOpen || endingId) return;
@@ -256,7 +295,7 @@ export function StoryModeScreen() {
       </header>
 
       <section className="relative flex-1">
-        <GameCanvas kind="story" storyRegionId={regionId} storyEpisodeId={episodeId} className="absolute inset-0" />
+        <GameCanvas kind="story" storyRegionId={bootRegion.regionId} storyEpisodeId={bootRegion.episodeId} className="absolute inset-0" />
 
         {map ? (
           <StoryHud
@@ -267,7 +306,7 @@ export function StoryModeScreen() {
             instruction={instruction}
             hint={hint}
             statusLine={statusLine}
-            target={worldTarget}
+            target={activeTarget}
             player={player}
             onJournal={() => setJournalOpen(true)}
             onPause={togglePause}

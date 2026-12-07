@@ -81,6 +81,13 @@ function neighbourOffsets(radius: number): Array<readonly [number, number]> {
   return offsets;
 }
 
+export function dominantDirectionLabel(dx: number, dy: number): string {
+  if (dx === 0 && dy === 0) return "di titik ini";
+  if (Math.abs(dx) >= Math.abs(dy) * 1.8) return dx > 0 ? "ke timur" : "ke barat";
+  if (Math.abs(dy) >= Math.abs(dx) * 1.8) return dy > 0 ? "ke selatan" : "ke utara";
+  return dy < 0 ? (dx > 0 ? "ke timur laut" : "ke barat laut") : dx > 0 ? "ke tenggara" : "ke barat daya";
+}
+
 /** Drops collinear waypoints so the drawn line stays clean. */
 export function simplifyRoute(path: GridPoint[]): GridPoint[] {
   if (path.length <= 2) return path.map((point) => ({ ...point }));
@@ -325,6 +332,10 @@ export function objectiveProgress(objective: StoryQuestObjective, state: StoryMo
   const progress = state.questProgress[questId];
   const required = objective.requiredCount ?? 1;
   return { current: Math.min(progress?.objectives[objective.id] ?? 0, required), required };
+}
+
+export function resolveExitTarget(exit: { id: string; label: string; x: number; y: number }): StoryWorldTarget {
+  return { id: exit.id, label: exit.label, x: exit.x, y: exit.y };
 }
 
 /** Prop kinds that the HUD may reference when building hints. */

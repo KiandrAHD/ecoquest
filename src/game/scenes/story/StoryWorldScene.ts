@@ -40,6 +40,7 @@ import {
 import { storyBridgePixels, storyCollisionPixels } from "@/data/story-mode/storyMapCollision";
 import { createActor, lookForCharacter, type StoryActor } from "./storyCharacterRenderer";
 import { collisionDebugEnabled, STORY_DEBUG_KEY } from "./collisionDebug";
+import { drawCollisionDebugOverlay } from "./collisionDebugOverlay";
 
 const SPEED = 190;
 /** Foot collision box half-extents (world pixels). */
@@ -94,8 +95,9 @@ export class StoryWorldScene extends Phaser.Scene {
   private interacting = false;
   private targetId: string | null = null;
   private target: Interactable | null = null;
+  /** Exit currently in range with its requirements met; travels on E. */
+  private targetExit: StoryRegionMap["exits"][number] | null = null;
   private seenZones = new Set<string>();
-  private seenExits = new Set<string>();
   private blockers: StoryBox[] = [];
   private cleanup: Array<() => void> = [];
   private prompt: Phaser.GameObjects.Text | null = null;
@@ -141,7 +143,6 @@ export class StoryWorldScene extends Phaser.Scene {
   create(): void {
     this.cleanupRun();
     this.seenZones.clear();
-    this.seenExits.clear();
     this.blockers = [];
     this.npcActors = [];
     this.npcAmbients = [];
@@ -152,6 +153,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.restarting = false;
     this.targetId = null;
     this.target = null;
+    this.targetExit = null;
     // Navigation visuals belong to the previous scene instance only. Destroy
     // (not just null) so a reused scene object can never keep drawing them.
     this.destroyNavVisuals();
@@ -442,7 +444,10 @@ export class StoryWorldScene extends Phaser.Scene {
       const base = storyPropTextureSize(prop.kind);
       const footX = prop.x * s + (prop.w ?? 1) * (s / 2);
       const footY = (prop.y + 1) * s;
-      const image = this.add.image(footX, footY, variantKey).setOrigin(0.5, 1).setDepth(depthFor(footY));
+      // Ground decor (shade, silt, foam, logs on the floor) never occludes an
+      // actor, so it sits below every depth-sorted object and above the tiles.
+      const depth = prop.ground ? -980 : depthFor(footY);
+      const image = this.add.image(footX, footY, variantKey).setOrigin(0.5, 1).setDepth(depth);
 
       // Wide props scale their art to the declared tile span, not their collision.
       if (propScalesWithSpan(prop.kind) && prop.w && prop.w > 1) {
@@ -451,7 +456,10 @@ export class StoryWorldScene extends Phaser.Scene {
       }
       if (prop.scale) image.setScale(image.scaleX * prop.scale, image.scaleY * prop.scale);
 
-      if (prop.kind === "tree-large" || prop.kind === "tree-small" || prop.kind === "bush" || prop.kind === "flowers") {
+      if (
+        !prop.ground &&
+        (prop.kind === "tree-large" || prop.kind === "tree-small" || prop.kind === "bush" || prop.kind === "flowers")
+      ) {
         swaying.push(image);
       }
     }
@@ -766,7 +774,10 @@ export class StoryWorldScene extends Phaser.Scene {
       this.facing,
     );
 
-    if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) this.interact(this.target);
+    if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
+      if (this.targetExit) this.enterExit(this.targetExit);
+      else this.interact(this.target);
+    }
     if (move.facing) {
       this.facing = move.facing;
       this.playerActor.setFacing(cardinalFacing(move.facing));
@@ -871,23 +882,38 @@ export class StoryWorldScene extends Phaser.Scene {
   }
 
   private updateExits(): void {
+    const state = useGameStore.getState().storyMode;
+    let bestExit: StoryRegionMap["exits"][number] | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
     for (const exit of this.map.exits) {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, exit.x, exit.y);
-      if (distance > exit.radius) {
-        this.seenExits.delete(exit.id);
-        continue;
+      if (distance > exit.radius) continue;
+      if (evaluateStoryConditions(state, exit.requires) && distance < bestDistance) {
+        bestExit = exit;
+        bestDistance = distance;
       }
-      if (this.seenExits.has(exit.id)) continue;
-      this.seenExits.add(exit.id);
-      if (!evaluateStoryConditions(useGameStore.getState().storyMode, exit.requires)) continue;
-      this.restarting = true;
-      gameBridge.emit(GAME_EVENTS.STORY_EXIT_ENTERED, {
-        exitId: exit.id,
-        label: exit.label,
-        toRegionId: exit.toRegionId,
-        toEpisodeId: exit.toEpisodeId,
-      });
     }
+    this.targetExit = bestExit;
+    // The explicit prompt overrides nearby interactable prompt. Exit still
+    // requires E; entering radius alone never changes region.
+    if (bestExit && this.prompt) {
+      this.prompt.setText(`E — ${bestExit.label}`).setPosition(bestExit.x, bestExit.y - 65).setVisible(true);
+    } else if (this.prompt && !this.target) {
+      this.prompt.setVisible(false);
+    }
+  }
+
+  private enterExit(exit: StoryRegionMap["exits"][number]): void {
+    if (this.restarting || !evaluateStoryConditions(useGameStore.getState().storyMode, exit.requires)) return;
+    const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, exit.x, exit.y);
+    if (distance > exit.radius) return;
+    this.restarting = true;
+    gameBridge.emit(GAME_EVENTS.STORY_EXIT_ENTERED, {
+      exitId: exit.id,
+      label: exit.label,
+      toRegionId: exit.toRegionId,
+      toEpisodeId: exit.toEpisodeId,
+    });
   }
 
   // --- navigation marker ----------------------------------------------------
@@ -1160,18 +1186,15 @@ export class StoryWorldScene extends Phaser.Scene {
   }
 
   private drawDebugOverlay(g: Phaser.GameObjects.Graphics): void {
-    g.clear();
+    drawCollisionDebugOverlay(g, {
+      blockers: this.blockers,
+      bridges: storyBridgePixels(this.map),
+      player: this.player,
+      footHalfWidth: FOOT_HALF_WIDTH,
+      footHalfHeight: FOOT_HALF_HEIGHT,
+      map: this.map,
+    });
     g.setVisible(true);
-    g.lineStyle(1, 0xff3355, 0.9);
-    for (const box of this.blockers) g.strokeRect(box.x, box.y, box.w, box.h);
-    g.lineStyle(1, 0x00d0ff, 0.9);
-    for (const bridge of storyBridgePixels(this.map)) g.strokeRect(bridge.x, bridge.y, bridge.w, bridge.h);
-    const s = this.map.tileSize;
-    g.lineStyle(1, 0x3355ff, 0.5);
-    g.strokeRect(this.player.x - FOOT_HALF_WIDTH, this.player.y - FOOT_HALF_HEIGHT, FOOT_HALF_WIDTH * 2, FOOT_HALF_HEIGHT * 2);
-    g.lineStyle(1, 0xffffff, 0.12);
-    for (let y = 0; y <= this.map.rows; y += 1) g.lineBetween(0, y * s, this.map.cols * s, y * s);
-    for (let x = 0; x <= this.map.cols; x += 1) g.lineBetween(x * s, 0, x * s, this.map.rows * s);
   }
 
   /** Destroys the debug Graphics entirely (idempotent). */
@@ -1244,7 +1267,10 @@ export class StoryWorldScene extends Phaser.Scene {
       gameBridge.on(GAME_EVENTS.STORY_DIALOGUE_CLOSE, () => {
         this.dialogueOpen = false;
       }),
-      gameBridge.on(GAME_EVENTS.STORY_REQUEST_INTERACT, () => this.interact(this.target)),
+      gameBridge.on(GAME_EVENTS.STORY_REQUEST_INTERACT, () => {
+        if (this.targetExit) this.enterExit(this.targetExit);
+        else this.interact(this.target);
+      }),
       gameBridge.on(GAME_EVENTS.PLAYER_INPUT, (payload) => {
         this.touch = {
           x:

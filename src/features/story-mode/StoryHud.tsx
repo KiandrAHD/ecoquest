@@ -53,7 +53,7 @@ export function StoryHud({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-body text-[10px] font-extrabold tracking-[0.16em] text-yellow">
-              {objective ? (questTypeLabel ?? "Misi Utama") : "TIDAK ADA MISI"}
+              {objective ? (questTypeLabel ?? "Misi Utama") : "Arah Perjalanan"}
             </p>
             <h2 className="truncate font-display text-base font-bold leading-tight">
               {objective?.questTitle ?? "Jelajahi " + regionName}
@@ -94,9 +94,7 @@ export function StoryHud({
         ) : null}
 
         {!collapsed && !objective ? (
-          <p className="mt-2 font-body text-xs text-paper/85">
-            Belum ada misi aktif. Jelajahi {regionName} untuk menemukan petunjuk.
-          </p>
+          <p className="mt-2 font-body text-xs leading-snug text-paper/85">{instruction}</p>
         ) : null}
 
         <button
