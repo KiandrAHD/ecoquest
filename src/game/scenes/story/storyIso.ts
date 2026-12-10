@@ -181,6 +181,21 @@ export function screenDirectionToWorld(dirX: number, dirY: number, tileW = STORY
 }
 
 /**
+ * Length of a unit *world* direction once projected to the screen.
+ *
+ * Iso is not conformal: a world +x step is faster on screen than a world +y
+ * step. Dividing the world step by this factor keeps the on-screen walking
+ * speed identical for every direction, including the screen-relative diagonals
+ * produced by `screenDirectionToWorld`. Without it, "walk right" would be
+ * twice as fast as "walk up".
+ */
+export function worldDirectionScreenScale(dirX: number, dirY: number): number {
+  const x = Number.isFinite(dirX) ? dirX : 0;
+  const y = Number.isFinite(dirY) ? dirY : 0;
+  return Math.hypot(x - y, (x + y) / 2);
+}
+
+/**
  * Cardinal facing implied by a world direction, for the four-direction sprite
  * art. Ties resolve to the vertical axis, matching Campaign's character art.
  */

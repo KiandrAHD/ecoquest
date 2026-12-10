@@ -38,27 +38,53 @@ export interface DebugOverlayInput {
   footHalfWidth: number;
   footHalfHeight: number;
   map: { cols: number; rows: number; tileSize: number };
+  /** Optional projection from logical world pixels to screen pixels. */
+  project?: (x: number, y: number) => { x: number; y: number };
 }
 
 /** Draws the full overlay from the authoritative collision data. */
 export function drawCollisionDebugOverlay(g: DebugDrawGraphics, input: DebugOverlayInput): void {
   g.clear();
+
+  const toScreen = input.project ?? ((x: number, y: number) => ({ x, y }));
+
+  /** Stroke one logical axis-aligned box; projects corners when a projection is given. */
+  const strokeProjectedRect = (x: number, y: number, w: number, h: number): void => {
+    if (!input.project) {
+      g.strokeRect(x, y, w, h);
+      return;
+    }
+    const tl = toScreen(x, y);
+    const tr = toScreen(x + w, y);
+    const br = toScreen(x + w, y + h);
+    const bl = toScreen(x, y + h);
+    g.lineBetween(tl.x, tl.y, tr.x, tr.y);
+    g.lineBetween(tr.x, tr.y, br.x, br.y);
+    g.lineBetween(br.x, br.y, bl.x, bl.y);
+    g.lineBetween(bl.x, bl.y, tl.x, tl.y);
+  };
+
   g.lineStyle(1, DEBUG_COLLIDER_COLOR, 0.9);
-  for (const box of input.blockers) g.strokeRect(box.x, box.y, box.w, box.h);
+  for (const box of input.blockers) strokeProjectedRect(box.x, box.y, box.w, box.h);
 
   g.lineStyle(1, DEBUG_BRIDGE_COLOR, 0.9);
-  for (const bridge of input.bridges) g.strokeRect(bridge.x, bridge.y, bridge.w, bridge.h);
+  for (const bridge of input.bridges) strokeProjectedRect(bridge.x, bridge.y, bridge.w, bridge.h);
 
   g.lineStyle(1.2, DEBUG_FOOT_COLOR, 0.95);
-  g.strokeRect(
-    input.player.x - input.footHalfWidth,
-    input.player.y - input.footHalfHeight,
-    input.footHalfWidth * 2,
-    input.footHalfHeight * 2,
-  );
+  const footX = input.player.x - input.footHalfWidth;
+  const footY = input.player.y - input.footHalfHeight;
+  strokeProjectedRect(footX, footY, input.footHalfWidth * 2, input.footHalfHeight * 2);
 
   const { cols, rows, tileSize } = input.map;
   g.lineStyle(1, DEBUG_GRID_COLOR, 0.12);
-  for (let y = 0; y <= rows; y += 1) g.lineBetween(0, y * tileSize, cols * tileSize, y * tileSize);
-  for (let x = 0; x <= cols; x += 1) g.lineBetween(x * tileSize, 0, x * tileSize, rows * tileSize);
+  for (let y = 0; y <= rows; y += 1) {
+    const a = toScreen(0, y * tileSize);
+    const b = toScreen(cols * tileSize, y * tileSize);
+    g.lineBetween(a.x, a.y, b.x, b.y);
+  }
+  for (let x = 0; x <= cols; x += 1) {
+    const a = toScreen(x * tileSize, 0);
+    const b = toScreen(x * tileSize, rows * tileSize);
+    g.lineBetween(a.x, a.y, b.x, b.y);
+  }
 }
