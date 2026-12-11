@@ -65,6 +65,8 @@ export const GAME_EVENTS = {
   STORY_INTERACTION_REQUESTED: "STORY_INTERACTION_REQUESTED",
   /** Phaser -> React: the player entered a discovery zone. */
   STORY_LOCATION_DISCOVERED: "STORY_LOCATION_DISCOVERED",
+  /** Phaser -> React: the player observed a wildlife species. */
+  STORY_WILDLIFE_OBSERVED: "STORY_WILDLIFE_OBSERVED",
   /** Phaser -> React: the player reached a region exit. */
   STORY_EXIT_ENTERED: "STORY_EXIT_ENTERED",
   /** Phaser -> React: the player is standing near a locked region exit. */
@@ -245,7 +247,7 @@ export interface StorySceneReadyPayload {
 }
 
 /** Regexp-free union of Story interactable kinds (kept in sync with content). */
-export type StoryInteractKindPayload = "npc" | "object" | "inspect" | "collect" | "exit";
+export type StoryInteractKindPayload = "npc" | "object" | "inspect" | "collect" | "wildlife" | "exit";
 
 export interface StoryInteractTargetPayload {
   id: string | null;
@@ -261,6 +263,13 @@ export interface StoryInteractionPayload {
   characterId?: string;
   dialogueId?: string;
   collectibleId?: string;
+}
+
+/** Phaser -> React: the player observed a wildlife species. */
+export interface StoryWildlifeObservedPayload {
+  wildlifeId: string;
+  species: string;
+  observation: string;
 }
 
 export interface StoryLocationDiscoveredPayload {
@@ -373,6 +382,7 @@ export interface GameEventMap {
   STORY_INTERACT_TARGET_CHANGED: StoryInteractTargetPayload;
   STORY_INTERACTION_REQUESTED: StoryInteractionPayload;
   STORY_LOCATION_DISCOVERED: StoryLocationDiscoveredPayload;
+  STORY_WILDLIFE_OBSERVED: StoryWildlifeObservedPayload;
   STORY_EXIT_ENTERED: StoryExitPayload;
   /** Phaser -> React: the player is standing near a locked exit (no travel). */
   STORY_EXIT_LOCKED: StoryExitLockedPayload | null;

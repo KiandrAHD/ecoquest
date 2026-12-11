@@ -23,6 +23,8 @@ import {
 import { resolveObjectiveWorldTarget } from "@/features/story-mode/storyGuidance";
 import { useGameStore } from "@/stores/gameStore";
 import { resolveStoryWorldEffect } from "@/engine/story-mode/worldEffectMapping";
+import { wildlifeForRegion } from "@/data/story-mode/wildlifeDefinitions";
+import type { StoryWildlifeDefinition } from "@/data/story-mode/wildlifeDefinitions";
 import {
   cameraZoomFor,
   canStandAt,
@@ -53,9 +55,17 @@ import {
   type IsoBounds,
   type IsoProjection,
 } from "./storyIso";
-import { drawStoryBlocker, drawStoryProp, drawStoryTerrain, storyBlockFoot, storyPropFoot } from "./storyIsoRender";
+import { drawStoryBlocker, drawStoryProp, drawStoryExitGate, drawStoryTerrain, storyBlockFoot, storyPropFoot } from "./storyIsoRender";
 import { collisionDebugEnabled, STORY_DEBUG_KEY } from "./collisionDebug";
 import { drawCollisionDebugOverlay } from "./collisionDebugOverlay";
+import { collectibleVisual } from "@/data/story-mode/collectibleVisuals";
+import { drawStoryCollectible } from "./storyCollectibleArt";
+import { drawWorldConsequence } from "./storyWorldConsequenceArt";
+import {
+  createWildlifeActor,
+  stepWildlife,
+  type StoryWildlifeActor,
+} from "./storyWildlifeRenderer";
 
 const SPEED = 190;
 /** Foot collision box half-extents (logical world pixels). */
@@ -116,6 +126,8 @@ export class StoryWorldScene extends Phaser.Scene {
   private interacting = false;
   private targetId: string | null = null;
   private target: Interactable | null = null;
+  /** Interactive wildlife in range (separate from story interactables). */
+  private targetWildlife: StoryWildlifeDefinition | null = null;
   /** Exit in range with its requirements met; travels on E. */
   private targetExit: StoryRegionMap["exits"][number] | null = null;
   /** Locked exit in range (no travel) — surfaced to the HUD as an explanation. */
@@ -159,6 +171,17 @@ export class StoryWorldScene extends Phaser.Scene {
     targetY: number;
     waitUntil: number;
   }> = [];
+  /** Physical collectible objects, keyed by interactable id (collect kinds only). */
+  private collectibleObjects = new Map<
+    string,
+    { item: Interactable; container: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text }
+  >();
+  /** Wildlife actors in this region (presentation only). */
+  private wildlifeActors: StoryWildlifeActor[] = [];
+  /** Persistent consequence structures, rebuilt from `regionStates`. */
+  private consequenceObjects: Phaser.GameObjects.GameObject[] = [];
+  private lastConsequenceState: string | null = null;
+  private unsubStoryState: (() => void) | null = null;
 
   constructor() {
     super({ key: SCENE_KEYS.STORY_WORLD });
@@ -175,6 +198,10 @@ export class StoryWorldScene extends Phaser.Scene {
     this.blockers = [];
     this.npcActors = [];
     this.npcAmbients = [];
+    this.collectibleObjects.clear();
+    this.wildlifeActors = [];
+    this.consequenceObjects = [];
+    this.lastConsequenceState = null;
     this.tapRoute = [];
     this.paused = false;
     this.dialogueOpen = false;
@@ -185,6 +212,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.lastStaminaReport = -1;
     this.targetId = null;
     this.target = null;
+    this.targetWildlife = null;
     this.targetExit = null;
     this.nearbyLockedExit = null;
     this.lastLockedExitId = null;
@@ -214,6 +242,8 @@ export class StoryWorldScene extends Phaser.Scene {
     this.renderInteractables();
     this.validExits = this.map.exits.filter((exit) => validateStoryExit(exit, this.map).valid);
     this.renderExits();
+    this.renderWildlife();
+    this.renderWorldConsequences();
     this.drawWorldEffectSign();
     this.createPlayer();
     this.createPrompt();
@@ -223,6 +253,9 @@ export class StoryWorldScene extends Phaser.Scene {
     this.bindBridge();
     this.setupCamera();
     this.bindNavigation();
+    // Live consequence updates: a choice committed while the scene is live
+    // rebuilds the region's structure without a reload or a re-entry.
+    this.unsubStoryState = this.onStoryStateChanged(() => this.syncWorldConsequences());
 
     gameBridge.emit(GAME_EVENTS.STORY_SCENE_READY, {
       regionId: this.map.regionId,
@@ -251,6 +284,7 @@ export class StoryWorldScene extends Phaser.Scene {
     this.updateZones();
     this.updateExits();
     this.updateNpcs(time, delta);
+    this.updateWildlife(time, delta);
     this.reportPlayerMoved();
   }
 
@@ -432,6 +466,7 @@ export class StoryWorldScene extends Phaser.Scene {
 
   private renderInteractables(): void {
     const playerAccent = getStoryCharacter("player")?.accent ?? "#3f7a52";
+    const collected = new Set(useGameStore.getState().storyMode.collectedItemIds);
     for (const item of this.map.interactables) {
       const at = this.project(item.x, item.y);
       if (item.kind === "npc") {
@@ -450,9 +485,13 @@ export class StoryWorldScene extends Phaser.Scene {
           waitUntil: 0,
         });
         this.bindInteractHit(actor.container, item, true);
+      } else if (item.kind === "collect") {
+        // Collected items never reappear: the journal owns them from now on.
+        if (item.collectibleId && collected.has(item.collectibleId)) continue;
+        this.createCollectibleObject(item, at);
       } else {
         const marker = this.add.graphics();
-        const color = item.kind === "collect" ? 0x9a70c7 : 0x4f8fb0;
+        const color = 0x4f8fb0;
         marker.fillStyle(color, 1).fillRoundedRect(-11, -30, 22, 22, 6);
         marker.fillStyle(0xfffffb, 0.9).fillRoundedRect(-7, -26, 14, 14, 4);
         marker.fillStyle(color, 1).fillTriangle(-4, -12, 4, -12, 0, -4);
@@ -470,8 +509,9 @@ export class StoryWorldScene extends Phaser.Scene {
         this.bindInteractHit(container, item, false);
       }
 
-      this.add
-        .text(at.x, at.y - 46, item.label, {
+      const labelY = item.kind === "collect" ? -58 : -46;
+      const label = this.add
+        .text(at.x, at.y + labelY, item.label, {
           fontFamily: "Nunito, sans-serif",
           fontSize: "12px",
           color: "#20302b",
@@ -480,6 +520,68 @@ export class StoryWorldScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(at.y + 0.5);
+      const existing = this.collectibleObjects.get(item.id);
+      if (existing) existing.label = label;
+    }
+  }
+
+  /** Physical model for one collectible, plus a soft glow so it reads as loot. */
+  private createCollectibleObject(item: Interactable, at: { x: number; y: number }): void {
+    const visual = item.collectibleId ? collectibleVisual(item.collectibleId) : undefined;
+    const g = this.add.graphics();
+    if (visual) drawStoryCollectible(g, visual.kind, 0, 0, visual.scale ?? 1);
+    else {
+      g.fillStyle(0x9a70c7, 1).fillRoundedRect(-11, -30, 22, 22, 6);
+      g.fillStyle(0xfffffb, 0.9).fillRoundedRect(-7, -26, 14, 14, 4);
+    }
+    const glow = this.add.graphics();
+    glow.fillStyle(visual?.glow ?? 0xfff3c4, 0.22).fillEllipse(0, 0, 34, 13);
+    const container = this.add.container(at.x, at.y, [glow, g]).setDepth(at.y);
+    if (!this.reducedMotion) {
+      this.tweens.add({
+        targets: glow,
+        alpha: 0.55,
+        duration: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    }
+    this.bindInteractHit(container, item, false);
+    this.collectibleObjects.set(item.id, {
+      item,
+      container,
+      label: null as unknown as Phaser.GameObjects.Text,
+    });
+  }
+
+  /**
+   * Removes a collected item from the world with a short lift + fade. Reduced
+   * motion destroys it immediately. Idempotent: a second call is a no-op.
+   */
+  private removeCollectibleVisual(itemId: string, collectibleId?: string): void {
+    for (const [interactableId, record] of this.collectibleObjects) {
+      if (interactableId !== itemId && record.item.collectibleId !== collectibleId) continue;
+      this.collectibleObjects.delete(interactableId);
+      const { container, label } = record;
+      if (label) {
+        this.tweens.killTweensOf(label);
+        label.destroy();
+      }
+      this.tweens.killTweensOf(container);
+      if (this.reducedMotion) {
+        container.destroy(true);
+        continue;
+      }
+      this.tweens.add({
+        targets: container,
+        y: container.y - 22,
+        alpha: 0,
+        scale: 0.7,
+        duration: 420,
+        ease: "Cubic.easeOut",
+        onComplete: () => container.destroy(true),
+      });
     }
   }
 
@@ -501,14 +603,20 @@ export class StoryWorldScene extends Phaser.Scene {
   }
 
   private renderExits(): void {
+    const storyState = useGameStore.getState().storyMode;
     for (const exit of this.map.exits) {
       const at = this.project(exit.x, exit.y);
-      const marker = this.add.circle(at.x, at.y, 22, this.map.palette.accent, 0.45).setDepth(at.y);
+      // Physical gateway for every transition; the ring + label only add the
+      // interaction affordance on top of it.
+      const unlocked = evaluateStoryConditions(storyState, exit.requires);
+      const gate = this.add.graphics().setDepth(at.y);
+      drawStoryExitGate(gate, at.x, at.y, this.map.palette.accent, !unlocked);
+      const marker = this.add.circle(at.x, at.y, 22, this.map.palette.accent, 0.32).setDepth(at.y - 0.5);
       if (!this.reducedMotion) {
-        this.tweens.add({ targets: marker, alpha: 0.85, duration: 800, yoyo: true, repeat: -1 });
+        this.tweens.add({ targets: marker, alpha: 0.7, duration: 800, yoyo: true, repeat: -1 });
       }
       this.add
-        .text(at.x, at.y - 40, exit.label, {
+        .text(at.x, at.y - 70, exit.label, {
           fontFamily: "Nunito, sans-serif",
           fontSize: "12px",
           color: "#20302b",
@@ -518,6 +626,96 @@ export class StoryWorldScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(at.y + 0.5);
     }
+  }
+
+  /** Wildlife layer: deterministic species drawn at their authored posts. */
+  private renderWildlife(): void {
+    for (const definition of wildlifeForRegion(this.map.regionId)) {
+      const at = this.project(definition.x, definition.y);
+      const actor = createWildlifeActor(this, definition, at);
+      if (definition.interactive) {
+        const hit = this.add
+          .circle(0, -8, 17, 0xffffff, 0.001)
+          .setInteractive({ useHandCursor: true })
+          .on("pointerup", () => this.observeWildlife(definition))
+          .on("pointerdown", (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event?: Event) => {
+            event?.stopPropagation?.();
+          });
+        actor.container.add(hit);
+      }
+      this.wildlifeActors.push(actor);
+    }
+  }
+
+  private updateWildlife(time: number, delta: number): void {
+    const frozen = this.paused || this.dialogueOpen || this.restarting || this.reducedMotion;
+    for (const actor of this.wildlifeActors) {
+      stepWildlife(actor, time, delta, frozen);
+      const at = this.project(actor.x, actor.y);
+      actor.container.setPosition(at.x, at.y).setDepth(at.y);
+    }
+  }
+
+  /**
+   * Persistent world consequences: one structure per committed choice,
+   * reconstructed from `regionStates` (the single source of truth). Safe to
+   * call repeatedly — the previous structure is always destroyed first, so a
+   * live update can never stack duplicate objects.
+   */
+  private renderWorldConsequences(): void {
+    this.destroyConsequenceObjects();
+    const storyState = useGameStore.getState().storyMode;
+    const effect = resolveStoryWorldEffect(this.map.regionId, storyState);
+    this.lastConsequenceState = effect?.state ?? null;
+    if (!effect) return;
+    const anchor =
+      this.map.interactables.find((item) => item.id === effect.anchorId) ??
+      this.map.landmarks.find((item) => item.id === effect.anchorId);
+    if (!anchor) return;
+    const at = this.project(anchor.x, anchor.y);
+    const g = this.add.graphics().setDepth(at.y + 0.2);
+    // Draw offset so the structure sits beside the anchor, not on top of it.
+    const drawn = drawWorldConsequence(g, effect.state, at.x + 34, at.y + 4);
+    if (!drawn) {
+      g.destroy();
+      return;
+    }
+    this.consequenceObjects.push(g);
+    if (!this.reducedMotion) {
+      g.setAlpha(0);
+      this.tweens.add({ targets: g, alpha: 1, duration: 380 });
+    }
+  }
+
+  private destroyConsequenceObjects(): void {
+    for (const object of this.consequenceObjects) {
+      try {
+        this.tweens.killTweensOf(object);
+        object.destroy();
+      } catch {
+        // Scene torn down; the display list is already gone.
+      }
+    }
+    this.consequenceObjects = [];
+  }
+
+  /** Live rebuild hook: only redraws structures when the resolved variant changed. */
+  private syncWorldConsequences(): void {
+    // Collected items leave the world immediately (works for both the E-key
+    // pickup and the document viewer's save-to-journal button).
+    const collected = new Set(useGameStore.getState().storyMode.collectedItemIds);
+    for (const record of this.map.interactables) {
+      if (record.kind !== "collect" || !record.collectibleId) continue;
+      if (collected.has(record.collectibleId) && this.collectibleObjects.has(record.id)) {
+        this.removeCollectibleVisual(record.id, record.collectibleId);
+        if (this.target?.id === record.id) this.target = null;
+      }
+    }
+    const effect = resolveStoryWorldEffect(this.map.regionId, useGameStore.getState().storyMode);
+    const next = effect?.state ?? null;
+    if (next === this.lastConsequenceState && this.consequenceObjects.length > 0) return;
+    if (next === this.lastConsequenceState && next === null) return;
+    this.renderWorldConsequences();
   }
 
   private createAtmosphere(): void {
@@ -748,8 +946,9 @@ export class StoryWorldScene extends Phaser.Scene {
 
     if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
       // Same validated handler for both input paths: exit when in range,
-      // otherwise the selected interactable.
+      // otherwise the selected interactable or nearby wildlife.
       if (this.targetExit) this.enterExit(this.targetExit);
+      else if (this.targetWildlife) this.observeWildlife(this.targetWildlife);
       else this.interact(this.target);
     }
     if (move.facing) {
@@ -807,7 +1006,11 @@ export class StoryWorldScene extends Phaser.Scene {
     }
     let best: Interactable | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
+    const collected = new Set(storyState.collectedItemIds);
     for (const item of this.map.interactables) {
+      // A saved collectible has no world object any more, so it can never be
+      // targeted (or re-collected) after a reload or a region re-entry.
+      if (item.kind === "collect" && item.collectibleId && collected.has(item.collectibleId)) continue;
       if (!evaluateStoryConditions(storyState, item.conditions)) continue;
       const pos = this.livePosition(item);
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, pos.x, pos.y);
@@ -817,15 +1020,65 @@ export class StoryWorldScene extends Phaser.Scene {
       }
     }
     const bestPos = best ? this.livePosition(best) : null;
-    const bestKey = best && bestPos ? `${best.id}:${Math.round(bestPos.x)}:${Math.round(bestPos.y)}` : null;
+    // Wildlife only competes when no story interactable is closer: a mandatory
+    // NPC/inspect/collect must never lose its prompt to a passing butterfly.
+    let bestWildlife: StoryWildlifeDefinition | null = null;
+    for (const actor of this.wildlifeActors) {
+      if (!actor.definition.interactive) continue;
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, actor.x, actor.y);
+      if (distance <= INTERACT_RADIUS && distance < bestDistance) {
+        best = null;
+        bestWildlife = actor.definition;
+        bestDistance = distance;
+      }
+    }
+    const wildlifePos = bestWildlife ? this.wildlifePosition(bestWildlife.id) : null;
+    const bestKey =
+      bestWildlife && wildlifePos
+        ? `wildlife:${bestWildlife.id}`
+        : best && bestPos
+          ? `${best.id}:${Math.round(bestPos.x)}:${Math.round(bestPos.y)}`
+          : null;
     if (bestKey !== null && bestKey === this.targetId) return;
     this.setInteractionTarget(
-      best
-        ? { id: best.id, label: best.label, prompt: best.prompt, kind: best.kind }
-        : { id: null, label: "", prompt: "", kind: null },
+      bestWildlife
+        ? { id: `wildlife:${bestWildlife.id}`, label: bestWildlife.species, prompt: bestWildlife.prompt, kind: "wildlife" }
+        : best
+          ? { id: best.id, label: best.label, prompt: best.prompt, kind: best.kind }
+          : { id: null, label: "", prompt: "", kind: null },
       null,
       best,
+      bestWildlife ? wildlifePos : null,
     );
+  }
+
+  /** Live logical position of an interactive wildlife actor. */
+  private wildlifePosition(id: string): { x: number; y: number } | null {
+    const actor = this.wildlifeActors.find((entry) => entry.definition.id === id);
+    return actor ? { x: actor.x, y: actor.y } : null;
+  }
+
+  /** Observe an animal: records the species idempotently (reuses discovery ids). */
+  private observeWildlife(definition: StoryWildlifeDefinition): void {
+    if (this.interacting || this.paused || this.restarting || this.dialogueOpen) return;
+    const actor = this.wildlifeActors.find((entry) => entry.definition.id === definition.id);
+    if (actor) {
+      const dx = actor.x - this.player.x;
+      const dy = actor.y - this.player.y;
+      const face: Facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+      this.facing = face;
+      this.playerActor.setFacing(face);
+      this.playerActor.react();
+    }
+    this.interacting = true;
+    gameBridge.emit(GAME_EVENTS.STORY_WILDLIFE_OBSERVED, {
+      wildlifeId: definition.id,
+      species: definition.species,
+      observation: definition.observation,
+    });
+    this.time.delayedCall(180, () => {
+      this.interacting = false;
+    });
   }
 
   /** "Jalan ke Whispering Woods" → "Whispering Woods" for the action prompt. */
@@ -864,13 +1117,22 @@ export class StoryWorldScene extends Phaser.Scene {
     payload: StoryInteractTargetPayload,
     exit: StoryRegionMap["exits"][number] | null,
     item: Interactable | null,
+    wildlifePosition: { x: number; y: number } | null = null,
   ): void {
-    const position = exit ? { x: exit.x, y: exit.y } : item ? this.livePosition(item) : null;
-    const key = payload.id && position ? `${payload.id}:${Math.round(position.x)}:${Math.round(position.y)}:${payload.kind}` : null;
+    const position = exit ? { x: exit.x, y: exit.y } : item ? this.livePosition(item) : wildlifePosition;
+    const key =
+      payload.kind === "wildlife"
+        ? payload.id
+        : payload.id && position
+          ? `${payload.id}:${Math.round(position.x)}:${Math.round(position.y)}:${payload.kind}`
+          : null;
     if (key === this.targetId) return;
     this.targetId = key;
     this.targetExit = exit;
     this.target = item;
+    this.targetWildlife = wildlifePosition
+      ? this.wildlifeActors.find((entry) => `wildlife:${entry.definition.id}` === payload.id)?.definition ?? null
+      : null;
     if (payload.id && position && this.prompt) {
       const at = this.project(position.x, position.y);
       this.prompt.setText(`E — ${payload.prompt}`).setPosition(at.x, at.y - 65).setVisible(true);
@@ -882,6 +1144,16 @@ export class StoryWorldScene extends Phaser.Scene {
 
   private interact(item: Interactable | null): void {
     if (!item || this.interacting || this.paused || this.restarting || this.dialogueOpen) return;
+    // A collected item is no longer in the world; refuse it even if a stale
+    // reference survived (defence in depth against double-collection).
+    if (
+      item.kind === "collect" &&
+      item.collectibleId &&
+      useGameStore.getState().storyMode.collectedItemIds.includes(item.collectibleId)
+    ) {
+      this.removeCollectibleVisual(item.id, item.collectibleId);
+      return;
+    }
     const pos = this.livePosition(item);
     const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, pos.x, pos.y);
     if (distance > INTERACT_RADIUS + 5) return;
@@ -1347,6 +1619,7 @@ export class StoryWorldScene extends Phaser.Scene {
       gameBridge.on(GAME_EVENTS.STORY_REQUEST_INTERACT, () => {
         if (this.restarting || this.paused || this.dialogueOpen) return;
         if (this.targetExit) this.enterExit(this.targetExit);
+        else if (this.targetWildlife) this.observeWildlife(this.targetWildlife);
         else this.interact(this.target);
       }),
       gameBridge.on(GAME_EVENTS.PLAYER_INPUT, (payload) => {
@@ -1376,11 +1649,33 @@ export class StoryWorldScene extends Phaser.Scene {
   private cleanupRun(): void {
     for (const fn of this.cleanup) fn();
     this.cleanup = [];
+    this.unsubStoryState?.();
+    this.unsubStoryState = null;
     // Destroy (not just forget) navigation + debug visuals so a restarted or
     // reused scene can never inherit markers, routes, rings, or the grid.
     this.clearNavMarker();
     this.navRevision = 0;
     this.resetDebugOverlay();
+    this.destroyConsequenceObjects();
+    for (const record of this.collectibleObjects.values()) {
+      try {
+        this.tweens.killTweensOf(record.container);
+        if (record.label) record.label.destroy();
+        record.container.destroy(true);
+      } catch {
+        // Already destroyed with the scene.
+      }
+    }
+    this.collectibleObjects.clear();
+    for (const actor of this.wildlifeActors) {
+      try {
+        actor.destroy();
+      } catch {
+        // Already destroyed with the scene.
+      }
+    }
+    this.wildlifeActors = [];
+    this.lastConsequenceState = null;
     this.npcActors = [];
     this.npcAmbients = [];
     this.tapRoute = [];

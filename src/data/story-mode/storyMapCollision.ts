@@ -47,6 +47,22 @@ const PROP_FOOTPRINT: Record<string, { w: number; h: number }> = {
   "compass-stone": { w: 1, h: 1 },
   "sick-tree": { w: 1, h: 1 },
   "fallen-log": { w: 2, h: 1 },
+  // Biome vegetation — trees/palms/bamboo block at the trunk tile.
+  palm: { w: 1, h: 1 },
+  bamboo: { w: 1, h: 1 },
+  banana: { w: 1, h: 1 },
+  pine: { w: 1, h: 1 },
+  "ancient-tree": { w: 1, h: 1 },
+  // Town structures.
+  cart: { w: 2, h: 1 },
+  signpost: { w: 1, h: 1 },
+  haystack: { w: 1, h: 1 },
+  "trash-bin": { w: 1, h: 1 },
+  // Ruins.
+  "ruin-pillar": { w: 1, h: 1 },
+  "ruin-wall": { w: 3, h: 1 },
+  "standing-stone": { w: 1, h: 1 },
+  statue: { w: 1, h: 1 },
 };
 
 /**
@@ -66,6 +82,21 @@ const NON_BLOCKING = new Set<string>([
   "canopy-shadow",
   // A wooden gateway arch is walked under, never into.
   "arch-gate",
+  // Biome ground cover.
+  "reed",
+  "fern-cluster",
+  "flowering-bush",
+  "moss-rock",
+  "vine",
+  // Small street furniture is decorative, never a wall.
+  "pot",
+  "planter",
+  "chair",
+  "table",
+  // Atmosphere layers are always non-solid.
+  "waterfall",
+  "cloud",
+  "mist",
 ]);
 
 /**

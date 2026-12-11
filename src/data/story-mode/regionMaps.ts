@@ -80,7 +80,45 @@ export type StoryPropKind =
   | "mushrooms"
   | "roots"
   | "canopy-shadow"
-  | "arch-gate";
+  | "arch-gate"
+  // --- biome vegetation (varied per region) ---
+  | "palm"
+  | "bamboo"
+  | "banana"
+  | "pine"
+  | "reed"
+  | "fern-cluster"
+  | "flowering-bush"
+  | "moss-rock"
+  | "ancient-tree"
+  | "vine"
+  // --- settlement / town life ---
+  | "cart"
+  | "pot"
+  | "planter"
+  | "chair"
+  | "table"
+  | "trash-bin"
+  | "signpost"
+  | "haystack"
+  // --- ruins / ancient valley ---
+  | "ruin-pillar"
+  | "ruin-wall"
+  | "standing-stone"
+  | "statue"
+  // --- atmosphere ---
+  | "waterfall"
+  | "cloud"
+  | "mist";
+
+/** Visual biome identity. Drives vegetation defaults and the wildlife layer. */
+export type StoryBiomeId =
+  | "farmland"
+  | "rainforest"
+  | "riverland"
+  | "townland"
+  | "highland"
+  | "ancient";
 
 export interface StoryProp {
   kind: StoryPropKind;
@@ -119,6 +157,8 @@ export interface StoryRegionMap {
   tileSize: number;
   cols: number;
   rows: number;
+  /** Visual biome identity (vegetation defaults + wildlife theme). */
+  biome: StoryBiomeId;
   palette: {
     ground: number;
     groundAlt: number;
@@ -163,6 +203,7 @@ const GREENHAVEN: StoryRegionMap = {
   tileSize: STORY_TILE_SIZE,
   cols: 40,
   rows: 30,
+  biome: "farmland",
   palette: { ground: 0xcfe6b8, groundAlt: 0xbfdca6, path: 0xe6d9b0, water: 0x6fb3d8, wall: 0x8a6a4a, accent: 0x7ab04a },
   spawn: { tileX: 20, tileY: 16, facing: "down" },
   blockers: [
@@ -237,6 +278,29 @@ const GREENHAVEN: StoryRegionMap = {
     { kind: "algae-patch", x: 5, y: 23, w: 2, ground: true },
     { kind: "river-foam", x: 25, y: 25, w: 2, ground: true },
     { kind: "arch-gate", x: 37, y: 17, w: 3, h: 2 },
+    // --- farmland biome detail -------------------------------------------
+    { kind: "palm", x: 1, y: 5 },
+    { kind: "palm", x: 38, y: 3 },
+    { kind: "banana", x: 13, y: 4 },
+    { kind: "banana", x: 26, y: 4 },
+    { kind: "bamboo", x: 33, y: 12 },
+    { kind: "haystack", x: 7, y: 18 },
+    { kind: "haystack", x: 31, y: 13 },
+    { kind: "cart", x: 13, y: 17, w: 2, h: 1 },
+    { kind: "planter", x: 18, y: 9, w: 2, h: 1 },
+    { kind: "planter", x: 25, y: 18, w: 2, h: 1 },
+    { kind: "pot", x: 9, y: 12 },
+    { kind: "pot", x: 28, y: 17 },
+    { kind: "signpost", x: 19, y: 14 },
+    { kind: "flowering-bush", x: 30, y: 14, ground: true },
+    { kind: "flowering-bush", x: 9, y: 16, ground: true },
+    { kind: "reed", x: 10, y: 23, w: 2, h: 1, ground: true },
+    { kind: "reed", x: 16, y: 23, w: 2, h: 1, ground: true },
+    { kind: "reed", x: 28, y: 23, w: 2, h: 1, ground: true },
+    { kind: "fern-cluster", x: 6, y: 18, ground: true },
+    { kind: "fern-cluster", x: 34, y: 21, ground: true },
+    { kind: "moss-rock", x: 4, y: 21, ground: true },
+    { kind: "flowers", x: 15, y: 18, w: 1, h: 1 },
   ],
   landmarks: [
     { id: "greenhaven-market-square", label: "Alun-Alun Desa", x: 20, y: 12 },
@@ -297,6 +361,7 @@ const WOODS: StoryRegionMap = {
   tileSize: STORY_TILE_SIZE,
   cols: 44,
   rows: 32,
+  biome: "rainforest",
   palette: { ground: 0xa8cf96, groundAlt: 0x93c184, path: 0xc7b184, water: 0x5fa8b8, wall: 0x4c3a28, accent: 0x3f7a4a },
   spawn: { tileX: 3, tileY: 16, facing: "right" },
   blockers: [
@@ -397,6 +462,25 @@ const WOODS: StoryRegionMap = {
     { kind: "canopy-shadow", x: 15, y: 8, w: 4, h: 2, ground: true },
     { kind: "canopy-shadow", x: 26, y: 25, w: 4, h: 2, ground: true },
     { kind: "canopy-shadow", x: 8, y: 25, w: 3, h: 2, ground: true },
+    // --- rainforest biome detail -----------------------------------------
+    { kind: "bamboo", x: 14, y: 7 },
+    { kind: "bamboo", x: 30, y: 6 },
+    { kind: "bamboo", x: 10, y: 24 },
+    { kind: "banana", x: 36, y: 8 },
+    { kind: "banana", x: 7, y: 9 },
+    { kind: "ancient-tree", x: 40, y: 10 },
+    { kind: "ancient-tree", x: 2, y: 26 },
+    { kind: "vine", x: 19, y: 11, ground: true },
+    { kind: "vine", x: 28, y: 14, ground: true },
+    { kind: "fern-cluster", x: 12, y: 15, ground: true },
+    { kind: "fern-cluster", x: 32, y: 18, ground: true },
+    { kind: "fern-cluster", x: 18, y: 22, ground: true },
+    { kind: "moss-rock", x: 7, y: 19, ground: true },
+    { kind: "moss-rock", x: 34, y: 24, ground: true },
+    { kind: "mushrooms", x: 22, y: 20, ground: true, variant: 2 },
+    { kind: "flowers", x: 15, y: 14, w: 1, h: 1 },
+    { kind: "canopy-shadow", x: 33, y: 11, w: 3, h: 2, ground: true },
+    { kind: "canopy-shadow", x: 6, y: 20, w: 3, h: 2, ground: true },
   ],
   landmarks: [
     { id: "woods-ranger-station", label: "Pos Peneliti", x: 4, y: 16 },
@@ -441,6 +525,7 @@ const RIVER: StoryRegionMap = {
   tileSize: STORY_TILE_SIZE,
   cols: 44,
   rows: 30,
+  biome: "riverland",
   palette: { ground: 0xc8e2d0, groundAlt: 0xb4d8bf, path: 0xe0d4ac, water: 0x4f8fb0, wall: 0x6a6a72, accent: 0x4f8fb0 },
   spawn: { tileX: 3, tileY: 9, facing: "right" },
   blockers: [...border(44, 30), rect(6, 6, 4, 3, "rock"), rect(34, 21, 5, 3, "rock"), rect(16, 22, 4, 3, "building")],
@@ -490,6 +575,22 @@ const RIVER: StoryRegionMap = {
     { kind: "flowers", x: 28, y: 19, w: 1, h: 1 },
     { kind: "rock-cluster", x: 7, y: 19, w: 2, h: 1 },
     { kind: "rock-cluster", x: 33, y: 18, w: 2, h: 1 },
+    // --- riverland biome detail ------------------------------------------
+    { kind: "waterfall", x: 5, y: 13, w: 2, h: 1, ground: true },
+    { kind: "waterfall", x: 39, y: 14, w: 2, h: 1, ground: true },
+    { kind: "reed", x: 3, y: 18, w: 2, h: 1, ground: true },
+    { kind: "reed", x: 15, y: 18, w: 2, h: 1, ground: true },
+    { kind: "reed", x: 25, y: 18, w: 2, h: 1, ground: true },
+    { kind: "reed", x: 40, y: 18, w: 2, h: 1, ground: true },
+    { kind: "palm", x: 2, y: 16 },
+    { kind: "palm", x: 42, y: 23 },
+    { kind: "palm", x: 19, y: 8 },
+    { kind: "fern-cluster", x: 13, y: 20, ground: true },
+    { kind: "fern-cluster", x: 31, y: 20, ground: true },
+    { kind: "moss-rock", x: 22, y: 19, ground: true },
+    { kind: "flowers", x: 18, y: 20, w: 1, h: 1 },
+    { kind: "flowers", x: 37, y: 20, w: 1, h: 1 },
+    { kind: "signpost", x: 8, y: 9 },
   ],
   landmarks: [
     { id: "river-upstream", label: "Hulu Jernih", x: 10, y: 18 },
@@ -530,6 +631,7 @@ const EMBERFIELD: StoryRegionMap = {
   tileSize: STORY_TILE_SIZE,
   cols: 42,
   rows: 32,
+  biome: "townland",
   palette: { ground: 0xe6d2a8, groundAlt: 0xdcc48f, path: 0xc9a86a, water: 0x6fb3d8, wall: 0x9a5f3a, accent: 0xc58b3a },
   spawn: { tileX: 3, tileY: 16, facing: "right" },
   blockers: [
@@ -565,6 +667,24 @@ const EMBERFIELD: StoryRegionMap = {
     { kind: "flowers", x: 17, y: 18, w: 2, h: 1 },
     { kind: "flowers", x: 27, y: 18, w: 2, h: 1 },
     { kind: "rock-cluster", x: 5, y: 25, w: 2, h: 1 },
+    // --- townland biome detail -------------------------------------------
+    { kind: "cart", x: 22, y: 17, w: 2, h: 1 },
+    { kind: "pot", x: 16, y: 13 },
+    { kind: "pot", x: 30, y: 13 },
+    { kind: "planter", x: 17, y: 15, w: 2, h: 1 },
+    { kind: "planter", x: 27, y: 15, w: 2, h: 1 },
+    { kind: "chair", x: 19, y: 17 },
+    { kind: "chair", x: 25, y: 17 },
+    { kind: "table", x: 27, y: 13 },
+    { kind: "trash-bin", x: 14, y: 12, variant: 0 },
+    { kind: "trash-bin", x: 31, y: 16, variant: 1 },
+    { kind: "trash-bin", x: 10, y: 15, variant: 2 },
+    { kind: "signpost", x: 20, y: 14 },
+    { kind: "haystack", x: 7, y: 13 },
+    { kind: "flowering-bush", x: 35, y: 15, ground: true },
+    { kind: "flowering-bush", x: 4, y: 21, ground: true },
+    { kind: "flowers", x: 12, y: 17, w: 2, h: 1 },
+    { kind: "flowers", x: 33, y: 19, w: 2, h: 1 },
   ],
   landmarks: [{ id: "emberfield-market", label: "Pasar Emberfield", x: 20, y: 12 }],
   interactables: [
@@ -598,6 +718,7 @@ const SUNPEAK: StoryRegionMap = {
   tileSize: STORY_TILE_SIZE,
   cols: 42,
   rows: 30,
+  biome: "highland",
   palette: { ground: 0xe8dcae, groundAlt: 0xd8c98c, path: 0xc9b072, water: 0x6fb3d8, wall: 0x8a7a5a, accent: 0xd0a94a },
   spawn: { tileX: 3, tileY: 15, facing: "right" },
   blockers: [...border(42, 30), rect(8, 6, 4, 3, "rock"), rect(20, 8, 5, 4, "rock"), rect(30, 18, 5, 4, "rock"), rect(14, 20, 4, 3, "rock")],
@@ -620,6 +741,26 @@ const SUNPEAK: StoryRegionMap = {
     { kind: "bush", x: 30, y: 18 },
     { kind: "rock-cluster", x: 7, y: 24, w: 2, h: 1 },
     { kind: "rock-cluster", x: 34, y: 24, w: 2, h: 1 },
+    // --- highland biome detail -------------------------------------------
+    { kind: "pine", x: 5, y: 6 },
+    { kind: "pine", x: 15, y: 6 },
+    { kind: "pine", x: 27, y: 5 },
+    { kind: "pine", x: 38, y: 6 },
+    { kind: "pine", x: 9, y: 22 },
+    { kind: "pine", x: 31, y: 22 },
+    { kind: "moss-rock", x: 13, y: 14, ground: true },
+    { kind: "moss-rock", x: 36, y: 14, ground: true },
+    { kind: "haystack", x: 8, y: 17 },
+    { kind: "haystack", x: 33, y: 17 },
+    { kind: "cart", x: 24, y: 16, w: 2, h: 1 },
+    { kind: "signpost", x: 20, y: 15 },
+    { kind: "planter", x: 17, y: 19, w: 2, h: 1 },
+    { kind: "flowers", x: 12, y: 18, w: 2, h: 1 },
+    { kind: "flowers", x: 28, y: 19, w: 2, h: 1 },
+    { kind: "mist", x: 10, y: 26, w: 4, h: 1, ground: true },
+    { kind: "mist", x: 30, y: 8, w: 4, h: 1, ground: true },
+    { kind: "cloud", x: 18, y: 3, w: 3, h: 1, ground: true },
+    { kind: "cloud", x: 38, y: 12, w: 2, h: 1, ground: true },
   ],
   landmarks: [{ id: "sunpeak-ridge", label: "Punggungan Berangin", x: 22, y: 16 }],
   interactables: [
@@ -653,6 +794,7 @@ const SANCTUARY: StoryRegionMap = {
   tileSize: STORY_TILE_SIZE,
   cols: 40,
   rows: 30,
+  biome: "ancient",
   palette: { ground: 0xbcd8a8, groundAlt: 0xa8ca94, path: 0xd8cc9a, water: 0x6fb3d8, wall: 0x4a5a44, accent: 0x5a8b5a },
   spawn: { tileX: 4, tileY: 15, facing: "right" },
   blockers: [
@@ -686,6 +828,30 @@ const SANCTUARY: StoryRegionMap = {
     { kind: "flowers", x: 14, y: 17, w: 2, h: 1 },
     { kind: "flowers", x: 27, y: 17, w: 2, h: 1 },
     { kind: "rock-cluster", x: 29, y: 24, w: 2, h: 1 },
+    // --- ancient-valley biome detail -------------------------------------
+    { kind: "ancient-tree", x: 2, y: 12 },
+    { kind: "ancient-tree", x: 38, y: 12 },
+    { kind: "ancient-tree", x: 12, y: 4 },
+    { kind: "ancient-tree", x: 27, y: 4 },
+    { kind: "ruin-pillar", x: 16, y: 10 },
+    { kind: "ruin-pillar", x: 24, y: 10, variant: 1 },
+    { kind: "ruin-pillar", x: 12, y: 18 },
+    { kind: "ruin-wall", x: 9, y: 12, w: 3, h: 1 },
+    { kind: "ruin-wall", x: 28, y: 12, w: 3, h: 1 },
+    { kind: "standing-stone", x: 17, y: 19, ground: true },
+    { kind: "standing-stone", x: 24, y: 19, ground: true },
+    { kind: "statue", x: 20, y: 10 },
+    { kind: "vine", x: 14, y: 9, ground: true },
+    { kind: "vine", x: 26, y: 20, ground: true },
+    { kind: "fern-cluster", x: 11, y: 16, ground: true },
+    { kind: "fern-cluster", x: 29, y: 16, ground: true },
+    { kind: "moss-rock", x: 6, y: 17, ground: true },
+    { kind: "moss-rock", x: 35, y: 16, ground: true },
+    { kind: "waterfall", x: 16, y: 26, w: 2, h: 1, ground: true },
+    { kind: "mist", x: 6, y: 26, w: 4, h: 1, ground: true },
+    { kind: "mist", x: 30, y: 6, w: 4, h: 1, ground: true },
+    { kind: "flowers", x: 15, y: 14, w: 2, h: 1 },
+    { kind: "flowers", x: 25, y: 14, w: 2, h: 1 },
   ],
   landmarks: [{ id: "sanctuary-heart", label: "Jantung Lembah", x: 20, y: 14 }],
   interactables: [

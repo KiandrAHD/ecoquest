@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StoryDialogueOverlay } from "./StoryDialogueOverlay";
 import { StoryJournalDialog } from "./StoryJournalDialog";
 import { StoryEndingOverlay } from "./StoryEndingOverlay";
+import { StoryDocumentViewer } from "./StoryDocumentViewer";
 import { StoryHud, type StoryRegionTransition } from "./StoryHud";
 import { GameCanvas } from "@/game/components/GameCanvas";
 import { VirtualController } from "@/features/game-ui/VirtualController";
@@ -12,6 +13,7 @@ import { useGameStore } from "@/stores/gameStore";
 import { getStoryRegion } from "@/data/story-mode/regionDefinitions";
 import { getStoryRegionMap } from "@/data/story-mode/regionMaps";
 import { STORY_QUEST_TYPE_LABEL } from "@/data/story-mode/questDefinitions";
+import { isStoryDocument } from "@/data/story-mode/documentDefinitions";
 import {
   dominantDirectionLabel,
   navigationStatusLine,
@@ -52,6 +54,7 @@ export function StoryModeScreen() {
   const [paused, setPaused] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [dialogueId, setDialogueId] = useState<string | null>(null);
+  const [documentItemId, setDocumentItemId] = useState<string | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
   const [player, setPlayer] = useState<StoryPlayerMovedPayload | null>(null);
   const [stamina, setStamina] = useState({ stamina: 100, sprinting: false, exhausted: false });
@@ -230,12 +233,23 @@ export function StoryModeScreen() {
       gameBridge.on(GAME_EVENTS.STORY_INTERACT_TARGET_CHANGED, (payload) => setTarget(payload)),
       gameBridge.on(GAME_EVENTS.STORY_INTERACTION_REQUESTED, (payload) => {
         if (payload.collectibleId) {
-          if (collectStoryItem(payload.collectibleId)) showToast("Koleksi baru tersimpan di jurnal.");
+          // Documents open before collection: paper stays on the notice board
+          // until the player explicitly saves it to the journal.
+          if (isStoryDocument(payload.collectibleId)) {
+            setDocumentItemId(payload.collectibleId);
+            gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_OPEN, {});
+          } else if (collectStoryItem(payload.collectibleId) === "new") {
+            showToast("Koleksi baru tersimpan di jurnal.");
+          }
         } else if (payload.dialogueId) {
           recordDialogueEvent(payload.dialogueId, payload.characterId, payload.objectId);
           setDialogueId(payload.dialogueId);
           gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_OPEN, {});
         }
+      }),
+      gameBridge.on(GAME_EVENTS.STORY_WILDLIFE_OBSERVED, (payload) => {
+        discoverStoryLocation(`wildlife:${payload.wildlifeId}`, payload.species);
+        showToast(`${payload.species}: ${payload.observation}`);
       }),
       gameBridge.on(GAME_EVENTS.STORY_LOCATION_DISCOVERED, (payload) => {
         discoverStoryLocation(payload.locationId, payload.label);
@@ -318,7 +332,7 @@ export function StoryModeScreen() {
   }, [activeTarget, exitRoute, map, objective, playerPos, regionTransition, route, worldTarget]);
 
   const togglePause = () => {
-    if (dialogueId || journalOpen || endingId) return;
+    if (dialogueId || documentItemId || journalOpen || endingId) return;
     if (paused) {
       gameBridge.emit(GAME_EVENTS.STORY_RESUME_GAME, {});
     } else {
@@ -406,6 +420,21 @@ export function StoryModeScreen() {
           />
         ) : null}
 
+        <StoryDocumentViewer
+          itemId={documentItemId}
+          onClose={() => {
+            setDocumentItemId(null);
+            gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_CLOSE, {});
+          }}
+          onSave={(itemId) => {
+            const outcome = collectStoryItem(itemId);
+            setDocumentItemId(null);
+            gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_CLOSE, {});
+            if (outcome === "new") showToast("Dokumen disimpan ke jurnal.");
+            else if (outcome === "duplicate") showToast("Dokumen sudah tersimpan di jurnal.");
+          }}
+        />
+
         {paused ? (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-ink/55 px-4">
             <div className="w-full max-w-sm rounded-card border border-border bg-paper p-6 text-center shadow-card">
@@ -440,7 +469,7 @@ export function StoryModeScreen() {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 p-3 sm:p-4">
           <div className="pointer-events-auto">
-            <VirtualController disabled={paused || Boolean(dialogueId || journalOpen || endingId)} sprint />
+            <VirtualController disabled={paused || Boolean(dialogueId || documentItemId || journalOpen || endingId)} sprint />
           </div>
           <button
             type="button"

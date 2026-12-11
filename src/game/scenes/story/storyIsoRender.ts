@@ -227,10 +227,86 @@ export function drawStoryProp(
 
   switch (prop.kind) {
     case "tree-large":
-      isoTree(g, x, y, s, "round", mix(ISO_COLORS.leafMid, paletteAccent, 0.18));
+      drawBroadleaf(g, x, y, s, variant, paletteAccent, 1);
       break;
     case "tree-small":
-      isoTree(g, x, y, s, "round", mix(ISO_COLORS.leafMid, paletteAccent, 0.12));
+      drawBroadleaf(g, x, y, s, variant, paletteAccent, 0.82);
+      break;
+    case "pine":
+      isoTree(g, x, y, s, "pine");
+      break;
+    case "palm":
+      isoTree(g, x, y, s, "palm");
+      break;
+    case "banana":
+      drawBanana(g, x, y, s);
+      break;
+    case "bamboo":
+      drawBamboo(g, x, y, s);
+      break;
+    case "ancient-tree":
+      drawAncientTree(g, x, y, s);
+      break;
+    case "reed":
+    case "fern-cluster":
+      drawReed(g, x, y, s);
+      break;
+    case "flowering-bush":
+      isoTree(g, x, y, s * 0.7, "bush");
+      isoFlowers(g, x, y - 4, variant + 1);
+      break;
+    case "moss-rock":
+      isoRock(g, x, y, s);
+      g.fillStyle(0x6f9c4a, 0.55);
+      g.fillEllipse(x, y - 5 * s, 16 * s, 7 * s);
+      break;
+    case "vine":
+      drawVine(g, x, y, s);
+      break;
+    case "cart":
+      drawCart(g, x, y, spanW);
+      break;
+    case "pot":
+      drawPot(g, x, y, 0.9);
+      break;
+    case "planter":
+      drawPlanter(g, x, y, spanW);
+      break;
+    case "chair":
+      drawChair(g, x, y, 0.85);
+      break;
+    case "table":
+      drawTable(g, x, y);
+      break;
+    case "trash-bin":
+      drawTrashBin(g, x, y, variant);
+      break;
+    case "signpost":
+      drawSignpost(g, x, y);
+      break;
+    case "haystack":
+      drawHaystack(g, x, y);
+      break;
+    case "ruin-pillar":
+      drawRuinPillar(g, x, y, variant);
+      break;
+    case "ruin-wall":
+      drawRuinWall(g, x, y, spanW);
+      break;
+    case "standing-stone":
+      drawStandingStone(g, x, y, s);
+      break;
+    case "statue":
+      drawStatue(g, x, y);
+      break;
+    case "waterfall":
+      drawWaterfall(g, x, y, spanW);
+      break;
+    case "cloud":
+      drawCloud(g, x, y, spanW);
+      break;
+    case "mist":
+      drawMist(g, x, y, spanW);
       break;
     case "sick-tree":
       isoTree(g, x, y, s, "round", 0xb59a5c);
@@ -387,6 +463,220 @@ export function drawStoryProp(
   }
 }
 
+function drawBroadleaf(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  scale: number,
+  variant: number,
+  accent: number,
+  size: number,
+): void {
+  const s = scale * size;
+  if (variant % 5 === 1) {
+    isoTree(g, x, y, s, "palm");
+    return;
+  }
+  if (variant % 5 === 2) {
+    isoTree(g, x, y, s, "pine");
+    return;
+  }
+  isoTree(g, x, y, s, "round", mix(ISO_COLORS.leafMid, accent, variant % 5 === 3 ? 0.36 : 0.18));
+}
+
+function drawBamboo(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 2, 14 * scale, 5 * scale, 0.17);
+  for (let i = 0; i < 4; i += 1) {
+    const bx = x - 9 * scale + i * 6 * scale;
+    const h = (31 + (i % 2) * 8) * scale;
+    g.fillStyle(0x5e8d42, 1);
+    g.fillRect(bx, y - h, 3 * scale, h);
+    g.fillStyle(0x8fbd5d, 0.9);
+    g.fillRect(bx, y - h + 4 * scale, 3 * scale, 2 * scale);
+    g.fillEllipse(bx + (i % 2 === 0 ? -3 : 5) * scale, y - h + 7 * scale, 13 * scale, 5 * scale);
+  }
+}
+
+function drawBanana(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 2, 17 * scale, 6 * scale, 0.18);
+  g.fillStyle(ISO_COLORS.trunk, 1);
+  g.fillRect(x - 3 * scale, y - 28 * scale, 6 * scale, 28 * scale);
+  for (let i = 0; i < 6; i += 1) {
+    const angle = (Math.PI * 2 * i) / 6;
+    g.fillStyle(i % 2 ? 0x78b653 : 0x91c966, 1);
+    g.fillEllipse(x + Math.cos(angle) * 12 * scale, y - 30 * scale + Math.sin(angle) * 7 * scale, 27 * scale, 9 * scale);
+  }
+  g.fillStyle(ISO_COLORS.gold, 0.9);
+  g.fillCircle(x + 3 * scale, y - 19 * scale, 3 * scale);
+}
+
+function drawAncientTree(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 3, 28 * scale, 10 * scale, 0.24);
+  g.fillStyle(ISO_COLORS.trunkDark, 1);
+  g.fillRoundedRect(x - 7 * scale, y - 45 * scale, 14 * scale, 45 * scale, 5 * scale);
+  g.fillStyle(ISO_COLORS.wood, 0.7);
+  g.fillRect(x - 3 * scale, y - 43 * scale, 3 * scale, 39 * scale);
+  for (const [dx, dy, r] of [[0, -55, 27], [-21, -46, 20], [22, -48, 21], [-8, -69, 18], [14, -68, 17]] as const) {
+    g.fillStyle(ISO_COLORS.leafDeep, 1);
+    g.fillCircle(x + dx * scale, y + dy * scale, r * scale);
+    g.fillStyle(ISO_COLORS.leafMid, 0.9);
+    g.fillCircle(x + (dx - 4) * scale, y + (dy - 5) * scale, r * 0.74 * scale);
+  }
+}
+
+function drawReed(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  for (let i = 0; i < 6; i += 1) {
+    const rx = x - 12 * scale + i * 5 * scale;
+    const h = (10 + (i % 3) * 4) * scale;
+    g.lineStyle(1.6 * scale, i % 2 ? 0x577d42 : ISO_COLORS.leafMid, 0.9);
+    g.beginPath();
+    g.moveTo(rx, y);
+    g.lineTo(rx + (i - 3) * scale, y - h);
+    g.strokePath();
+  }
+}
+
+function drawVine(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  g.lineStyle(2 * scale, ISO_COLORS.leafDark, 0.85);
+  g.beginPath();
+  g.moveTo(x - 11 * scale, y - 4 * scale);
+  g.lineTo(x - 3 * scale, y - 18 * scale);
+  g.lineTo(x + 7 * scale, y - 25 * scale);
+  g.strokePath();
+  g.fillStyle(ISO_COLORS.leafMid, 0.9);
+  g.fillEllipse(x - 4 * scale, y - 16 * scale, 8 * scale, 4 * scale);
+  g.fillEllipse(x + 6 * scale, y - 23 * scale, 8 * scale, 4 * scale);
+}
+
+function drawCart(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
+  isoShadow(g, x, y + 2, 24 * spanW, 8, 0.2);
+  isoDiamond(g, x, y - 8, 20 * spanW, 9, ISO_COLORS.woodLight);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 20 * spanW, y - 17, 4, 14);
+  g.fillRect(x + 16 * spanW, y - 17, 4, 14);
+  g.fillCircle(x - 12 * spanW, y, 5);
+  g.fillCircle(x + 12 * spanW, y, 5);
+}
+
+function drawPot(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 1, 8 * scale, 3 * scale, 0.16);
+  g.fillStyle(ISO_COLORS.roofTerracottaDark, 1);
+  g.fillEllipse(x, y - 5 * scale, 11 * scale, 8 * scale);
+  g.fillStyle(ISO_COLORS.roofTerracotta, 1);
+  g.fillRect(x - 4 * scale, y - 8 * scale, 8 * scale, 7 * scale);
+  g.fillStyle(ISO_COLORS.leafMid, 1);
+  g.fillCircle(x, y - 12 * scale, 5 * scale);
+}
+
+function drawPlanter(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
+  isoShadow(g, x, y + 1, 14 * spanW, 5, 0.16);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRoundedRect(x - 12 * spanW, y - 10, 24 * spanW, 10, 3);
+  for (let i = 0; i < Math.max(2, spanW * 2); i += 1) {
+    g.fillStyle(i % 2 ? ISO_COLORS.leafMid : ISO_COLORS.ecoLight, 1);
+    g.fillCircle(x - 8 * spanW + i * 8, y - 13, 4);
+  }
+}
+
+function drawChair(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 6 * scale, y - 18 * scale, 3 * scale, 18 * scale);
+  g.fillRect(x + 4 * scale, y - 11 * scale, 3 * scale, 11 * scale);
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillRect(x - 8 * scale, y - 11 * scale, 16 * scale, 4 * scale);
+}
+
+function drawTable(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 1, 14, 5, 0.16);
+  isoDiamond(g, x, y - 11, 15, 7, ISO_COLORS.woodLight);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 8, y - 10, 3, 10);
+  g.fillRect(x + 5, y - 7, 3, 7);
+}
+
+function drawTrashBin(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  const color = [ISO_COLORS.binGreen, ISO_COLORS.binBlue, ISO_COLORS.binOrange][variant % 3];
+  isoShadow(g, x, y + 1, 8, 3, 0.16);
+  g.fillStyle(color, 1);
+  g.fillRoundedRect(x - 7, y - 18, 14, 18, 3);
+  g.fillStyle(ISO_COLORS.outline, 0.55);
+  g.fillRect(x - 8, y - 20, 16, 3);
+}
+
+function drawSignpost(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 2, y - 28, 4, 28);
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillRoundedRect(x - 16, y - 29, 24, 7, 2);
+  g.fillRoundedRect(x - 7, y - 19, 23, 7, 2);
+}
+
+function drawHaystack(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 2, 16, 6, 0.18);
+  g.fillStyle(ISO_COLORS.goldDark, 1);
+  g.fillEllipse(x, y - 7, 28, 16);
+  g.fillStyle(ISO_COLORS.gold, 1);
+  g.fillEllipse(x - 3, y - 11, 23, 13);
+}
+
+function drawRuinPillar(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  isoShadow(g, x, y + 2, 11, 4, 0.2);
+  g.fillStyle(ISO_COLORS.rockDark, 1);
+  g.fillRect(x - 7, y - 34, 14, 34);
+  g.fillStyle(ISO_COLORS.rock, 1);
+  g.fillRect(x - 4, y - 32, 7, 28);
+  g.fillStyle(variant % 2 ? ISO_COLORS.leafMid : ISO_COLORS.leafDark, 0.55);
+  g.fillEllipse(x - 4, y - 20, 7, 13);
+}
+
+function drawRuinWall(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
+  isoShadow(g, x, y + 2, 17 * spanW, 6, 0.2);
+  g.fillStyle(ISO_COLORS.rockDark, 1);
+  g.fillRect(x - 17 * spanW, y - 20, 34 * spanW, 20);
+  g.fillStyle(ISO_COLORS.rock, 1);
+  for (let i = 0; i < spanW * 3; i += 1) {
+    g.fillRoundedRect(x - 15 * spanW + i * 11, y - 18 - (i % 2) * 2, 10, 7, 1);
+  }
+}
+
+function drawStandingStone(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 2, 12 * scale, 5 * scale, 0.2);
+  g.fillStyle(ISO_COLORS.rockDark, 1);
+  g.fillEllipse(x, y - 19 * scale, 16 * scale, 35 * scale);
+  g.fillStyle(ISO_COLORS.rock, 1);
+  g.fillEllipse(x - 2 * scale, y - 21 * scale, 10 * scale, 29 * scale);
+  g.fillStyle(ISO_COLORS.gold, 0.55);
+  g.fillCircle(x, y - 19 * scale, 2 * scale);
+}
+
+function drawStatue(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  drawStandingStone(g, x, y, 1.15);
+  g.fillStyle(ISO_COLORS.rock, 1);
+  g.fillCircle(x, y - 34, 6);
+  g.fillRect(x - 5, y - 28, 10, 15);
+}
+
+function drawWaterfall(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
+  g.fillStyle(ISO_COLORS.waterDeep, 0.75);
+  g.fillRoundedRect(x - 15 * spanW, y - 36, 30 * spanW, 35, 7);
+  g.fillStyle(ISO_COLORS.waterLight, 0.75);
+  for (let i = 0; i < spanW * 2; i += 1) g.fillRect(x - 12 * spanW + i * 12, y - 34, 4, 29);
+  g.fillStyle(ISO_COLORS.waterFoam, 0.8);
+  g.fillEllipse(x, y, 24 * spanW, 7);
+}
+
+function drawCloud(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
+  g.fillStyle(0xffffff, 0.42);
+  g.fillEllipse(x, y - 18, 35 * spanW, 13);
+  g.fillEllipse(x - 12 * spanW, y - 21, 20 * spanW, 14);
+  g.fillEllipse(x + 11 * spanW, y - 23, 24 * spanW, 15);
+}
+
+function drawMist(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
+  g.fillStyle(0xeaf4e4, 0.34);
+  g.fillEllipse(x, y - 4, 34 * spanW, 10);
+}
+
 function drawFence(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {
   const posts = Math.max(1, Math.round(spanW));
   for (let i = 0; i < posts; i += 1) {
@@ -430,4 +720,41 @@ function drawArchGate(g: Phaser.GameObjects.Graphics, x: number, y: number, span
   g.fillStyle(ISO_COLORS.leafDark, 1);
   g.fillEllipse(x - half + 2, y - 48, 18, 8);
   g.fillEllipse(x + half - 2, y - 48, 18, 8);
+}
+
+/**
+ * Physical gateway drawn for every region exit, so a transition is a visible
+ * structure rather than a floating circle. Purely decorative: exit ids,
+ * destinations and unlock rules stay exactly as authored.
+ */
+export function drawStoryExitGate(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  accent: number,
+  locked: boolean,
+): void {
+  isoShadow(g, x, y + 2, 24, 7, 0.18);
+  // Stone footings + wooden posts.
+  g.fillStyle(ISO_COLORS.rockDark, 1);
+  g.fillEllipse(x - 22, y, 14, 6);
+  g.fillEllipse(x + 22, y, 14, 6);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 26, y - 52, 6, 52);
+  g.fillRect(x + 20, y - 52, 6, 52);
+  // Lintel in the region accent.
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillRect(x - 31, y - 60, 62, 9);
+  g.fillStyle(accent, 1);
+  g.fillRect(x - 31, y - 57, 62, 3);
+  // Hanging sign: green open, amber locked.
+  g.fillStyle(locked ? 0xc58b3a : 0x4f9a5a, 1);
+  g.fillRoundedRect(x - 9, y - 48, 18, 11, 3);
+  g.fillStyle(ISO_COLORS.cream, 0.85);
+  g.fillRect(x - 5, y - 45, 10, 1.6);
+  g.fillRect(x - 5, y - 42, 7, 1.6);
+  // Trailing vine for a lived-in look.
+  g.fillStyle(ISO_COLORS.leafDark, 0.75);
+  g.fillEllipse(x - 24, y - 44, 12, 6);
+  g.fillEllipse(x + 22, y - 36, 10, 5);
 }

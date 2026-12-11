@@ -171,14 +171,22 @@ export function completeStoryDialogue(dialogueId: string): void {
   markDialogueCompleted(dialogueId);
 }
 
-export function collectStoryItem(itemId: string): boolean {
+/**
+ * Collection outcomes are distinct so the UI can tell a real pickup from a
+ * repeat: `invalid` = unknown id, `duplicate` = already in the journal (no
+ * effects re-applied), `new` = first pickup committed.
+ */
+export type StoryCollectOutcome = "invalid" | "new" | "duplicate";
+
+export function collectStoryItem(itemId: string): StoryCollectOutcome {
   const collectible = getStoryCollectible(itemId);
-  if (!collectible) return false;
+  if (!collectible) return "invalid";
+  if (useGameStore.getState().storyMode.collectedItemIds.includes(itemId)) return "duplicate";
   applyStoryEvent({
     effects: [{ type: "add-collectible", itemId }],
     questEvents: [{ type: "collect", targetId: itemId, eventKey: `collect:${itemId}` }],
   });
-  return true;
+  return "new";
 }
 
 export function discoverStoryLocation(locationId: string, label?: string): void {

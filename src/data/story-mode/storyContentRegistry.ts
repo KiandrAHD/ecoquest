@@ -6,6 +6,7 @@ import { STORY_EPISODES, STORY_REGIONS } from "./regionDefinitions";
 import { STORY_REGION_MAPS } from "./regionMaps";
 import { STORY_QUESTS } from "./questDefinitions";
 import { STORY_CUTSCENES } from "./cutsceneDefinitions";
+import { STORY_WILDLIFE } from "./wildlifeDefinitions";
 import { STORY_OBJECTIVE_GUIDANCE, getStoryObjectiveGuidance } from "./objectiveGuidance";
 
 /**
@@ -24,6 +25,7 @@ export const storyContent = {
   endings: STORY_ENDINGS,
   endingRules: STORY_ENDING_RULES,
   cutscenes: STORY_CUTSCENES,
+  wildlife: STORY_WILDLIFE,
 } as const;
 
 function findDuplicates(ids: readonly string[]): string[] {
@@ -71,6 +73,14 @@ export function validateStoryContent(): string[] {
   }
   for (const collectible of STORY_COLLECTIBLES) {
     if (!regionIds.has(collectible.regionId)) problems.push(`collectible ${collectible.id} references unknown region ${collectible.regionId}`);
+  }
+  const wildlifeIds = new Set<string>();
+  for (const wildlife of STORY_WILDLIFE) {
+    if (wildlifeIds.has(wildlife.id)) problems.push(`duplicate wildlife id: ${wildlife.id}`);
+    wildlifeIds.add(wildlife.id);
+    if (!regionIds.has(wildlife.regionId)) problems.push(`wildlife ${wildlife.id} references unknown region ${wildlife.regionId}`);
+    if (!mapRegionIds.has(wildlife.regionId)) problems.push(`wildlife ${wildlife.id} region has no map`);
+    if (!Number.isFinite(wildlife.x) || !Number.isFinite(wildlife.y) || !Number.isFinite(wildlife.seed)) problems.push(`wildlife ${wildlife.id} has invalid coordinates or seed`);
   }
   for (const episode of STORY_EPISODES) {
     for (const regionId of episode.regionIds) {
