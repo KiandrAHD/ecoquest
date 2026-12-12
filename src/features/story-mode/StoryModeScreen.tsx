@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StoryDialogueOverlay } from "./StoryDialogueOverlay";
-import { StoryJournalDialog } from "./StoryJournalDialog";
 import { StoryEndingOverlay } from "./StoryEndingOverlay";
+import { StoryAdventureBag, type StoryBagTab } from "./StoryAdventureBag";
 import { StoryDocumentViewer } from "./StoryDocumentViewer";
 import { StoryHud, type StoryRegionTransition } from "./StoryHud";
 import { GameCanvas } from "@/game/components/GameCanvas";
@@ -55,7 +55,10 @@ export function StoryModeScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [dialogueId, setDialogueId] = useState<string | null>(null);
   const [documentItemId, setDocumentItemId] = useState<string | null>(null);
-  const [journalOpen, setJournalOpen] = useState(false);
+  const [documentFromBag, setDocumentFromBag] = useState(false);
+  const [bagOpen, setBagOpen] = useState(false);
+  const [bagTab, setBagTab] = useState<StoryBagTab>("inventaris");
+  const [newItemIds, setNewItemIds] = useState<string[]>([]);
   const [player, setPlayer] = useState<StoryPlayerMovedPayload | null>(null);
   const [stamina, setStamina] = useState({ stamina: 100, sprinting: false, exhausted: false });
   const endingId = storyMode.endingId;
@@ -192,6 +195,18 @@ export function StoryModeScreen() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   };
 
+  // Bag entry point. Opening clears the "new item" badge, and the tab is
+  // chosen by intent (satwa/misi short cuts keep the bag as the single hub).
+  const openBag = (tab: StoryBagTab = "inventaris") => {
+    setBagTab(tab);
+    setBagOpen(true);
+    setNewItemIds([]);
+  };
+
+  const markNewItem = (itemId: string) => {
+    setNewItemIds((current) => (current.includes(itemId) ? current : [...current, itemId]));
+  };
+
   // Ending commitment: `evaluateAndRecordEnding` commits to the store and
   // returns the ending id, so the overlay reads `storyMode.endingId` with no
   // duplicated React state. Idempotent: an already-recorded ending is a no-op.
@@ -239,7 +254,8 @@ export function StoryModeScreen() {
             setDocumentItemId(payload.collectibleId);
             gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_OPEN, {});
           } else if (collectStoryItem(payload.collectibleId) === "new") {
-            showToast("Koleksi baru tersimpan di jurnal.");
+            markNewItem(payload.collectibleId);
+            showToast("Koleksi baru tersimpan di Tas Petualang.");
           }
         } else if (payload.dialogueId) {
           recordDialogueEvent(payload.dialogueId, payload.characterId, payload.objectId);
@@ -332,7 +348,7 @@ export function StoryModeScreen() {
   }, [activeTarget, exitRoute, map, objective, playerPos, regionTransition, route, worldTarget]);
 
   const togglePause = () => {
-    if (dialogueId || documentItemId || journalOpen || endingId) return;
+    if (dialogueId || documentItemId || bagOpen || endingId) return;
     if (paused) {
       gameBridge.emit(GAME_EVENTS.STORY_RESUME_GAME, {});
     } else {
@@ -361,8 +377,24 @@ export function StoryModeScreen() {
         </span>
         <button
           type="button"
-          onClick={() => setJournalOpen(true)}
-          aria-label="Buka jurnal"
+          onClick={() => openBag("inventaris")}
+          aria-label={newItemIds.length > 0 ? `Buka Tas Petualang, ${newItemIds.length} barang baru` : "Buka Tas Petualang"}
+          className="relative min-h-11 rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
+        >
+          Tas
+          {newItemIds.length > 0 ? (
+            <span
+              data-testid="story-bag-badge"
+              className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-leaf px-1 font-body text-[11px] font-bold text-white"
+            >
+              {newItemIds.length}
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          onClick={() => openBag("jurnal")}
+          aria-label="Buka jurnal di Tas Petualang"
           className="min-h-11 rounded-full border border-border px-3 py-1.5 font-body text-sm font-bold text-ink"
         >
           Jurnal
@@ -397,9 +429,11 @@ export function StoryModeScreen() {
             player={player}
             arrivalMessage={arrivalMessage}
             regionTransition={regionTransition}
-            onJournal={() => setJournalOpen(true)}
+            onJournal={() => openBag("jurnal")}
             onPause={togglePause}
             paused={paused}
+            onBag={() => openBag("inventaris")}
+            bagBadge={newItemIds.length}
           />
         ) : null}
 
@@ -422,16 +456,32 @@ export function StoryModeScreen() {
 
         <StoryDocumentViewer
           itemId={documentItemId}
+          alreadySaved={documentFromBag || (documentItemId ? storyMode.collectedItemIds.includes(documentItemId) : false)}
           onClose={() => {
             setDocumentItemId(null);
+            setDocumentFromBag(false);
             gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_CLOSE, {});
           }}
           onSave={(itemId) => {
             const outcome = collectStoryItem(itemId);
             setDocumentItemId(null);
             gameBridge.emit(GAME_EVENTS.STORY_DIALOGUE_CLOSE, {});
-            if (outcome === "new") showToast("Dokumen disimpan ke jurnal.");
-            else if (outcome === "duplicate") showToast("Dokumen sudah tersimpan di jurnal.");
+            if (outcome === "new") {
+              markNewItem(itemId);
+              showToast("Dokumen disimpan ke Tas Petualang.");
+            } else if (outcome === "duplicate") showToast("Dokumen sudah tersimpan di jurnal.");
+          }}
+        />
+
+        <StoryAdventureBag
+          key={bagTab}
+          open={bagOpen}
+          initialTab={bagTab}
+          onClose={() => setBagOpen(false)}
+          onOpenDocument={(itemId) => {
+            setBagOpen(false);
+            setDocumentFromBag(true);
+            setDocumentItemId(itemId);
           }}
         />
 
@@ -450,10 +500,10 @@ export function StoryModeScreen() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setJournalOpen(true)}
+                  onClick={() => openBag("misi")}
                   className="min-h-11 rounded-full border border-border px-5 py-2.5 font-body font-bold text-ink"
                 >
-                  Jurnal Petualangan
+                  Tas Petualang
                 </button>
                 <button
                   type="button"
@@ -469,7 +519,7 @@ export function StoryModeScreen() {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 p-3 sm:p-4">
           <div className="pointer-events-auto">
-            <VirtualController disabled={paused || Boolean(dialogueId || documentItemId || journalOpen || endingId)} sprint />
+            <VirtualController disabled={paused || Boolean(dialogueId || documentItemId || bagOpen || endingId)} sprint />
           </div>
           <button
             type="button"
@@ -480,8 +530,6 @@ export function StoryModeScreen() {
             {target.prompt || "Interaksi"}
           </button>
         </div>
-
-        <StoryJournalDialog open={journalOpen} onClose={() => setJournalOpen(false)} />
 
         {endingId ? (
           <StoryEndingOverlay

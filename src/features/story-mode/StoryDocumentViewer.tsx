@@ -5,10 +5,12 @@ interface StoryDocumentViewerProps {
   itemId: string | null;
   onSave: (itemId: string) => void;
   onClose: () => void;
+  /** Saved to the bag already: show a read-only reader, not a save action. */
+  alreadySaved?: boolean;
 }
 
 /** Read-first document viewer. Saving stays an explicit player action. */
-export function StoryDocumentViewer({ itemId, onSave, onClose }: StoryDocumentViewerProps) {
+export function StoryDocumentViewer({ itemId, onSave, onClose, alreadySaved = false }: StoryDocumentViewerProps) {
   if (!itemId) return null;
   const document = getStoryDocument(itemId);
   const collectible = getStoryCollectible(itemId);
@@ -33,7 +35,11 @@ export function StoryDocumentViewer({ itemId, onSave, onClose }: StoryDocumentVi
         </div>
         <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-wood/30 pt-4">
           <button type="button" onClick={onClose} className="min-h-11 rounded-full border border-border px-4 font-body text-sm font-bold text-ink">Tutup</button>
-          <button type="button" onClick={() => onSave(itemId)} className="min-h-11 rounded-full bg-leaf px-4 font-body text-sm font-bold text-white">Simpan ke Jurnal</button>
+          {alreadySaved ? (
+            <span className="self-center font-body text-xs font-bold text-leaf">Tersimpan di Tas Petualang</span>
+          ) : (
+            <button type="button" onClick={() => onSave(itemId)} className="min-h-11 rounded-full bg-leaf px-4 font-body text-sm font-bold text-white">Simpan ke Jurnal</button>
+          )}
         </div>
       </article>
     </div>

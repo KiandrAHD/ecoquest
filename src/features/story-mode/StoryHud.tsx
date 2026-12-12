@@ -38,6 +38,10 @@ export interface StoryHudProps {
   onJournal: () => void;
   onPause: () => void;
   paused: boolean;
+  /** Opens the Tas Petualang (adventure bag). Optional for older call sites. */
+  onBag?: () => void;
+  /** Count of items collected since the bag was last opened. */
+  bagBadge?: number;
 }
 
 /**
@@ -61,6 +65,8 @@ export function StoryHud({
   onJournal,
   onPause,
   paused,
+  onBag,
+  bagBadge = 0,
 }: StoryHudProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
@@ -178,6 +184,24 @@ export function StoryHud({
           </p>
         </div>
         <div className="pointer-events-auto hidden gap-1.5 sm:flex">
+          {onBag ? (
+            <button
+              type="button"
+              onClick={onBag}
+              aria-label={bagBadge > 0 ? `Buka Tas Petualang, ${bagBadge} barang baru` : "Buka Tas Petualang"}
+              className="relative min-h-9 rounded-full border border-paper/60 bg-ink/80 px-3 font-body text-xs font-bold text-paper"
+            >
+              Tas
+              {bagBadge > 0 ? (
+                <span
+                  data-testid="story-hud-bag-badge"
+                  className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-yellow px-1 font-body text-[10px] font-bold text-forest-dark"
+                >
+                  {bagBadge}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onJournal}
