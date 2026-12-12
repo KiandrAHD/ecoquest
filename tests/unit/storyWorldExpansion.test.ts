@@ -80,7 +80,8 @@ describe("Story Mode six-region world expansion", () => {
       expect(hasWorldConsequenceArt(state), state).toBe(true);
       const { calls, g } = recorder();
       expect(drawWorldConsequence(g, state, 0, 0)).toBe(true);
-      expect(calls.length).toBeGreaterThan(3);
+      // Consequences must read as an area intervention, not a single token prop.
+      expect(calls.length, state).toBeGreaterThan(30);
     }
     expect(new Set(STORY_CONSEQUENCE_STATES).size).toBe(STORY_CONSEQUENCE_STATES.length);
   });
