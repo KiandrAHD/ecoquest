@@ -2,6 +2,7 @@ import type { StoryCondition } from "@/domain/story-mode/storyConditions";
 import type { StoryFacing, StoryRegionId } from "@/domain/story-mode/storyTypes";
 import type { StoryInteractableDefinition } from "@/domain/story-mode/worldTypes";
 import { STORY_TILE_SIZE } from "./regionDefinitions";
+import { expandStoryRegionMap, type RegionScatterSpec } from "./storyWorldScatter";
 
 export interface StoryBlock {
   /** Tile coordinates. */
@@ -109,7 +110,33 @@ export type StoryPropKind =
   // --- atmosphere ---
   | "waterfall"
   | "cloud"
-  | "mist";
+  | "mist"
+  // --- terrain + biome detail (world redesign) ---
+  | "rock-large"
+  | "cliff"
+  | "alpine-shrub"
+  | "dry-grass"
+  | "wildflower"
+  | "log-pile"
+  | "stump"
+  | "cobble"
+  | "gravel"
+  // --- river infrastructure ---
+  | "water-gauge"
+  | "dock"
+  // --- town infrastructure ---
+  | "sorting-station"
+  | "awning"
+  | "crate-stack"
+  | "basket"
+  | "market-umbrella"
+  // --- energy facility ---
+  | "solar-mast"
+  | "battery-unit"
+  // --- ancient valley ---
+  | "obelisk"
+  | "giant-root"
+  | "stone-wall";
 
 /** Visual biome identity. Drives vegetation defaults and the wildlife layer. */
 export type StoryBiomeId =
@@ -141,6 +168,8 @@ export interface StoryProp {
    * occludes the player or covers an interactable prompt.
    */
   ground?: boolean;
+  /** Added by `expandStoryRegionMap` (procedural detail, not hand-authored). */
+  scattered?: boolean;
 }
 
 /** Axis-aligned rect (tiles) where a bridge makes water walkable. */
@@ -866,7 +895,236 @@ const SANCTUARY: StoryRegionMap = {
   ambient: "The Forgotten Sanctuary — lembah tempat semua jalur bertemu",
 };
 
-export const STORY_REGION_MAPS: StoryRegionMap[] = [GREENHAVEN, WOODS, RIVER, EMBERFIELD, SUNPEAK, SANCTUARY];
+/**
+ * Per-region deterministic scatter. Hand-authored props above give each region
+ * its composition; these lanes fill the open ground with biome-correct detail
+ * so no region is a bare grass field. Counts are tuned to the density targets
+ * in `.Storymode/COMPLETE_WORLD_REDESIGN_TRACKER.md`.
+ */
+const SCATTER_SPECS: Record<string, RegionScatterSpec> = {
+  "greenhaven-village": {
+    seed: 1101,
+    ground: {
+      target: 26,
+      entries: [
+        { kind: "flowers", weight: 3, ground: true, variantSpread: 3 },
+        { kind: "wildflower", weight: 3, ground: true, variantSpread: 3 },
+        { kind: "gravel", weight: 1, ground: true },
+        { kind: "fern-cluster", weight: 2, ground: true },
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "flowering-bush", weight: 1, ground: true },
+      ],
+    },
+    detail: {
+      target: 12,
+      entries: [
+        { kind: "bush", weight: 3, variantSpread: 2 },
+        { kind: "tree-small", weight: 2, variantSpread: 4, scale: 0.95 },
+        { kind: "rock-large", weight: 2 },
+        { kind: "stump", weight: 1 },
+        { kind: "crate", weight: 1 },
+        { kind: "planter", weight: 1 },
+        { kind: "pot", weight: 1 },
+        { kind: "haystack", weight: 1 },
+      ],
+    },
+    shore: {
+      target: 9,
+      width: 2,
+      entries: [
+        { kind: "reed", weight: 4, ground: true },
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "rock-cluster", weight: 2 },
+        { kind: "gravel", weight: 1, ground: true },
+        { kind: "flowers", weight: 1, ground: true },
+      ],
+    },
+  },
+  "whispering-woods": {
+    seed: 2202,
+    ground: {
+      target: 48,
+      entries: [
+        { kind: "fern", weight: 3, ground: true, variantSpread: 3 },
+        { kind: "fern-cluster", weight: 3, ground: true },
+        { kind: "mushrooms", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "vine", weight: 2, ground: true },
+        { kind: "roots", weight: 2, ground: true },
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "canopy-shadow", weight: 2, ground: true },
+        { kind: "wildflower", weight: 1, ground: true, variantSpread: 3 },
+        { kind: "flowers", weight: 1, ground: true },
+      ],
+    },
+    detail: {
+      target: 18,
+      entries: [
+        { kind: "bush", weight: 3, variantSpread: 2 },
+        { kind: "tree-small", weight: 2, variantSpread: 4 },
+        { kind: "stump", weight: 1 },
+        { kind: "log-pile", weight: 1 },
+        { kind: "fallen-log", weight: 1, ground: true },
+        { kind: "rock-large", weight: 2 },
+        { kind: "bamboo", weight: 1 },
+        { kind: "banana", weight: 1 },
+      ],
+    },
+    canopy: {
+      target: 22,
+      entries: [
+        { kind: "tree-large", weight: 5, variantSpread: 5 },
+        { kind: "ancient-tree", weight: 2 },
+        { kind: "bamboo", weight: 2 },
+      ],
+    },
+  },
+  "silverstream-river": {
+    seed: 3303,
+    ground: {
+      target: 34,
+      entries: [
+        { kind: "reed", weight: 3, ground: true },
+        { kind: "gravel", weight: 2, ground: true },
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "wildflower", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "flowers", weight: 2, ground: true },
+        { kind: "fern-cluster", weight: 2, ground: true },
+        { kind: "river-foam", weight: 1, ground: true },
+      ],
+    },
+    detail: {
+      target: 12,
+      entries: [
+        { kind: "palm", weight: 2, variantSpread: 1 },
+        { kind: "tree-small", weight: 2, variantSpread: 4 },
+        { kind: "rock-large", weight: 2 },
+        { kind: "bush", weight: 2, variantSpread: 2 },
+        { kind: "rock-cluster", weight: 1 },
+      ],
+    },
+    shore: {
+      target: 20,
+      width: 2,
+      entries: [
+        { kind: "reed", weight: 4, ground: true },
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "rock-cluster", weight: 2 },
+        { kind: "gravel", weight: 1, ground: true },
+        { kind: "fern-cluster", weight: 1, ground: true },
+        { kind: "wildflower", weight: 1, ground: true },
+      ],
+    },
+  },
+  "emberfield-town": {
+    seed: 4404,
+    ground: {
+      target: 44,
+      entries: [
+        { kind: "cobble", weight: 3, ground: true },
+        { kind: "gravel", weight: 2, ground: true },
+        { kind: "flowers", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "wildflower", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "planter", weight: 2 },
+        { kind: "pot", weight: 2 },
+        { kind: "basket", weight: 1 },
+      ],
+    },
+    detail: {
+      target: 30,
+      entries: [
+        { kind: "tree-small", weight: 3, variantSpread: 4 },
+        { kind: "bush", weight: 2, variantSpread: 2 },
+        { kind: "crate", weight: 2 },
+        { kind: "barrel", weight: 2 },
+        { kind: "crate-stack", weight: 1 },
+        { kind: "market-umbrella", weight: 2, variantSpread: 3 },
+        { kind: "trash-bin", weight: 1, variantSpread: 3 },
+        { kind: "bench", weight: 1 },
+        { kind: "chair", weight: 2 },
+        { kind: "table", weight: 2 },
+        { kind: "lamp", weight: 1 },
+        { kind: "awning", weight: 1, variantSpread: 3 },
+      ],
+    },
+  },
+  "sunpeak-highlands": {
+    seed: 5505,
+    ground: {
+      target: 41,
+      entries: [
+        { kind: "dry-grass", weight: 3, ground: true, variantSpread: 3 },
+        { kind: "alpine-shrub", weight: 3, ground: true },
+        { kind: "wildflower", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "gravel", weight: 2, ground: true },
+        { kind: "flowers", weight: 1, ground: true },
+      ],
+    },
+    detail: {
+      target: 20,
+      entries: [
+        { kind: "pine", weight: 3, scale: 1 },
+        { kind: "rock-large", weight: 2 },
+        { kind: "cliff", weight: 1 },
+        { kind: "alpine-shrub", weight: 2 },
+        { kind: "haystack", weight: 1 },
+        { kind: "stump", weight: 1 },
+      ],
+    },
+    canopy: {
+      target: 12,
+      entries: [
+        { kind: "pine", weight: 4 },
+        { kind: "tree-large", weight: 1, variantSpread: 5 },
+      ],
+    },
+  },
+  "forgotten-sanctuary": {
+    seed: 6606,
+    ground: {
+      target: 38,
+      entries: [
+        { kind: "moss-rock", weight: 2, ground: true },
+        { kind: "fern-cluster", weight: 2, ground: true },
+        { kind: "vine", weight: 2, ground: true },
+        { kind: "mushrooms", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "giant-root", weight: 1, ground: true },
+        { kind: "wildflower", weight: 2, ground: true, variantSpread: 3 },
+        { kind: "flowers", weight: 1, ground: true },
+        { kind: "gravel", weight: 1, ground: true },
+        { kind: "canopy-shadow", weight: 1, ground: true },
+      ],
+    },
+    detail: {
+      target: 18,
+      entries: [
+        { kind: "ancient-tree", weight: 3 },
+        { kind: "ruin-pillar", weight: 2, variantSpread: 2 },
+        { kind: "standing-stone", weight: 2 },
+        { kind: "stone-wall", weight: 1 },
+        { kind: "bush", weight: 1, variantSpread: 2 },
+        { kind: "tree-small", weight: 1, variantSpread: 4 },
+        { kind: "obelisk", weight: 1 },
+      ],
+    },
+    canopy: {
+      target: 16,
+      entries: [
+        { kind: "ancient-tree", weight: 4 },
+        { kind: "tree-large", weight: 2, variantSpread: 5 },
+      ],
+    },
+  },
+};
+
+export const STORY_REGION_MAPS: StoryRegionMap[] = [
+  GREENHAVEN,
+  WOODS,
+  RIVER,
+  EMBERFIELD,
+  SUNPEAK,
+  SANCTUARY,
+].map((map) => expandStoryRegionMap(map, SCATTER_SPECS[map.regionId] ?? { seed: 1 }));
 
 export const STORY_REGION_MAP_BY_ID: ReadonlyMap<string, StoryRegionMap> = new Map(
   STORY_REGION_MAPS.map((map) => [map.regionId, map]),

@@ -457,6 +457,70 @@ export function drawStoryProp(
     case "arch-gate":
       drawArchGate(g, x, y, spanW);
       break;
+    // --- terrain + biome detail (world redesign) --------------------------
+    case "rock-large":
+      drawRockLarge(g, x, y, s * (spanW > 1 ? 1.2 : 1));
+      break;
+    case "cliff":
+      drawCliff(g, x, y, Math.max(2, spanW));
+      break;
+    case "alpine-shrub":
+      drawAlpineShrub(g, x, y, s);
+      break;
+    case "dry-grass":
+      drawDryGrass(g, x, y, variant);
+      break;
+    case "wildflower":
+      drawWildflower(g, x, y, variant);
+      break;
+    case "log-pile":
+      drawLogPile(g, x, y, spanW);
+      break;
+    case "stump":
+      drawStump(g, x, y, s);
+      break;
+    case "cobble":
+      drawCobble(g, x, y, spanW);
+      break;
+    case "gravel":
+      drawGravel(g, x, y, spanW);
+      break;
+    case "water-gauge":
+      drawWaterGauge(g, x, y);
+      break;
+    case "dock":
+      drawDock(g, x, y, spanW);
+      break;
+    case "sorting-station":
+      drawSortingStation(g, x, y);
+      break;
+    case "awning":
+      drawAwning(g, x, y, variant);
+      break;
+    case "crate-stack":
+      drawCrateStack(g, x, y);
+      break;
+    case "basket":
+      drawBasket(g, x, y);
+      break;
+    case "market-umbrella":
+      drawMarketUmbrella(g, x, y, variant);
+      break;
+    case "solar-mast":
+      drawSolarMast(g, x, y);
+      break;
+    case "battery-unit":
+      drawBatteryUnit(g, x, y);
+      break;
+    case "obelisk":
+      drawObelisk(g, x, y, variant);
+      break;
+    case "giant-root":
+      drawGiantRoot(g, x, y, s);
+      break;
+    case "stone-wall":
+      drawStoneWall(g, x, y, spanW);
+      break;
     default:
       isoTree(g, x, y, 0.7, "bush");
       break;
@@ -708,6 +772,211 @@ function drawWell(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
     [x, y - 38],
     [x + 20, y - 28],
   ], ISO_COLORS.roofTerracotta);
+}
+
+function drawRockLarge(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 2, 20 * scale, 7 * scale, 0.22);
+  g.fillStyle(ISO_COLORS.rockDark, 1);
+  g.fillEllipse(x, y - 12 * scale, 28 * scale, 25 * scale);
+  g.fillStyle(ISO_COLORS.rock, 1);
+  g.fillEllipse(x - 3 * scale, y - 15 * scale, 20 * scale, 19 * scale);
+  g.lineStyle(1.2 * scale, ISO_COLORS.rockDark, 0.65);
+  g.lineBetween(x - 7 * scale, y - 19 * scale, x + 2 * scale, y - 8 * scale);
+}
+
+function drawCliff(g: Phaser.GameObjects.Graphics, x: number, y: number, width: number): void {
+  const half = 14 * width;
+  isoShadow(g, x, y + 2, half, 8, 0.24);
+  poly(g, [[x - half, y - 7], [x, y - 35], [x + half, y - 7], [x + half, y], [x, y - 15], [x - half, y]], ISO_COLORS.rockDark);
+  poly(g, [[x - half + 4, y - 8], [x, y - 30], [x + half - 5, y - 8], [x, y - 15]], ISO_COLORS.rock);
+  g.lineStyle(1.5, ISO_COLORS.rockDark, 0.7);
+  for (let i = -1; i <= 1; i += 1) g.lineBetween(x + i * 12, y - 11, x + i * 7, y - 24);
+}
+
+function drawAlpineShrub(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 1, 12 * scale, 4 * scale, 0.14);
+  for (let i = 0; i < 4; i += 1) {
+    g.fillStyle(i % 2 ? 0x617e50 : 0x78985b, 1);
+    g.fillEllipse(x - 8 * scale + i * 5 * scale, y - 6 * scale - (i % 2) * 3 * scale, 10 * scale, 8 * scale);
+  }
+}
+
+function drawDryGrass(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  g.lineStyle(1.2, variant % 2 ? 0xc3a85e : 0x9c9550, 0.85);
+  for (let i = 0; i < 6; i += 1) {
+    g.lineBetween(x - 9 + i * 3, y, x - 8 + i * 3 + ((i + variant) % 3) * 2, y - 6 - (i % 3) * 2);
+  }
+}
+
+function drawWildflower(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  const colors = [0xf3d36b, 0xe889ad, 0x9ac7e3];
+  g.lineStyle(1, ISO_COLORS.leafDark, 0.75);
+  for (let i = 0; i < 4; i += 1) {
+    const fx = x - 8 + i * 5;
+    const fy = y - 4 - (i % 2) * 3;
+    g.lineBetween(fx, y, fx, fy);
+    g.fillStyle(colors[(i + variant) % colors.length], 1);
+    g.fillCircle(fx, fy, 2.4);
+    g.fillStyle(ISO_COLORS.gold, 1);
+    g.fillCircle(fx, fy, 0.8);
+  }
+}
+
+function drawLogPile(g: Phaser.GameObjects.Graphics, x: number, y: number, width: number): void {
+  isoShadow(g, x, y + 2, 18 * width, 6, 0.18);
+  for (let i = 0; i < Math.max(2, width + 1); i += 1) {
+    g.fillStyle(i % 2 ? ISO_COLORS.wood : ISO_COLORS.woodDark, 1);
+    g.fillRoundedRect(x - 15 * width + i * 14, y - 8 - (i % 2) * 5, 20, 7, 3);
+    g.fillStyle(ISO_COLORS.woodLight, 0.8);
+    g.fillCircle(x - 6 * width + i * 14, y - 4 - (i % 2) * 5, 3);
+  }
+}
+
+function drawStump(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  isoShadow(g, x, y + 1, 9 * scale, 3 * scale, 0.15);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 6 * scale, y - 12 * scale, 12 * scale, 12 * scale);
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillEllipse(x, y - 12 * scale, 12 * scale, 5 * scale);
+  g.lineStyle(1, ISO_COLORS.woodDark, 0.7);
+  g.strokeCircle(x, y - 12 * scale, 2.5 * scale);
+}
+
+function drawCobble(g: Phaser.GameObjects.Graphics, x: number, y: number, width: number): void {
+  for (let i = 0; i < Math.max(2, width * 2); i += 1) {
+    g.fillStyle(i % 2 ? 0xbca88b : 0x9b8b75, 0.62);
+    g.fillRoundedRect(x - 10 * width + (i % 4) * 6, y - 4 - Math.floor(i / 4) * 4, 5, 3, 1);
+  }
+}
+
+function drawGravel(g: Phaser.GameObjects.Graphics, x: number, y: number, width: number): void {
+  g.fillStyle(ISO_COLORS.rockDark, 0.55);
+  for (let i = 0; i < Math.max(3, width * 3); i += 1) {
+    g.fillCircle(x - 10 * width + i * 6, y - 2 - (i % 2) * 2, 1.5 + (i % 3) * 0.5);
+  }
+}
+
+function drawWaterGauge(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 1, 11, 4, 0.16);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 2, y - 39, 4, 39);
+  g.fillStyle(ISO_COLORS.paper, 1);
+  g.fillRoundedRect(x - 7, y - 35, 14, 23, 2);
+  g.fillStyle(ISO_COLORS.waterMid, 1);
+  for (let i = 0; i < 5; i += 1) g.fillRect(x - 4, y - 31 + i * 4, 8, 1.3);
+  g.fillStyle(ISO_COLORS.kioskRed, 1);
+  g.fillCircle(x + 5, y - 22, 2);
+}
+
+function drawDock(g: Phaser.GameObjects.Graphics, x: number, y: number, width: number): void {
+  isoShadow(g, x, y + 2, 19 * width, 6, 0.2);
+  isoDiamond(g, x, y - 4, 18 * width, 8, ISO_COLORS.woodLight);
+  g.lineStyle(1.5, ISO_COLORS.woodDark, 0.8);
+  for (let i = -1; i <= 1; i += 1) g.lineBetween(x + i * 12 * width, y - 6, x + i * 12 * width, y + 1);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 15 * width, y - 6, 3, 12);
+  g.fillRect(x + 12 * width, y - 6, 3, 12);
+}
+
+function drawSortingStation(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 2, 25, 8, 0.2);
+  for (let i = 0; i < 3; i += 1) {
+    const color = [ISO_COLORS.binGreen, ISO_COLORS.binBlue, ISO_COLORS.binOrange][i];
+    g.fillStyle(color, 1);
+    g.fillRoundedRect(x - 24 + i * 16, y - 24, 13, 24, 3);
+    g.fillStyle(ISO_COLORS.outline, 0.5);
+    g.fillRect(x - 25 + i * 16, y - 27, 15, 4);
+  }
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillRect(x - 27, y - 37, 54, 5);
+}
+
+function drawAwning(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  const color = [ISO_COLORS.kioskRed, ISO_COLORS.kioskOrange, ISO_COLORS.roofBlue][variant % 3];
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 14, y - 28, 3, 28);
+  g.fillRect(x + 11, y - 28, 3, 28);
+  poly(g, [[x - 19, y - 28], [x, y - 36], [x + 19, y - 28], [x, y - 21]], color);
+}
+
+function drawCrateStack(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 1, 13, 5, 0.16);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 12, y - 16, 13, 16);
+  g.fillRect(x + 1, y - 11, 12, 11);
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillRect(x - 10, y - 14, 9, 2);
+  g.fillRect(x + 3, y - 9, 8, 2);
+}
+
+function drawBasket(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 1, 8, 3, 0.14);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillEllipse(x, y - 5, 14, 10);
+  g.fillStyle(ISO_COLORS.woodLight, 1);
+  g.fillEllipse(x, y - 7, 10, 6);
+  g.lineStyle(1.3, ISO_COLORS.woodDark, 0.85);
+  g.strokeEllipse(x, y - 12, 8, 9);
+}
+
+function drawMarketUmbrella(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  const color = [ISO_COLORS.kioskRed, ISO_COLORS.kioskOrange, ISO_COLORS.roofTeal][variant % 3];
+  isoShadow(g, x, y + 1, 12, 4, 0.15);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 1.5, y - 30, 3, 30);
+  poly(g, [[x - 18, y - 27], [x, y - 39], [x + 18, y - 27], [x, y - 21]], color);
+  g.lineStyle(1, ISO_COLORS.cream, 0.55);
+  g.lineBetween(x, y - 38, x, y - 22);
+}
+
+function drawSolarMast(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 1, 12, 4, 0.16);
+  g.fillStyle(ISO_COLORS.woodDark, 1);
+  g.fillRect(x - 2, y - 42, 4, 42);
+  poly(g, [[x - 15, y - 41], [x + 14, y - 46], [x + 14, y - 28], [x - 15, y - 23]], ISO_COLORS.solar);
+  g.lineStyle(1, ISO_COLORS.solarLight, 0.8);
+  g.lineBetween(x - 10, y - 34, x + 10, y - 37);
+}
+
+function drawBatteryUnit(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  isoShadow(g, x, y + 1, 11, 4, 0.16);
+  g.fillStyle(0x536575, 1);
+  g.fillRoundedRect(x - 9, y - 26, 18, 26, 3);
+  g.fillStyle(ISO_COLORS.solarLight, 0.8);
+  g.fillRoundedRect(x - 5, y - 19, 10, 10, 2);
+  g.fillStyle(ISO_COLORS.ecoLight, 1);
+  g.fillRect(x - 2, y - 16, 4, 4);
+}
+
+function drawObelisk(g: Phaser.GameObjects.Graphics, x: number, y: number, variant: number): void {
+  isoShadow(g, x, y + 2, 12, 5, 0.21);
+  poly(g, [[x - 8, y], [x - 5, y - 39], [x + 3, y - 48], [x + 9, y - 4]], ISO_COLORS.rockDark);
+  poly(g, [[x - 4, y - 4], [x - 2, y - 36], [x + 3, y - 43], [x + 5, y - 6]], ISO_COLORS.rock);
+  g.fillStyle(variant % 2 ? ISO_COLORS.gold : ISO_COLORS.waterLight, 0.72);
+  g.fillCircle(x, y - 24, 2.6);
+}
+
+function drawGiantRoot(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number): void {
+  g.lineStyle(4 * scale, ISO_COLORS.woodDark, 0.82);
+  g.beginPath();
+  g.moveTo(x - 17 * scale, y);
+  g.lineTo(x - 6 * scale, y - 10 * scale);
+  g.lineTo(x + 2 * scale, y - 4 * scale);
+  g.lineTo(x + 16 * scale, y - 13 * scale);
+  g.strokePath();
+  g.lineStyle(2 * scale, ISO_COLORS.wood, 0.7);
+  g.lineBetween(x - 8 * scale, y - 6 * scale, x - 15 * scale, y - 15 * scale);
+  g.lineBetween(x + 4 * scale, y - 7 * scale, x + 8 * scale, y - 17 * scale);
+}
+
+function drawStoneWall(g: Phaser.GameObjects.Graphics, x: number, y: number, width: number): void {
+  isoShadow(g, x, y + 2, 18 * width, 6, 0.2);
+  g.fillStyle(ISO_COLORS.rockDark, 1);
+  g.fillRect(x - 17 * width, y - 19, 34 * width, 19);
+  for (let i = 0; i < width * 3; i += 1) {
+    g.fillStyle(i % 2 ? ISO_COLORS.rock : 0xa69f91, 1);
+    g.fillRoundedRect(x - 15 * width + i * 11, y - 17 - (i % 2) * 4, 10, 7, 1);
+  }
 }
 
 function drawArchGate(g: Phaser.GameObjects.Graphics, x: number, y: number, spanW: number): void {

@@ -63,6 +63,19 @@ const PROP_FOOTPRINT: Record<string, { w: number; h: number }> = {
   "ruin-wall": { w: 3, h: 1 },
   "standing-stone": { w: 1, h: 1 },
   statue: { w: 1, h: 1 },
+  "rock-large": { w: 1, h: 1 },
+  cliff: { w: 2, h: 1 },
+  "water-gauge": { w: 1, h: 1 },
+  dock: { w: 2, h: 1 },
+  "sorting-station": { w: 2, h: 1 },
+  awning: { w: 1, h: 1 },
+  "crate-stack": { w: 1, h: 1 },
+  basket: { w: 1, h: 1 },
+  "market-umbrella": { w: 1, h: 1 },
+  "solar-mast": { w: 1, h: 1 },
+  "battery-unit": { w: 1, h: 1 },
+  obelisk: { w: 1, h: 1 },
+  "stone-wall": { w: 2, h: 1 },
 };
 
 /**
@@ -97,6 +110,14 @@ const NON_BLOCKING = new Set<string>([
   "waterfall",
   "cloud",
   "mist",
+  "alpine-shrub",
+  "dry-grass",
+  "wildflower",
+  "log-pile",
+  "stump",
+  "cobble",
+  "gravel",
+  "giant-root",
 ]);
 
 /**
